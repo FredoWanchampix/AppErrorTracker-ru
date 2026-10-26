@@ -79,7 +79,7 @@
             android:name=".ui.activity.errors.AppErrorsDisplayActivity"
             android:excludeFromRecents="true"
             android:exported="true"
-            android:label="@string/empty_lable"
+            android:label="@string/empty_label"
             android:launchMode="singleTask"
             android:screenOrientation="behind"
             android:taskAffinity=":display"
@@ -95,7 +95,7 @@
             android:name=".service.QuickStartTileService"
             android:exported="true"
             android:icon="@drawable/ic_debug"
-            android:label="@string/errors_record"
+            android:label="@string/error_history"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
 
             <intent-filter>

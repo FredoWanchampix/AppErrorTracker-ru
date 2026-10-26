@@ -100,7 +100,7 @@
                 android:layout_marginRight="15dp"
                 android:paddingTop="5dp"
                 android:paddingBottom="8dp"
-                android:text="@string/errors_dialog_always_show_reopen"
+                android:text="@string/crash_dialog_always_show_reopen"
                 android:textAllCaps="false"
                 android:textColor="@color/colorTextGray"
                 android:textSize="15sp" />
@@ -113,7 +113,7 @@
                 android:layout_marginBottom="10dp"
                 android:alpha="0.6"
                 android:lineSpacingExtra="6dp"
-                android:text="@string/errors_dialog_always_show_reopen_tip"
+                android:text="@string/crash_dialog_always_show_reopen_tip"
                 android:textColor="@color/colorTextDark"
                 android:textSize="12sp" />
 
@@ -150,7 +150,7 @@
                 android:layout_marginRight="15dp"
                 android:paddingTop="5dp"
                 android:paddingBottom="8dp"
-                android:text="@string/errors_dialog_prevent_misoperation"
+                android:text="@string/crash_dialog_prevent_accidental_taps"
                 android:textAllCaps="false"
                 android:textColor="@color/colorTextGray"
                 android:textSize="15sp" />
@@ -163,7 +163,7 @@
                 android:layout_marginBottom="10dp"
                 android:alpha="0.6"
                 android:lineSpacingExtra="6dp"
-                android:text="@string/errors_dialog_prevent_misoperation_tip"
+                android:text="@string/crash_dialog_prevent_accidental_taps_tip"
                 android:textColor="@color/colorTextDark"
                 android:textSize="12sp" />
         </LinearLayout>
@@ -202,7 +202,7 @@
                 android:layout_marginRight="15dp"
                 android:paddingTop="5dp"
                 android:paddingBottom="8dp"
-                android:text="@string/enable_md3_app_errors_dialog"
+                android:text="@string/enable_md3_crash_dialog"
                 android:textAllCaps="false"
                 android:textColor="@color/colorTextGray"
                 android:textSize="15sp" />
@@ -215,7 +215,7 @@
                 android:layout_marginBottom="10dp"
                 android:alpha="0.6"
                 android:lineSpacingExtra="6dp"
-                android:text="@string/enable_md3_app_errors_dialog_tip"
+                android:text="@string/enable_md3_crash_dialog_tip"
                 android:textColor="@color/colorTextDark"
                 android:textSize="12sp" />
         </LinearLayout>

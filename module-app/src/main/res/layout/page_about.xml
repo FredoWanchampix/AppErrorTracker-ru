@@ -114,7 +114,7 @@
                         android:layout_height="wrap_content"
                         android:ellipsize="end"
                         android:singleLine="true"
-                        android:text="@string/project_address"
+                        android:text="@string/project_page"
                         android:textColor="@color/colorTextGray"
                         android:textSize="15sp"
                         android:textStyle="bold" />

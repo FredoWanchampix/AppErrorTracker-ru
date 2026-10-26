@@ -154,7 +154,7 @@
                     android:layout_height="wrap_content"
                     android:ellipsize="end"
                     android:singleLine="true"
-                    android:text="@string/errors_record"
+                    android:text="@string/error_history"
                     android:textColor="@color/colorTextGray"
                     android:textSize="17sp"
                     android:textStyle="bold" />
@@ -218,7 +218,7 @@
                     android:layout_height="wrap_content"
                     android:ellipsize="end"
                     android:singleLine="true"
-                    android:text="@string/muted_errors_apps"
+                    android:text="@string/muted_apps"
                     android:textColor="@color/colorTextGray"
                     android:textSize="17sp"
                     android:textStyle="bold" />

@@ -236,7 +236,7 @@ object FrameworkTool {
             }
         context.showDialog {
             title = context.getString(R.string.notice)
-            msg = context.getString(R.string.are_your_sure_restart_system)
+            msg = context.getString(R.string.are_you_sure_restart_system)
             confirmButton {
                 if (isRootAccess)
                     execShell(cmd = "reboot")

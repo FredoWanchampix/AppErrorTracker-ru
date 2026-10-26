@@ -120,7 +120,7 @@
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="@string/error_detail"
+                    android:text="@string/error_report"
                     android:textColor="@color/colorTextGray"
                     android:textSize="15sp" />
             </com.fankes.apperrorstracking.ui.widget.ItemLinearLayout>

@@ -142,7 +142,7 @@ class AppErrorsDetailActivity : BaseActivity<ActivityAppErrorsDetailBinding>() {
                     cancel()
                     finish()
                 }
-                cancelButton(getString(R.string.go_it_now)) {
+                cancelButton(getString(R.string.go_now)) {
                     cancel()
                     finish()
                     navigate<AppErrorsRecordActivity>()
@@ -235,9 +235,9 @@ class AppErrorsDetailActivity : BaseActivity<ActivityAppErrorsDetailBinding>() {
         if (requestCode == WRITE_REQUEST_CODE && resultCode == RESULT_OK) runCatching {
             data?.data?.let {
                 contentResolver?.openOutputStream(it)?.apply { write(stackTrace.toByteArray()) }?.close()
-                toast(getString(R.string.output_stack_success))
-            } ?: toast(getString(R.string.output_stack_fail))
-        }.onFailure { toast(getString(R.string.output_stack_fail)) }
+                toast(getString(R.string.export_stack_success))
+            } ?: toast(getString(R.string.export_stack_fail))
+        }.onFailure { toast(getString(R.string.export_stack_fail)) }
     }
 
     @SuppressLint("GestureBackNavigation")

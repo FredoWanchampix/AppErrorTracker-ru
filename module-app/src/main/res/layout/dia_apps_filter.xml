@@ -17,7 +17,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:ellipsize="end"
-            android:hint="@string/typo_app_name_pkg_name"
+            android:hint="@string/enter_app_name_or_package_name"
             android:singleLine="true" />
     </com.google.android.material.textfield.TextInputLayout>
 

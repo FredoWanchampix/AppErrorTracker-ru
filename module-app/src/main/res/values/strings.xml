@@ -1,10 +1,10 @@
 <resources>
     <string name="app_name">AppErrorsTracking</string>
     <string name="module_desc">Added more features to app\'s crash dialog, fixed custom rom deleted dialog, the best experience to Android developer.</string>
-    <string name="empty_lable" translatable="false" />
+    <string name="empty_label" translatable="false" />
     <string name="app_info">App Info</string>
     <string name="reopen_app">Open App Again</string>
-    <string name="error_detail">Error Details</string>
+    <string name="error_report">Error Report</string>
     <string name="mute_if_unlock">Mute until device unlocks</string>
     <string name="mute_if_restart">Mute until device restarts</string>
     <string name="close_app">Close App</string>
@@ -28,11 +28,11 @@
     <string name="copy_fail">Copy failed</string>
     <string name="print_to_logcat">Print to logcat</string>
     <string name="print_to_logcat_success">Printed to logcat</string>
-    <string name="output_stack_success">Exception stack exported</string>
-    <string name="output_stack_fail">Failed to export exception stack</string>
+    <string name="export_stack_success">Exception stack exported</string>
+    <string name="export_stack_fail">Failed to export exception stack</string>
     <string name="export_all">Export all</string>
     <string name="clear_all">Clear all</string>
-    <string name="errors_record">Error History</string>
+    <string name="error_history">Error History</string>
     <string name="no_list_data">No data yet</string>
     <string name="confirm">Confirm</string>
     <string name="cancel">Cancel</string>
@@ -49,7 +49,7 @@
     <string name="are_you_sure_remove_record">Are you sure you want to remove this record?</string>
     <string name="got_it">Got It</string>
     <string name="restart_system">Restart System</string>
-    <string name="project_address">Project Page</string>
+    <string name="project_page">Project Page</string>
     <string name="module_not_activated">Inactive</string>
     <string name="module_is_activated">Activated</string>
     <string name="display_settings">Display Settings</string>
@@ -57,7 +57,7 @@
     <string name="hide_app_icon_on_launcher_tip">After hiding the app icon, the interface may be closed and the icon will no longer appear on the launcher. You can find the module settings in your Xposed manager and open them from there.</string>
     <string name="hide_app_icon_on_launcher_notice">Note: Be sure to turn off “Force apps to show launcher icons” in the LSPosed manager.</string>
     <string name="module_not_fully_activated">Not fully activated</string>
-    <string name="are_your_sure_restart_system">Are you sure you want to restart the system?</string>
+    <string name="are_you_sure_restart_system">Are you sure you want to restart the system?</string>
     <string name="fast_restart">Fast Restart</string>
     <string name="access_root_fail">Failed to get root access</string>
     <string name="moment_ago">Just now</string>
@@ -74,14 +74,14 @@
     <string name="only_show_errors_in_main_process">Only show errors from the main process</string>
     <string name="only_show_errors_in_front_tip">After enabling, errors are only shown when the crashing app is in the foreground (in use). Errors from background apps are not shown but are still saved in the error history.</string>
     <string name="only_show_errors_in_main_process_tip">After enabling, errors are only shown when they occur in the main process of the app (the first Application instance).</string>
-    <string name="muted_errors_apps">Muted Apps</string>
+    <string name="muted_apps">Muted Apps</string>
     <string name="unmute">Unmute</string>
     <string name="unmute_all">Unmute All</string>
     <string name="are_you_sure_unmute_all">Are you sure you want to unmute all apps?</string>
     <string name="apps_config_template">App Config Templates</string>
     <string name="filter_by_condition">Filter by Condition</string>
     <string name="no_list_result">No results</string>
-    <string name="typo_app_name_pkg_name">Enter app name or package name</string>
+    <string name="enter_app_name_or_package_name">Enter app name or package name</string>
     <string name="clear_filters">Clear Filters</string>
     <plurals name="result_count">
         <item quantity="one">%1$d result found</item>
@@ -109,17 +109,17 @@
         <item quantity="one">Are you sure you want to apply settings to %1$d app at once?</item>
         <item quantity="other">Are you sure you want to apply settings to %1$d apps at once?</item>
     </plurals>
-    <string name="errors_dialog_always_show_reopen">Always show “Open App Again” in crash dialog</string>
-    <string name="errors_dialog_always_show_reopen_tip">After enabling, the crash dialog also shows “Open App Again” when the error is not the first one. It is still hidden if the error is not in the main process or the app cannot be opened.</string>
-    <string name="errors_dialog_prevent_misoperation">Prevent accidental taps on crash dialog</string>
-    <string name="errors_dialog_prevent_misoperation_tip">After enabling, the crash dialog ignores taps for 1 second after it appears.</string>
+    <string name="crash_dialog_always_show_reopen">Always show “Open App Again” in crash dialog</string>
+    <string name="crash_dialog_always_show_reopen_tip">After enabling, the crash dialog also shows “Open App Again” when the error is not the first one. It is still hidden if the error is not in the main process or the app cannot be opened.</string>
+    <string name="crash_dialog_prevent_accidental_taps">Prevent accidental taps on crash dialog</string>
+    <string name="crash_dialog_prevent_accidental_taps_tip">After enabling, the crash dialog ignores taps for 1 second after it appears.</string>
     <string name="developer_notice_tip">This module is designed for Android developers.\n\nWhen you cannot connect to a computer and cannot use ADB, you can use this module to quickly capture any exception from any installed app and locate the problem fast.\n\nCrash logs are invaluable for developers. If you are not a developer, you can still install this module to give developers more exception information so they can fix problems quickly.</string>
     <string name="developer_notice">Instructions</string>
     <string name="warning">Warning</string>
     <string name="fast_restart_problem">Some custom systems may experience errors after using fast restart.\n\nDo you want to continue?</string>
     <string name="theme_settings">Theme Settings</string>
-    <string name="enable_md3_app_errors_dialog">Enable Material 3 style crash dialog</string>
-    <string name="enable_md3_app_errors_dialog_tip">Enabled by default when the target Android version is 12 or above. Dynamic theme colors only take effect on Android 12 or above.</string>
+    <string name="enable_md3_crash_dialog">Enable Material 3 style crash dialog</string>
+    <string name="enable_md3_crash_dialog_tip">Enabled by default when the target Android version is 12 or above. Dynamic theme colors only take effect on Android 12 or above.</string>
     <string name="user_id">User %1$s</string>
     <string name="unable_get_app_errors_record_tip">The error records cannot be obtained right now. You may need to check the error history later.\n\nIf the problem persists, your system may have turned off error report collection.</string>
     <string name="debug_logs">Debug Logs</string>
@@ -129,7 +129,7 @@
     <string name="export_all_logs_fail">Failed to export all debug logs</string>
     <string name="this_contents_clear_when_restarts_tip">This content is cleared after the device restarts</string>
     <string name="when_logger_how_to_show_tip">You can configure the priority filter conditions for the current debug log display.</string>
-    <string name="go_it_now">Go Now</string>
+    <string name="go_now">Go Now</string>
     <string name="access_root_fail_tip">Root access is unavailable. Please make sure your device is rooted and that you have granted root access.\nIf you are using Magisk with the Shamiko module, check whether it is in whitelist mode, which makes root access unavailable.</string>
     <string name="global_config">Global Config</string>
     <string name="follow_global_config">Follow global config</string>
