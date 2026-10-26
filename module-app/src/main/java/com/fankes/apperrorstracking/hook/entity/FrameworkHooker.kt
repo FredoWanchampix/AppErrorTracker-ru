@@ -67,14 +67,15 @@ import com.highcapable.yukihookapi.extension.kavaref.lazyClass
 import com.highcapable.yukihookapi.extension.kavaref.lazyClassOrNull
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
 import com.highcapable.yukihookapi.hook.log.YLog
+import java.util.Collections
 
 object FrameworkHooker : YukiBaseHooker() {
 
-    private val UserControllerClass by lazyClass("com.android.server.am.UserController")
     private val AppErrorsClass by lazyClass("com.android.server.am.AppErrors")
     private val AppErrorDialogClass by lazyClass("com.android.server.am.AppErrorDialog")
     private val AppErrorDialog_DataClass by lazyClass($$"com.android.server.am.AppErrorDialog$Data")
     private val ProcessRecordClass by lazyClass("com.android.server.am.ProcessRecord")
+    private val WindowProcessControllerClass by lazyClass("com.android.server.wm.WindowProcessController")
     private val ActivityManagerServiceClass by lazyClassOrNull("com.android.server.am.ActivityManagerService")
     private val ActivityTaskManagerService_LocalServiceClass by lazyClassOrNull($$"com.android.server.wm.ActivityTaskManagerService$LocalService")
 
@@ -96,6 +97,9 @@ object FrameworkHooker : YukiBaseHooker() {
 
     /** 已忽略错误的 APP 数组 - 直到重新启动 */
     private var mutedErrorsIfRestartApps = mutableSetOf<String>()
+
+    /** 崩溃时处于前台的进程 pid 数组 */
+    private val foregroundCrashPids = Collections.synchronizedSet(mutableSetOf<Int>())
 
     /**
      * APP 进程异常数据定义类
@@ -206,15 +210,23 @@ object FrameworkHooker : YukiBaseHooker() {
         val isMainProcess = packageName == processName
 
         /**
-         * 获取当前进程是否为后台进程
+         * 获取当前进程是否有可见的 Activity
+         *
+         * 系统处理崩溃时会先结束该进程的 Activity，所以必须在 handleAppCrashInActivityController 中提前记录
          * @return [Boolean]
          */
-        val isBackgroundProcess by lazy {
-            UserControllerClass.resolve().optional()
-                .firstMethodOrNull { name { it == "getCurrentProfileIds" || it == "getCurrentProfileIdsLocked" } }
-                ?.of(ActivityManagerServiceClass?.resolve()?.optional()?.firstFieldOrNull { name = "mUserController" }
-                    ?.of(AppErrorsClass.resolve().optional().firstFieldOrNull { name = "mService" }?.of(errors)?.get())?.getQuietly())
-                ?.invokeQuietly<IntArray>()?.takeIf { it.isNotEmpty() }?.let { userId !in it } ?: false
+        val hasVisibleActivities by lazy {
+            ProcessRecordClass.resolve().optional()
+                .firstFieldOrNull {
+                    name = "mWindowProcessController"
+                    superclass()
+                }?.of(proc)?.get()?.let {
+                    WindowProcessControllerClass.resolve().optional()
+                        .firstMethodOrNull {
+                            name = "hasVisibleActivities"
+                            emptyParameters()
+                        }?.of(it)?.invoke<Boolean>()
+                } ?: false
         }
 
         /**
@@ -339,6 +351,9 @@ object FrameworkHooker : YukiBaseHooker() {
      * @param context 当前实例
      */
     private fun AppErrorsProcessData.handleShowAppErrorUi(context: Context) {
+        /** 崩溃时是否处于前台 - 无论是否开启都要移除记录 */
+        val isForeground = foregroundCrashPids.remove(pid)
+
         /** 当前 APP 名称 */
         val appName = appInfo?.let { context.appNameOf(it.packageName).ifBlank { it.packageName } } ?: packageName
 
@@ -391,8 +406,8 @@ object FrameworkHooker : YukiBaseHooker() {
             )
         // 判断是否为已忽略的 APP
         if (mutedErrorsIfUnlockApps.contains(packageName) || mutedErrorsIfRestartApps.contains(packageName)) return
-        // 判断是否为后台进程
-        if ((isBackgroundProcess || context.isAppCanOpened(packageName).not()) && ConfigData.isEnableOnlyShowErrorsInFront) return
+        // 判断是否为前台进程
+        if (ConfigData.isEnableOnlyShowErrorsInFront && isForeground.not()) return
         // 判断是否为主进程
         if (isMainProcess.not() && ConfigData.isEnableOnlyShowErrorsInMain) return
         when {
@@ -525,7 +540,11 @@ object FrameworkHooker : YukiBaseHooker() {
                 /** 当前进程信息 */
                 val proc = firstArg().get() ?: return@after YLog.warn("Received but got null ProcessRecord")
                 // 创建 APP 进程异常数据类
-                AppErrorsProcessData(instance, proc).handleAppErrorsInfo(context, arg(1).get<ApplicationErrorReport.CrashInfo?>())
+                AppErrorsProcessData(instance, proc).apply {
+                    // 此时还未结束崩溃进程的 Activity - 在这里记录是否处于前台
+                    if (hasVisibleActivities) foregroundCrashPids.add(pid) else foregroundCrashPids.remove(pid)
+                    handleAppErrorsInfo(context, arg(1).get<ApplicationErrorReport.CrashInfo?>())
+                }
             }
         }
     }
