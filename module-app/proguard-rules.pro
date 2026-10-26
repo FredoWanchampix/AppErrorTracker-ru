@@ -28,7 +28,6 @@
 -overloadaggressively
 -allowaccessmodification
 -adaptclassstrings
--adaptresourcefilenames
 -adaptresourcefilecontents
 
 -renamesourcefileattribute P
@@ -75,3 +74,12 @@
     *** inflate(android.view.LayoutInflater);
     *** inflate(android.view.LayoutInflater, android.view.ViewGroup, boolean);
 }
+
+# LSPosed loads the module using an injected class loader, and cannot discover the Main dispatcher via META-INF/services
+# The R8 rules for kotlinx-coroutines-android assume that the ServiceLoader has been optimized, thus preserving its Android fast load path
+-assumevalues class kotlinx.coroutines.internal.MainDispatcherLoader {
+    boolean FAST_SERVICE_LOADER_ENABLED return true;
+}
+-keep class kotlinx.coroutines.internal.MainDispatcherLoader {*;}
+-keep class kotlinx.coroutines.internal.FastServiceLoader {*;}
+-keep class kotlinx.coroutines.android.AndroidDispatcherFactory {*;}
