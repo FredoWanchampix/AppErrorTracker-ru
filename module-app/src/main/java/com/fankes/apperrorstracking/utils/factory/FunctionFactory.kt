@@ -38,6 +38,7 @@ import android.content.pm.PackageManager
 import android.content.pm.PackageManager.PackageInfoFlags
 import android.content.res.Configuration
 import android.content.res.Resources
+import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.drawable.Drawable
 import android.net.Uri
@@ -296,10 +297,11 @@ fun Context.snake(msg: String, actionText: String = "", callback: () -> Unit = {
  * @param title 标题
  * @param content 内容
  * @param icon 图标
+ * @param largeIcon 大图标
  * @param color 颜色
  * @param intent [Intent]
  */
-fun Context.pushNotify(channelId: String, channelName: String, title: String, content: String, icon: IconCompat, color: Int, intent: Intent) {
+fun Context.pushNotify(channelId: String, channelName: String, title: String, content: String, icon: IconCompat, largeIcon: Bitmap?, color: Int, intent: Intent) {
     getSystemService<NotificationManager>()?.apply {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
             createNotificationChannel(NotificationChannel(channelId, channelName, NotificationManager.IMPORTANCE_HIGH))
@@ -309,6 +311,7 @@ fun Context.pushNotify(channelId: String, channelName: String, title: String, co
             setContentTitle(title)
             setContentText(content)
             setSmallIcon(icon)
+            setLargeIcon(largeIcon)
             setContentIntent(PendingIntent.getActivity(this@pushNotify, (0..999).random(), intent, PendingIntent.FLAG_IMMUTABLE))
             setDefaults(NotificationCompat.DEFAULT_ALL)
         }.build())

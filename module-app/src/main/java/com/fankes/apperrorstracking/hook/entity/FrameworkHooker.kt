@@ -46,8 +46,9 @@ import com.fankes.apperrorstracking.data.AppErrorsConfigData
 import com.fankes.apperrorstracking.data.AppErrorsRecordData
 import com.fankes.apperrorstracking.data.ConfigData
 import com.fankes.apperrorstracking.data.enum.AppErrorsConfigType
+import com.fankes.apperrorstracking.ui.activity.errors.AppErrorsDetailActivity
 import com.fankes.apperrorstracking.ui.activity.errors.AppErrorsDisplayActivity
-import com.fankes.apperrorstracking.ui.activity.errors.AppErrorsRecordActivity
+import com.fankes.apperrorstracking.utils.factory.appIconOf
 import com.fankes.apperrorstracking.utils.factory.appNameOf
 import com.fankes.apperrorstracking.utils.factory.drawableOf
 import com.fankes.apperrorstracking.utils.factory.isAppCanOpened
@@ -362,8 +363,9 @@ object FrameworkHooker : YukiBaseHooker() {
                 title = errorNotifyTitle,
                 content = module.resources.getString(R.string.app_errors_tip),
                 icon = IconCompat.createWithBitmap(module.resources.drawableOf(R.drawable.ic_notify).toBitmap()),
+                largeIcon = context.appIconOf(packageName).toBitmap(),
                 color = 0xFFFF6200.toInt(),
-                intent = AppErrorsRecordActivity.intent()
+                intent = AppErrorsDetailActivity.intent(pid)
             )
 
         /** 使用 Toast 展示异常信息 */

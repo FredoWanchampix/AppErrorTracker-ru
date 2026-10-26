@@ -24,6 +24,7 @@
 package com.fankes.apperrorstracking.ui.activity.errors
 
 import android.annotation.SuppressLint
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.widget.TextView
@@ -44,7 +45,9 @@ import com.fankes.apperrorstracking.utils.factory.navigate
 import com.fankes.apperrorstracking.utils.factory.openSelfSetting
 import com.fankes.apperrorstracking.utils.factory.showDialog
 import com.fankes.apperrorstracking.utils.factory.toast
+import com.fankes.apperrorstracking.utils.tool.FrameworkTool
 import com.fankes.apperrorstracking.utils.tool.StackTraceShareHelper
+import com.fankes.apperrorstracking.wrapper.BuildConfigWrapper
 import com.highcapable.betterandroid.system.extension.component.getSerializableExtraCompat
 import com.highcapable.yukihookapi.hook.log.YLog
 import java.io.File
@@ -59,6 +62,19 @@ class AppErrorsDetailActivity : BaseActivity<ActivityAppErrorsDetailBinding>() {
         /** [AppErrorsInfoBean] 传值 */
         private const val EXTRA_APP_ERRORS_INFO = "app_errors_info_extra"
 
+        /** 异常进程 ID 传值 - 用于从通知打开时向宿主获取 [AppErrorsInfoBean] */
+        private const val EXTRA_APP_ERRORS_PID = "app_errors_pid_extra"
+
+        /**
+         * 创建通过进程 ID 打开 [AppErrorsDetailActivity] 的 [Intent]
+         * @param pid 异常进程 ID
+         * @return [Intent]
+         */
+        fun intent(pid: Int) = Intent().apply {
+            component = ComponentName(BuildConfigWrapper.APPLICATION_ID, AppErrorsDetailActivity::class.java.name)
+            putExtra(EXTRA_APP_ERRORS_PID, pid)
+        }
+
         /**
          * 启动 [AppErrorsDetailActivity]
          * @param context 实例
@@ -71,7 +87,24 @@ class AppErrorsDetailActivity : BaseActivity<ActivityAppErrorsDetailBinding>() {
     /** 预导出的异常堆栈 */
     private var stackTrace = ""
 
-    override fun onCreate() {
+    /**
+     * 如果 [Intent] 中携带的是进程 ID，向宿主获取 [AppErrorsInfoBean] 后再继续
+     * @param intent 当前 [Intent]
+     * @param onReady 数据就绪回调
+     */
+    private fun resolveByPid(intent: Intent?, onReady: () -> Unit) {
+        val pid = intent?.getIntExtra(EXTRA_APP_ERRORS_PID, -1) ?: -1
+        if (pid < 0) return onReady()
+        FrameworkTool.fetchAppErrorInfoData(this, pid) {
+            intent?.removeExtra(EXTRA_APP_ERRORS_PID)
+            intent?.putExtra(EXTRA_APP_ERRORS_INFO, it)
+            onReady()
+        }
+    }
+
+    override fun onCreate() = resolveByPid(intent) { initialize() }
+
+    private fun initialize() {
         if (initUi(intent).not()) return
         binding.titleBackIcon.setOnClickListener { onBackPressed() }
         binding.autoWrapErrorStackTraceSwitch.bind(ConfigData.ENABLE_AUTO_WRAP_ERROR_STACK_TRACE) {
@@ -215,6 +248,6 @@ class AppErrorsDetailActivity : BaseActivity<ActivityAppErrorsDetailBinding>() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        if (initUi(intent)) binding.appPanelScrollView.scrollTo(0, 0)
+        resolveByPid(intent) { if (initUi(intent)) binding.appPanelScrollView.scrollTo(0, 0) }
     }
 }
