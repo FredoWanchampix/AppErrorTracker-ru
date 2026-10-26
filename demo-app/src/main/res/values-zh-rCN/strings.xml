@@ -2,7 +2,7 @@
 <resources>
     <string name="app_name">异常示例</string>
     <string name="back">返回</string>
-    <string name="function_desc">这里提供了常见场景下的业务异常逻辑，激活 Xposed 模块后，可在此测试异常是否能够被捕获，为了验证 Xposed 模块生效情况，当前 APP 无任何手动处理异常的逻辑代码。</string>
+    <string name="function_desc">这里提供了常见场景下的业务异常逻辑。\n激活 Xposed 模块后，可在此测试异常是否能够被捕获。\n为了验证 Xposed 模块是否生效，当前应用没有任何手动处理异常的逻辑代码。</string>
     <string name="throw_runtime">抛出 RuntimeException</string>
     <string name="throw_illegalstate">抛出 IllegalStateException</string>
     <string name="throw_nullpointer">抛出 NullPointerException</string>

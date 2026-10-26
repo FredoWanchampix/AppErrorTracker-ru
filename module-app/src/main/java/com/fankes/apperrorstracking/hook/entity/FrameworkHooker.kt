@@ -258,6 +258,7 @@ object FrameworkHooker : YukiBaseHooker() {
                 }
             }
             onPushAppErrorsInfoData { AppErrorsRecordData.allData.toArrayList() }
+            onPushAppErrorsCount { AppErrorsRecordData.allData.size }
             onRemoveAppErrorsInfoData {
                 YLog.info("Removed app errors info data for package \"${it.packageName}\"")
                 AppErrorsRecordData.remove(it)
@@ -274,6 +275,7 @@ object FrameworkHooker : YukiBaseHooker() {
                 mutedErrorsIfRestartApps.add(it)
                 YLog.info("Muted \"$it\" until restarts")
             }
+            onPushMutedErrorsAppsCount { (mutedErrorsIfUnlockApps + mutedErrorsIfRestartApps).size }
             onPushMutedErrorsAppsData {
                 arrayListOf<MutedErrorsAppBean>().apply {
                     mutedErrorsIfUnlockApps.takeIf { it.isNotEmpty() }
@@ -342,17 +344,22 @@ object FrameworkHooker : YukiBaseHooker() {
         /** 当前 APP 名称 (包含用户 ID) */
         val appNameWithUserId = if (userId != 0) "$appName (${module.resources.getString(R.string.user_id, userId.toString())})" else appName
 
-        /** 崩溃标题 */
+        /** 崩溃标题 - 用于对话框 */
         val errorTitle = if (isRepeatingCrash)
             module.resources.getString(R.string.aerr_repeated_title, appNameWithUserId)
         else module.resources.getString(R.string.aerr_title, appNameWithUserId)
+
+        /** 崩溃标题 (应用名称带引号) - 用于通知和 Toast */
+        val errorNotifyTitle = if (isRepeatingCrash)
+            module.resources.getString(R.string.aerr_notify_repeated_title, appNameWithUserId)
+        else module.resources.getString(R.string.aerr_notify_title, appNameWithUserId)
 
         /** 使用通知推送异常信息 */
         fun showAppErrorsWithNotify() =
             context.pushNotify(
                 channelId = "APPS_ERRORS",
                 channelName = module.resources.getString(R.string.app_name),
-                title = errorTitle,
+                title = errorNotifyTitle,
                 content = module.resources.getString(R.string.app_errors_tip),
                 icon = IconCompat.createWithBitmap(module.resources.drawableOf(R.drawable.ic_notify).toBitmap()),
                 color = 0xFFFF6200.toInt(),
@@ -360,7 +367,7 @@ object FrameworkHooker : YukiBaseHooker() {
             )
 
         /** 使用 Toast 展示异常信息 */
-        fun showAppErrorsWithToast() = context.toast(errorTitle)
+        fun showAppErrorsWithToast() = context.toast(errorNotifyTitle)
 
         /** 使用对话框展示异常信息 */
         fun showAppErrorsWithDialog() =
@@ -391,19 +398,16 @@ object FrameworkHooker : YukiBaseHooker() {
                 context.toast(msg = "AppErrorsTracking has crashed, please see the log in console")
                 YLog.error("AppErrorsTracking has crashed itself, please see the Android Runtime Exception in console")
             }
-            ConfigData.isEnableAppConfigTemplate -> when {
-                AppErrorsConfigData.isAppShowingType(AppErrorsConfigType.GLOBAL, packageName) -> when {
-                    AppErrorsConfigData.isAppShowingType(AppErrorsConfigType.DIALOG) -> showAppErrorsWithDialog()
-                    AppErrorsConfigData.isAppShowingType(AppErrorsConfigType.NOTIFY) -> showAppErrorsWithNotify()
-                    AppErrorsConfigData.isAppShowingType(AppErrorsConfigType.TOAST) -> showAppErrorsWithToast()
-                    AppErrorsConfigData.isAppShowingType(AppErrorsConfigType.NOTHING) -> {}
-                }
-                AppErrorsConfigData.isAppShowingType(AppErrorsConfigType.DIALOG, packageName) -> showAppErrorsWithDialog()
-                AppErrorsConfigData.isAppShowingType(AppErrorsConfigType.NOTIFY, packageName) -> showAppErrorsWithNotify()
-                AppErrorsConfigData.isAppShowingType(AppErrorsConfigType.TOAST, packageName) -> showAppErrorsWithToast()
-                AppErrorsConfigData.isAppShowingType(AppErrorsConfigType.NOTHING, packageName) -> {}
+            AppErrorsConfigData.isAppShowingType(AppErrorsConfigType.GLOBAL, packageName) -> when {
+                AppErrorsConfigData.isAppShowingType(AppErrorsConfigType.DIALOG) -> showAppErrorsWithDialog()
+                AppErrorsConfigData.isAppShowingType(AppErrorsConfigType.NOTIFY) -> showAppErrorsWithNotify()
+                AppErrorsConfigData.isAppShowingType(AppErrorsConfigType.TOAST) -> showAppErrorsWithToast()
+                AppErrorsConfigData.isAppShowingType(AppErrorsConfigType.NOTHING) -> {}
             }
-            else -> showAppErrorsWithDialog()
+            AppErrorsConfigData.isAppShowingType(AppErrorsConfigType.DIALOG, packageName) -> showAppErrorsWithDialog()
+            AppErrorsConfigData.isAppShowingType(AppErrorsConfigType.NOTIFY, packageName) -> showAppErrorsWithNotify()
+            AppErrorsConfigData.isAppShowingType(AppErrorsConfigType.TOAST, packageName) -> showAppErrorsWithToast()
+            AppErrorsConfigData.isAppShowingType(AppErrorsConfigType.NOTHING, packageName) -> {}
         }
         // 打印错误日志
         if (isActualApp) YLog.error(

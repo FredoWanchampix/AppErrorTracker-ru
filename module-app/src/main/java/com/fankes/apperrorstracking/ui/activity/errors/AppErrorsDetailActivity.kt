@@ -74,10 +74,10 @@ class AppErrorsDetailActivity : BaseActivity<ActivityAppErrorsDetailBinding>() {
     override fun onCreate() {
         if (initUi(intent).not()) return
         binding.titleBackIcon.setOnClickListener { onBackPressed() }
-        binding.disableAutoWrapErrorStackTraceSwitch.bind(ConfigData.DISABLE_AUTO_WRAP_ERROR_STACK_TRACE) {
+        binding.autoWrapErrorStackTraceSwitch.bind(ConfigData.ENABLE_AUTO_WRAP_ERROR_STACK_TRACE) {
             onInitialize {
-                binding.errorStackTraceScrollView.isVisible = it
-                binding.errorStackTraceFixedText.isGone = it
+                binding.errorStackTraceScrollView.isGone = it
+                binding.errorStackTraceFixedText.isVisible = it
             }
             onChanged {
                 reinitialize()

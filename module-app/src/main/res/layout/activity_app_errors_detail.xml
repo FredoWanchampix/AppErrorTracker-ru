@@ -22,11 +22,11 @@
 
         <androidx.constraintlayout.utils.widget.ImageFilterView
             android:id="@+id/title_back_icon"
-            style="?android:attr/selectableItemBackgroundBorderless"
             android:layout_width="20dp"
             android:layout_height="20dp"
             android:layout_marginStart="10dp"
             android:layout_marginEnd="20dp"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
             android:src="@drawable/ic_back"
             android:tint="@color/colorTextGray"
             android:tooltipText="@string/back" />
@@ -48,6 +48,7 @@
             android:layout_width="23dp"
             android:layout_height="23dp"
             android:layout_marginEnd="15dp"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
             android:src="@drawable/ic_print"
             android:tint="@color/colorTextGray"
             android:tooltipText="@string/print_to_logcat" />
@@ -57,6 +58,7 @@
             android:layout_width="20dp"
             android:layout_height="20dp"
             android:layout_marginEnd="15dp"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
             android:src="@drawable/ic_copy"
             android:tint="@color/colorTextGray"
             android:tooltipText="@string/copy_error_stack" />
@@ -66,6 +68,7 @@
             android:layout_width="25dp"
             android:layout_height="25dp"
             android:layout_marginEnd="10dp"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
             android:src="@drawable/ic_export"
             android:tint="@color/colorTextGray"
             android:tooltipText="@string/export_to_file" />
@@ -75,6 +78,7 @@
             android:layout_width="25dp"
             android:layout_height="25dp"
             android:layout_marginEnd="10dp"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
             android:src="@drawable/ic_share"
             android:tint="@color/colorTextGray"
             android:tooltipText="@string/share_error_stack" />
@@ -468,7 +472,7 @@
             </LinearLayout>
 
             <com.fankes.apperrorstracking.ui.widget.MaterialSwitch
-                android:id="@+id/disable_auto_wrap_error_stack_trace_switch"
+                android:id="@+id/auto_wrap_error_stack_trace_switch"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_gravity="bottom|end"
@@ -476,11 +480,12 @@
                 android:layout_marginRight="10dp"
                 android:layout_marginBottom="10dp"
                 android:background="@drawable/bg_permotion_round"
+                android:foreground="@drawable/fg_permotion_ripple"
                 android:paddingLeft="15dp"
                 android:paddingTop="10dp"
                 android:paddingRight="15dp"
                 android:paddingBottom="10dp"
-                android:text="@string/disable_auto_wrap_error_stack_trace_content"
+                android:text="@string/auto_wrap_error_stack_trace_content"
                 android:textAllCaps="false"
                 android:textColor="@color/colorTextGray"
                 android:textSize="15sp" />

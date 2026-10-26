@@ -4,7 +4,7 @@
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:background="@drawable/bg_permotion_ripple"
+    android:background="@drawable/bg_permotion_round"
     android:gravity="center|start"
     android:orientation="horizontal"
     android:padding="10dp"

@@ -10,9 +10,21 @@
         <item name="colorSecondaryVariant">@color/colorPrimaryAccent</item>
         <item name="colorOnSecondary">@color/white</item>
         <!-- Status bar color. -->
-        <item name="android:statusBarColor">@color/white</item>
+        <item name="android:statusBarColor">@color/colorThemeBackground</item>
         <item name="android:windowLightStatusBar">true</item>
+        <!-- Dialog background color. -->
+        <item name="colorSurfaceContainerHigh">@color/colorCard</item>
         <!-- Customize your theme here. -->
+    </style>
+
+    <style name="Widget.AppErrorsTracking.NavIndicator" parent="Widget.Material3.BottomNavigationView.ActiveIndicator">
+        <item name="android:color">@color/colorNavIndicator</item>
+    </style>
+
+    <!-- Context popup menu animation. -->
+    <style name="Animation.AppErrorsTracking.PopupMenu" parent="">
+        <item name="android:windowEnterAnimation">@anim/popup_menu_enter</item>
+        <item name="android:windowExitAnimation">@anim/popup_menu_exit</item>
     </style>
 
     <!-- Translucent application theme. -->

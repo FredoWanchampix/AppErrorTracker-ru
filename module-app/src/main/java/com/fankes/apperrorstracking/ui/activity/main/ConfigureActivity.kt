@@ -55,16 +55,18 @@ class ConfigureActivity : BaseActivity<ActivityConfigBinding>() {
         binding.globalIcon.setOnClickListener {
             showAppConfigDialog(getString(R.string.global_config), isShowGlobalConfig = false) { type ->
                 AppErrorsConfigData.putAppShowingType(type)
+                FrameworkTool.refreshFrameworkPrefsData(this@ConfigureActivity)
                 onChanged?.invoke()
             }
         }
         binding.batchIcon.setOnClickListener {
-            showAppConfigDialog(getString(R.string.batch_operations_number, listData.size), isNotSetDefaultValue = true) { type ->
+            showAppConfigDialog(resources.getQuantityString(R.plurals.batch_operations_number, listData.size, listData.size), isNotSetDefaultValue = true) { type ->
                 showDialog {
                     title = getString(R.string.notice)
-                    msg = getString(R.string.are_you_sure_apply_site_apps, listData.size)
+                    msg = resources.getQuantityString(R.plurals.are_you_sure_apply_site_apps, listData.size, listData.size)
                     confirmButton {
-                        listData.takeIf { it.isNotEmpty() }?.forEach { AppErrorsConfigData.putAppShowingType(type, it.packageName) }
+                        AppErrorsConfigData.putAppsShowingType(type, listData.map { it.packageName })
+                        FrameworkTool.refreshFrameworkPrefsData(this@ConfigureActivity)
                         onChanged?.invoke()
                     }
                     cancelButton()
@@ -130,6 +132,7 @@ class ConfigureActivity : BaseActivity<ActivityConfigBinding>() {
                 listData[p].also { bean ->
                     showAppConfigDialog(bean.name, bean.packageName) { type ->
                         AppErrorsConfigData.putAppShowingType(type, bean.packageName)
+                        FrameworkTool.refreshFrameworkPrefsData(this@ConfigureActivity)
                         onChanged?.invoke()
                     }
                 }
@@ -185,7 +188,6 @@ class ConfigureActivity : BaseActivity<ActivityConfigBinding>() {
                         else -> error("Invalid config type")
                     }
                 )
-                FrameworkTool.refreshFrameworkPrefsData(context)
             }
             cancelButton()
         }
@@ -221,7 +223,7 @@ class ConfigureActivity : BaseActivity<ActivityConfigBinding>() {
                     binding.filterIcon.isVisible = true
                     binding.listView.isVisible = listData.isNotEmpty()
                     binding.listNoDataView.isVisible = listData.isEmpty()
-                    binding.titleCountText.text = getString(R.string.result_count, listData.size)
+                    binding.titleCountText.text = resources.getQuantityString(R.plurals.result_count, listData.size, listData.size)
                 } else tempsData.clear()
             }
         }

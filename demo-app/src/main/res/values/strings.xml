@@ -1,7 +1,7 @@
 <resources>
     <string name="app_name">AppErrorsDemo</string>
     <string name="back">Back</string>
-    <string name="function_desc">The business exception logic in common scenarios is provided here.\nAfter activating the Xposed Module, you can test whether the exception can be caught here.\nIn order to verify the effectiveness of the Xposed Module, the current App does not have any logic code for manually handling exceptions.</string>
+    <string name="function_desc">This app provides business exception logic for common scenarios.\nAfter activating the Xposed module, you can test here whether exceptions are caught.\nTo verify that the Xposed module works, this app has no code that handles exceptions manually.</string>
     <string name="throw_runtime">Throw RuntimeException</string>
     <string name="throw_illegalstate">Throw IllegalStateException</string>
     <string name="throw_nullpointer">Throw NullPointerException</string>

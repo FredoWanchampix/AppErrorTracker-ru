@@ -24,19 +24,27 @@
 package com.fankes.apperrorstracking.ui.activity.main
 
 import android.os.Build
+import android.view.View
+import android.view.ViewGroup
 import androidx.core.view.isVisible
+import androidx.viewpager.widget.PagerAdapter
+import androidx.viewpager.widget.ViewPager
 import com.fankes.apperrorstracking.R
 import com.fankes.apperrorstracking.const.ModuleVersion
+import com.fankes.apperrorstracking.data.AppErrorsConfigData
 import com.fankes.apperrorstracking.data.ConfigData
+import com.fankes.apperrorstracking.data.enum.AppErrorsConfigType
 import com.fankes.apperrorstracking.data.factory.bind
 import com.fankes.apperrorstracking.databinding.ActivityMainBinding
+import com.fankes.apperrorstracking.databinding.PageAboutBinding
+import com.fankes.apperrorstracking.databinding.PageConfigBinding
+import com.fankes.apperrorstracking.databinding.PageHomeBinding
 import com.fankes.apperrorstracking.ui.activity.base.BaseActivity
 import com.fankes.apperrorstracking.ui.activity.debug.LoggerActivity
 import com.fankes.apperrorstracking.ui.activity.errors.AppErrorsMutedActivity
 import com.fankes.apperrorstracking.ui.activity.errors.AppErrorsRecordActivity
 import com.fankes.apperrorstracking.utils.factory.hideOrShowLauncherIcon
 import com.fankes.apperrorstracking.utils.factory.isLauncherIconShowing
-import com.fankes.apperrorstracking.utils.factory.isSystemLanguageSimplifiedChinese
 import com.fankes.apperrorstracking.utils.factory.navigate
 import com.fankes.apperrorstracking.utils.factory.openBrowser
 import com.fankes.apperrorstracking.utils.factory.showDialog
@@ -46,8 +54,8 @@ import com.fankes.apperrorstracking.utils.tool.AppAnalyticsTool.bindAppAnalytics
 import com.fankes.apperrorstracking.utils.tool.FrameworkTool
 import com.fankes.apperrorstracking.utils.tool.GithubReleaseTool
 import com.fankes.projectpromote.ProjectPromote
+import com.highcapable.betterandroid.ui.extension.component.base.getColorCompat
 import com.highcapable.betterandroid.ui.extension.component.runDelayed
-import com.highcapable.betterandroid.ui.extension.view.isUnderline
 import com.highcapable.yukihookapi.YukiHook
 import com.highcapable.yukihookapi.runtime.YukiHookRuntime
 import kotlinx.coroutines.Job
@@ -56,6 +64,19 @@ class MainActivity : BaseActivity<ActivityMainBinding>() {
 
     companion object {
 
+        private const val GITHUB_PROFILE_URL = "https://github.com/fankes"
+        private const val GITHUB_REPO_URL = "https://github.com/KitsunePie/AppErrorsTracking"
+        private const val TELEGRAM_CI_URL = "https://t.me/AppErrorsTracking_CI"
+        private const val TELEGRAM_CHANNEL_URL = "https://t.me/XiaofangDaily"
+        private const val TELEGRAM_GROUP_URL = "https://t.me/XiaofangInternet"
+        private const val QQ_GROUP_URL = "https://qm.qq.com/cgi-bin/qm/qr?k=dp2h5YhWiga9WWb_Oh7kSHmx01X8I8ii&jump_from=webapi&authKey=Za5CaFP0lk7+Zgsk2KpoBD7sSaYbeXbsDgFjiWelOeH4VSionpxFJ7V0qQBSqvFM"
+        private const val QQ_CHANNEL_URL = "https://pd.qq.com/s/44gcy28h"
+        private const val COOLAPK_PROFILE_URL = "https://www.coolapk.com/u/876977"
+        private const val COOLAPK_PACKAGE_NAME = "com.coolapk.market"
+        private const val AFDIAN_URL = "https://afdian.com/a/fankes"
+        private const val YUKIHOOK_URL = "https://github.com/HighCapable/YukiHook"
+        private const val KAVAREF_URL = "https://github.com/HighCapable/KavaRef"
+
         /** 系统版本 */
         private val systemVersion = "${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}) ${Build.DISPLAY}"
 
@@ -63,8 +84,15 @@ class MainActivity : BaseActivity<ActivityMainBinding>() {
         var isModuleValied = false
     }
 
-    override fun onCreate() { 
+    private val homeBinding by lazy { PageHomeBinding.inflate(layoutInflater, binding.mainViewPager, false) }
+    private val configBinding by lazy { PageConfigBinding.inflate(layoutInflater, binding.mainViewPager, false) }
+    private val aboutBinding by lazy { PageAboutBinding.inflate(layoutInflater, binding.mainViewPager, false) }
+
+    override fun onCreate() {
         checkingTopComponentName()
+        initPager()
+        initHomeInfo()
+        initListeners()
         if (YukiHook.Status.runtime == YukiHookRuntime.LIBXPOSED) {
             var unavailableJob: Job? = null
             YukiHook.Status.observeFrameworkService(lifecycle) { available ->
@@ -77,14 +105,10 @@ class MainActivity : BaseActivity<ActivityMainBinding>() {
     }
 
     private fun onCreate(available: Boolean) {
-        // 检查更新
-        GithubReleaseTool.checkingForUpdate(context = this, ModuleVersion.NAME) { version, function ->
-            binding.mainTextReleaseVersion.apply {
-                text = getString(R.string.click_to_update, version)
-                isVisible = true
-                setOnClickListener { function() }
-            }
-        }
+        initConfigBindings()
+        // Application 启动时框架服务还未连接，这时读到的应用配置是空的，需要在连接后重新读取
+        AppErrorsConfigData.refresh()
+        refreshTemplateSummary()
         // 推广、恰饭
         if (available && YukiHook.Status.isModuleActive) ProjectPromote.show(activity = this, ModuleVersion.toString())
         // 显示开发者提示
@@ -95,9 +119,45 @@ class MainActivity : BaseActivity<ActivityMainBinding>() {
                 confirmButton(getString(R.string.got_it)) { ConfigData.isShowDeveloperNotice = false }
                 noCancelable()
             }
+        checkModuleStatus()
+    }
+
+    /** 初始化底栏和页面 (主页 | 配置 | 关于) */
+    private fun initPager() {
+        val pages = listOf(homeBinding.root, configBinding.root, aboutBinding.root)
+        val navIds = listOf(R.id.nav_home, R.id.nav_config, R.id.nav_about)
+        binding.mainViewPager.adapter = object : PagerAdapter() {
+            override fun getCount() = pages.size
+            override fun isViewFromObject(view: View, `object`: Any) = view === `object`
+            override fun instantiateItem(container: ViewGroup, position: Int) = pages[position].also { container.addView(it) }
+            override fun destroyItem(container: ViewGroup, position: Int, `object`: Any) = container.removeView(`object` as View)
+        }
+        binding.mainViewPager.addOnPageChangeListener(object : ViewPager.SimpleOnPageChangeListener() {
+            override fun onPageSelected(position: Int) {
+                binding.mainBottomNav.selectedItemId = navIds[position]
+            }
+        })
+        binding.mainBottomNav.setOnItemSelectedListener {
+            binding.mainViewPager.currentItem = navIds.indexOf(it.itemId)
+            true
+        }
+        // 重复点击当前页面的底栏图标时平滑回到顶部
+        binding.mainBottomNav.setOnItemReselectedListener { pages[navIds.indexOf(it.itemId)].smoothScrollTo(0, 0) }
+    }
+
+    /** 初始化主页的版本信息 */
+    private fun initHomeInfo() {
+        // 检查更新
+        GithubReleaseTool.checkingForUpdate(context = this, ModuleVersion.NAME) { version, function ->
+            homeBinding.mainTextReleaseVersion.apply {
+                text = getString(R.string.click_to_update, version)
+                isVisible = true
+                setOnClickListener { function() }
+            }
+        }
         // 设置 CI 自动构建标识
         if (ModuleVersion.isCiMode)
-            binding.mainTextReleaseVersion.apply {
+            homeBinding.mainTextReleaseVersion.apply {
                 text = "CI ${ModuleVersion.GITHUB_COMMIT_ID}"
                 isVisible = true
                 setOnClickListener {
@@ -109,77 +169,91 @@ class MainActivity : BaseActivity<ActivityMainBinding>() {
                     }
                 }
             }
-        binding.mainTextVersion.text = getString(R.string.module_version, ModuleVersion.NAME)
-        binding.mainTextSystemVersion.text = getString(R.string.system_version, systemVersion)
-        binding.onlyShowErrorsInFrontSwitch.bind(ConfigData.ENABLE_ONLY_SHOW_ERRORS_IN_FRONT)
-        binding.onlyShowErrorsInMainProcessSwitch.bind(ConfigData.ENABLE_ONLY_SHOW_ERRORS_IN_MAIN)
-        binding.alwaysShowsReopenAppOptionsSwitch.bind(ConfigData.ENABLE_ALWAYS_SHOWS_REOPEN_APP_OPTIONS)
-        binding.shareWithFile.bind(ConfigData.SHARE_WITH_FILE)
-        binding.enableAppsConfigsTemplateSwitch.bind(ConfigData.ENABLE_APP_CONFIG_TEMPLATE) {
-            onInitialize { binding.mgrAppsConfigsTemplateButton.isVisible = it }
-            onChanged { reinitialize() }
-        }
-        binding.errorsDialogPreventMisoperationSwitch.bind(ConfigData.ENABLE_PREVENT_MISOPERATION_FOR_DIALOG)
-        binding.enableMaterial3AppErrorsDialogSwitch.bind(ConfigData.ENABLE_MATERIAL3_STYLE_APP_ERRORS_DIALOG)
+        homeBinding.mainTextVersion.text = "${ModuleVersion.NAME} (${ModuleVersion.CODE})"
+        homeBinding.mainTextSystemVersion.text = "Android $systemVersion"
+    }
+
+    /**
+     * 初始化读写偏好设置的开关绑定
+     *
+     * YukiHook 在 modern 下需要连接框架服务后才会装载偏好设置，否则读到的是回退的私有存储，所以必须在框架服务回调后调用
+     */
+    private fun initConfigBindings() {
+        configBinding.onlyShowErrorsInFrontSwitch.bind(ConfigData.ENABLE_ONLY_SHOW_ERRORS_IN_FRONT)
+        configBinding.onlyShowErrorsInMainProcessSwitch.bind(ConfigData.ENABLE_ONLY_SHOW_ERRORS_IN_MAIN)
+        configBinding.alwaysShowsReopenAppOptionsSwitch.bind(ConfigData.ENABLE_ALWAYS_SHOWS_REOPEN_APP_OPTIONS)
+        configBinding.shareWithFile.bind(ConfigData.SHARE_WITH_FILE)
+        configBinding.errorsDialogPreventMisoperationSwitch.bind(ConfigData.ENABLE_PREVENT_MISOPERATION_FOR_DIALOG)
+        configBinding.enableMaterial3AppErrorsDialogSwitch.bind(ConfigData.ENABLE_MATERIAL3_STYLE_APP_ERRORS_DIALOG)
         // 设置匿名统计
-        binding.appAnalyticsConfigItem.isVisible = AppAnalyticsTool.isAvailable
-        binding.enableAnonymousStatisticsSwitch.bindAppAnalytics()
+        configBinding.appAnalyticsConfigItem.isVisible = AppAnalyticsTool.isAvailable
+        configBinding.enableAnonymousStatisticsSwitch.bindAppAnalytics()
+    }
+
+    /** 初始化按钮的点击事件，它们不依赖模块是否激活 */
+    private fun initListeners() {
         // 系统版本点击事件
-        binding.mainTextSystemVersion.setOnClickListener {
+        homeBinding.mainTextSystemVersion.setOnClickListener {
             showDialog {
                 title = getString(R.string.notice)
                 msg = systemVersion
                 confirmButton(getString(R.string.got_it))
             }
         }
-        // 管理应用配置模板按钮点击事件
-        binding.mgrAppsConfigsTemplateButton.setOnClickListener { whenActivated { navigate<ConfigureActivity>() } }
         // 功能管理按钮点击事件
-        binding.viewErrorsRecordButton.setOnClickListener { whenActivated { navigate<AppErrorsRecordActivity>() } }
-        binding.viewMutedErrorsAppsButton.setOnClickListener { whenActivated { navigate<AppErrorsMutedActivity>() } }
+        homeBinding.viewErrorsRecordItem.setOnClickListener { whenActivated { navigate<AppErrorsRecordActivity>() } }
+        homeBinding.viewMutedErrorsAppsItem.setOnClickListener { whenActivated { navigate<AppErrorsMutedActivity>() } }
+        // 管理应用配置模板按钮点击事件
+        homeBinding.viewAppsConfigTemplateItem.setOnClickListener { whenActivated { navigate<ConfigureActivity>() } }
         // 调试日志按钮点击事件
         binding.titleLoggerIcon.setOnClickListener { navigate<LoggerActivity>() }
         // 重启按钮点击事件
         binding.titleRestartIcon.setOnClickListener { FrameworkTool.restartSystem(context = this) }
-        // 项目地址按钮点击事件
-        binding.titleGithubIcon.setOnClickListener { openBrowser(url = "https://github.com/KitsunePie/AppErrorsTracking") }
-        // 恰饭！
-        binding.paymentFollowingZhCnItem.isVisible = isSystemLanguageSimplifiedChinese
-        binding.linkWithFollowMe.isUnderline = true
-        binding.linkWithFollowMe.setOnClickListener {
-            openBrowser(url = "https://www.coolapk.com/u/876977", packageName = "com.coolapk.market")
-        }
         // 设置桌面图标显示隐藏
-        binding.hideIconInLauncherSwitch.isChecked = isLauncherIconShowing.not()
-        binding.hideIconInLauncherSwitch.setOnCheckedChangeListener { btn, b ->
+        homeBinding.hideIconInLauncherSwitch.isChecked = isLauncherIconShowing.not()
+        homeBinding.hideIconInLauncherSwitch.setOnCheckedChangeListener { btn, b ->
             if (btn.isPressed.not()) return@setOnCheckedChangeListener
             hideOrShowLauncherIcon(b)
         }
-        checkModuleStatus()
+        // 关于页面的链接点击事件
+        aboutBinding.aboutProfileItem.setOnClickListener { openBrowser(url = GITHUB_PROFILE_URL) }
+        aboutBinding.aboutRepoItem.setOnClickListener { openBrowser(url = GITHUB_REPO_URL) }
+        aboutBinding.linkTelegramCi.setOnClickListener { openBrowser(url = TELEGRAM_CI_URL) }
+        aboutBinding.linkTelegramChannel.setOnClickListener { openBrowser(url = TELEGRAM_CHANNEL_URL) }
+        aboutBinding.linkTelegramGroup.setOnClickListener { openBrowser(url = TELEGRAM_GROUP_URL) }
+        aboutBinding.linkQqGroup.setOnClickListener { openBrowser(url = QQ_GROUP_URL) }
+        aboutBinding.linkQqChannel.setOnClickListener { openBrowser(url = QQ_CHANNEL_URL) }
+        aboutBinding.linkFollowMe.setOnClickListener { openBrowser(url = COOLAPK_PROFILE_URL, packageName = COOLAPK_PACKAGE_NAME) }
+        aboutBinding.linkSupportMe.setOnClickListener { openBrowser(url = AFDIAN_URL) }
+        aboutBinding.linkYukihook.setOnClickListener { openBrowser(url = YUKIHOOK_URL) }
+        aboutBinding.linkKavaref.setOnClickListener { openBrowser(url = KAVAREF_URL) }
     }
 
     /** 刷新模块状态 */
     private fun refreshModuleStatus() {
-        binding.mainLinStatus.setBackgroundResource(
+        val isActive = YukiHook.Status.isModuleActive
+        val isWarning = isActive && isModuleValied.not()
+        homeBinding.mainLinStatus.setCardBackgroundColor(
+            resources.getColorCompat(when {
+                isWarning -> R.color.colorStatusWarningContainer
+                isActive -> R.color.colorStatusActiveContainer
+                else -> R.color.colorStatusInactiveContainer
+            }, null)
+        )
+        homeBinding.mainImgStatus.setImageResource(
             when {
-                YukiHook.Status.isModuleActive && isModuleValied.not() -> R.drawable.bg_yellow_round
-                YukiHook.Status.isModuleActive -> R.drawable.bg_green_round
-                else -> R.drawable.bg_dark_round
+                isWarning -> R.drawable.ic_status_warn
+                isActive -> R.drawable.ic_status_success
+                else -> R.drawable.ic_status_error
             }
         )
-        binding.mainImgStatus.setImageResource(
-            when {
-                YukiHook.Status.isModuleActive -> R.drawable.ic_success
-                else -> R.drawable.ic_warn
-            }
-        )
-        binding.mainTextStatus.text = when {
-            YukiHook.Status.isModuleActive && isModuleValied.not() -> getString(R.string.module_not_fully_activated)
-            YukiHook.Status.isModuleActive -> getString(R.string.module_is_activated)
+        homeBinding.mainTextStatus.text = when {
+            isWarning -> getString(R.string.module_not_fully_activated)
+            isActive -> getString(R.string.module_is_activated)
             else -> getString(R.string.module_not_activated)
         }
-        binding.mainTextApiWay.isVisible = YukiHook.Status.isModuleActive
-        binding.mainTextApiWay.text = "Activated by ${YukiHook.Status.Executor.name} API ${YukiHook.Status.Executor.apiVersion}"
+        homeBinding.mainTextApiWay.isVisible = isActive
+        homeBinding.mainTextApiWay.text = "Activated by ${YukiHook.Status.Executor.name} API ${YukiHook.Status.Executor.apiVersion}"
     }
 
     /**
@@ -187,7 +261,7 @@ class MainActivity : BaseActivity<ActivityMainBinding>() {
      * @param callback 激活后回调
      */
     private inline fun whenActivated(callback: () -> Unit) {
-        if (YukiHook.Status.isModuleActive) callback() else toast(getString(R.string.module_not_activated))
+        if (YukiHook.Status.isModuleActive) callback() else toast(getString(R.string.module_not_activated_notice))
     }
 
     private fun checkModuleStatus() {
@@ -197,11 +271,41 @@ class MainActivity : BaseActivity<ActivityMainBinding>() {
         FrameworkTool.checkingActivated(context = this) { isValied ->
             isModuleValied = isValied
             refreshModuleStatus()
+            refreshEntryCounts()
         }
+    }
+
+    /** 刷新主页入口卡片上的数量，模块未完全激活时无法获取，显示未激活 */
+    private fun refreshEntryCounts() {
+        if (isModuleValied.not()) {
+            homeBinding.errorsRecordCountText.text = getString(R.string.module_not_activated)
+            homeBinding.mutedErrorsAppsCountText.text = getString(R.string.module_not_activated)
+            return
+        }
+        FrameworkTool.fetchAppErrorsCount(context = this) {
+            homeBinding.errorsRecordCountText.text = resources.getQuantityString(R.plurals.main_entry_record_count, it, it)
+        }
+        FrameworkTool.fetchMutedErrorsAppsCount(context = this) {
+            homeBinding.mutedErrorsAppsCountText.text = resources.getQuantityString(R.plurals.main_entry_muted_count, it, it)
+        }
+    }
+
+    /** 刷新主页应用配置模板卡片上的全局配置 */
+    private fun refreshTemplateSummary() {
+        val type = when {
+            AppErrorsConfigData.isAppShowingType(AppErrorsConfigType.DIALOG) -> R.string.show_errors_dialog
+            AppErrorsConfigData.isAppShowingType(AppErrorsConfigType.NOTIFY) -> R.string.show_errors_notify
+            AppErrorsConfigData.isAppShowingType(AppErrorsConfigType.TOAST) -> R.string.show_errors_toast
+            else -> R.string.show_nothing
+        }
+        val count = AppErrorsConfigData.customizedAppsCount
+        homeBinding.appsConfigTemplateSummaryText.text =
+            if (count == 0) getString(type) else resources.getQuantityString(R.plurals.main_entry_template_summary, count, getString(type), count)
     }
 
     override fun onResume() {
         super.onResume()
+        refreshTemplateSummary()
         checkModuleStatus()
     }
 }

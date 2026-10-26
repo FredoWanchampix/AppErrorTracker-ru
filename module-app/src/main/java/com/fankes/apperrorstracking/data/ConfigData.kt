@@ -50,14 +50,11 @@ object ConfigData {
     /** 错误对话框始终显示“重新打开”选项 */
     val ENABLE_ALWAYS_SHOWS_REOPEN_APP_OPTIONS = PreferenceData("_enable_always_shows_reopen_app_options", false)
 
-    /** 启用应用配置模板 */
-    val ENABLE_APP_CONFIG_TEMPLATE = PreferenceData("_enable_app_config_template", false)
-
     /** 启用对话框防误触 */
     val ENABLE_PREVENT_MISOPERATION_FOR_DIALOG = PreferenceData("_enable_prevent_misoperation_for_dialog", false)
 
-    /** 禁止异常堆栈内容自动换行 */
-    val DISABLE_AUTO_WRAP_ERROR_STACK_TRACE = PreferenceData("_disable_auto_wrap_error_stack_trace", false)
+    /** 异常堆栈内容自动换行 */
+    val ENABLE_AUTO_WRAP_ERROR_STACK_TRACE = PreferenceData("_enable_auto_wrap_error_stack_trace", true)
 
     /** 分享时使用文件 */
     val SHARE_WITH_FILE = PreferenceData("_share_with_file", false)
@@ -96,7 +93,9 @@ object ConfigData {
      */
     internal fun putStringSet(key: String, value: Set<String>) {
         when (instance) {
-            is Context -> (instance as Context).preferences().edit { putStringSet(key, value) }
+            // 异步提交时会在后台线程序列化集合，传入副本避免调用方继续修改原集合导致 ConcurrentModificationException
+            // 这里不能用 toSet()，空集合会得到 Kotlin 的 EmptySet，框架服务反序列化时找不到该类，整次写入会被丢弃
+            is Context -> (instance as Context).preferences().edit { putStringSet(key, value.toHashSet()) }
             is PackageParam -> YLog.warn("Not support for this method")
             else -> error("Unknown type for put preferences data")
         }
@@ -188,16 +187,6 @@ object ConfigData {
         get() = getBoolean(ENABLE_ALWAYS_SHOWS_REOPEN_APP_OPTIONS)
         set(value) {
             putBoolean(ENABLE_ALWAYS_SHOWS_REOPEN_APP_OPTIONS, value)
-        }
-
-    /**
-     * 是否启用应用配置模板
-     * @return [Boolean]
-     */
-    var isEnableAppConfigTemplate
-        get() = getBoolean(ENABLE_APP_CONFIG_TEMPLATE)
-        set(value) {
-            putBoolean(ENABLE_APP_CONFIG_TEMPLATE, value)
         }
 
     /**

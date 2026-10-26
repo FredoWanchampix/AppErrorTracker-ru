@@ -42,8 +42,11 @@ import android.graphics.Color
 import android.graphics.drawable.Drawable
 import android.net.Uri
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.os.UserHandle
 import android.provider.Settings
+import android.view.View
 import android.widget.Toast
 import androidx.annotation.ColorRes
 import androidx.annotation.DrawableRes
@@ -67,16 +70,6 @@ import java.text.DecimalFormat
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-
-/**
- * 当前系统环境是否为简体中文
- * @return [Boolean]
- */
-val isSystemLanguageSimplifiedChinese
-    get(): Boolean {
-        val locale = Locale.getDefault()
-        return locale.language == "zh" && locale.country == "CN"
-    }
 
 /**
  * 系统深色模式是否开启
@@ -273,9 +266,12 @@ fun Long.toUtcTime() = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS", Locale.ROOT
  * @param msg 提示内容
  */
 fun Context.toast(msg: String) {
-    runCatching {
-        Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
-    }.onFailure { YLog.warn(msg) }
+    // 系统进程中调用此方法的线程可能没有 Looper (例如 Binder 线程)，直接创建 Toast 会失败，需要切换到主线程
+    Handler(Looper.getMainLooper()).post {
+        runCatching {
+            Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
+        }.onFailure { YLog.warn(msg = msg, e = it) }
+    }
 }
 
 /**
@@ -286,6 +282,8 @@ fun Context.toast(msg: String) {
  */
 fun Context.snake(msg: String, actionText: String = "", callback: () -> Unit = {}) =
     Snackbar.make((this as Activity).findViewById(android.R.id.content), msg, Snackbar.LENGTH_LONG).apply {
+        // 有底栏时显示在底栏上方，避免挡住底栏
+        findViewById<View>(R.id.main_bottom_nav)?.let { anchorView = it }
         if (actionText.isBlank()) return@apply
         setActionTextColor(if (isSystemInDarkMode) Color.BLACK else Color.WHITE)
         setAction(actionText) { callback() }

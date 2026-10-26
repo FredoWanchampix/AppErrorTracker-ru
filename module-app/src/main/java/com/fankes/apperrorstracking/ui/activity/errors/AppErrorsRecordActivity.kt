@@ -25,10 +25,6 @@ package com.fankes.apperrorstracking.ui.activity.errors
 
 import android.content.ComponentName
 import android.content.Intent
-import android.view.ContextMenu
-import android.view.MenuItem
-import android.view.View
-import android.widget.AdapterView.AdapterContextMenuInfo
 import androidx.core.view.isVisible
 import com.fankes.apperrorstracking.R
 import com.fankes.apperrorstracking.bean.AppErrorsInfoBean
@@ -38,6 +34,7 @@ import com.fankes.apperrorstracking.databinding.ActivityAppErrorsRecordBinding
 import com.fankes.apperrorstracking.databinding.AdapterAppErrorsRecordBinding
 import com.fankes.apperrorstracking.databinding.DiaAppErrorsStatisticsBinding
 import com.fankes.apperrorstracking.ui.activity.base.BaseActivity
+import com.fankes.apperrorstracking.ui.widget.setContextPopupMenu
 import com.fankes.apperrorstracking.utils.factory.appIconOf
 import com.fankes.apperrorstracking.utils.factory.appNameOf
 import com.fankes.apperrorstracking.utils.factory.bindAdapter
@@ -151,7 +148,19 @@ class AppErrorsRecordActivity : BaseActivity<ActivityAppErrorsRecordBinding>() {
                     }
                 }
             }.apply { onChanged = { notifyDataSetChanged() } }
-            registerForContextMenu(this)
+            setContextPopupMenu(R.menu.menu_list_detail_action) { itemId, position ->
+                when (itemId) {
+                    R.id.aerrors_view_detail -> AppErrorsDetailActivity.start(context = this@AppErrorsRecordActivity, listData[position])
+                    R.id.aerrors_app_info -> openSelfSetting(listData[position].packageName)
+                    R.id.aerrors_remove_record ->
+                        showDialog {
+                            title = getString(R.string.notice)
+                            msg = getString(R.string.are_you_sure_remove_record)
+                            confirmButton { FrameworkTool.removeAppErrorsInfoData(context, listData[position]) { refreshData() } }
+                            cancelButton()
+                        }
+                }
+            }
             setOnItemClickListener { _, _, p, _ -> AppErrorsDetailActivity.start(context, listData[p]) }
         }
     }
@@ -159,7 +168,7 @@ class AppErrorsRecordActivity : BaseActivity<ActivityAppErrorsRecordBinding>() {
     /** 更新列表数据 */
     private fun refreshData() {
         FrameworkTool.fetchAppErrorsInfoData(context = this) {
-            binding.titleCountText.text = getString(R.string.record_count, it.size.toString())
+            binding.titleCountText.text = resources.getQuantityString(R.plurals.record_count, it.size, it.size)
             binding.listProgressView.isVisible = false
             binding.appErrorSisIcon.isVisible = it.size >= 5
             binding.clearAllIcon.isVisible = it.isNotEmpty()
@@ -208,29 +217,6 @@ class AppErrorsRecordActivity : BaseActivity<ActivityAppErrorsRecordBinding>() {
      */
     private fun String.simpleThwName() =
         let { text -> if (text.contains(".")) text.split(".").let { e -> e[e.lastIndex] } else text }
-
-    override fun onCreateContextMenu(menu: ContextMenu?, v: View?, menuInfo: ContextMenu.ContextMenuInfo?) {
-        menuInflater.inflate(R.menu.menu_list_detail_action, menu)
-        super.onCreateContextMenu(menu, v, menuInfo)
-    }
-
-    override fun onContextItemSelected(item: MenuItem): Boolean {
-        if (item.menuInfo is AdapterContextMenuInfo)
-            (item.menuInfo as? AdapterContextMenuInfo?)?.also {
-                when (item.itemId) {
-                    R.id.aerrors_view_detail -> AppErrorsDetailActivity.start(context = this, listData[it.position])
-                    R.id.aerrors_app_info -> openSelfSetting(listData[it.position].packageName)
-                    R.id.aerrors_remove_record ->
-                        showDialog {
-                            title = getString(R.string.notice)
-                            msg = getString(R.string.are_you_sure_remove_record)
-                            confirmButton { FrameworkTool.removeAppErrorsInfoData(context, listData[it.position]) { refreshData() } }
-                            cancelButton()
-                        }
-                }
-            }
-        return super.onContextItemSelected(item)
-    }
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)

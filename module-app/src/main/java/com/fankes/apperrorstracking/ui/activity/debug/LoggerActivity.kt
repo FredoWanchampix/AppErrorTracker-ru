@@ -24,16 +24,13 @@
 package com.fankes.apperrorstracking.ui.activity.debug
 
 import android.content.Intent
-import android.view.ContextMenu
-import android.view.MenuItem
-import android.view.View
-import android.widget.AdapterView
 import androidx.core.view.isVisible
 import com.fankes.apperrorstracking.R
 import com.fankes.apperrorstracking.databinding.ActivitiyLoggerBinding
 import com.fankes.apperrorstracking.databinding.AdapterLoggerBinding
 import com.fankes.apperrorstracking.databinding.DiaLoggerFilterBinding
 import com.fankes.apperrorstracking.ui.activity.base.BaseActivity
+import com.fankes.apperrorstracking.ui.widget.setContextPopupMenu
 import com.fankes.apperrorstracking.utils.factory.bindAdapter
 import com.fankes.apperrorstracking.utils.factory.copyToClipboard
 import com.fankes.apperrorstracking.utils.factory.showDialog
@@ -119,7 +116,10 @@ class LoggerActivity : BaseActivity<ActivitiyLoggerBinding>() {
                     }
                 }
             }.apply { onChanged = { notifyDataSetChanged() } }
-            registerForContextMenu(this)
+            setContextPopupMenu(R.menu.menu_logger_action) { itemId, position ->
+                if (itemId == R.id.logger_copy)
+                    copyToClipboard(listData[position].let { e -> e.toString() + (e.throwable?.toStackTrace()?.let { t -> "\n$t" } ?: "") })
+            }
         }
     }
 
@@ -156,20 +156,6 @@ class LoggerActivity : BaseActivity<ActivitiyLoggerBinding>() {
      * @return [String]
      */
     private fun Throwable.toStackTrace() = ByteArrayOutputStream().also { printStackTrace(PrintStream(it)) }.toString().trim()
-
-    override fun onCreateContextMenu(menu: ContextMenu?, v: View?, menuInfo: ContextMenu.ContextMenuInfo?) {
-        menuInflater.inflate(R.menu.menu_logger_action, menu)
-        super.onCreateContextMenu(menu, v, menuInfo)
-    }
-
-    override fun onContextItemSelected(item: MenuItem): Boolean {
-        if (item.menuInfo is AdapterView.AdapterContextMenuInfo)
-            (item.menuInfo as? AdapterView.AdapterContextMenuInfo?)?.also {
-                if (item.itemId == R.id.logger_copy)
-                    copyToClipboard(listData[it.position].let { e -> e.toString() + (e.throwable?.toStackTrace()?.let { t -> "\n$t" } ?: "") })
-            }
-        return super.onContextItemSelected(item)
-    }
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)

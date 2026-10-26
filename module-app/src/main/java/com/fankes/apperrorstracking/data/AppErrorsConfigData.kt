@@ -56,6 +56,9 @@ object AppErrorsConfigData {
     /** 什么也不显示的 APP 包名数组 */
     private var showNothingApps = HashSet<String>()
 
+    /** 单独配置过显示类型的 APP 数量，不包含跟随全局配置的 APP */
+    val customizedAppsCount get() = showDialogApps.size + showNotifyApps.size + showToastApps.size + showNothingApps.size
+
     /** 刷新存储控制类 */
     fun refresh() {
         showDialogApps = ConfigData.getStringSet(SHOW_ERRORS_DIALOG_APPS).toHashSet()
@@ -92,48 +95,32 @@ object AppErrorsConfigData {
     fun putAppShowingType(type: AppErrorsConfigType, packageName: String = "") {
         if (packageName.isBlank() && type == AppErrorsConfigType.GLOBAL)
             error("You can't still specify the \"follow global config\" type when saving the global config")
-        fun saveAllData() {
-            ConfigData.putStringSet(SHOW_ERRORS_DIALOG_APPS, showDialogApps)
-            ConfigData.putStringSet(SHOW_ERRORS_NOTIFY_APPS, showNotifyApps)
-            ConfigData.putStringSet(SHOW_ERRORS_TOAST_APPS, showToastApps)
-            ConfigData.putStringSet(SHOW_ERRORS_NOTHING_APPS, showNothingApps)
+        if (packageName.isNotBlank()) putAppsShowingType(type, listOf(packageName))
+        else ConfigData.putInt(GLOBAL_SHOW_ERRORS_TYPE, type.ordinal)
+    }
+
+    /**
+     * 批量写入 APP 显示错误的类型 - 只会保存一次
+     * @param type 当前类型
+     * @param packageNames APP 包名数组
+     */
+    fun putAppsShowingType(type: AppErrorsConfigType, packageNames: Collection<String>) {
+        packageNames.forEach {
+            showDialogApps.remove(it)
+            showNotifyApps.remove(it)
+            showToastApps.remove(it)
+            showNothingApps.remove(it)
+            when (type) {
+                AppErrorsConfigType.GLOBAL -> {}
+                AppErrorsConfigType.DIALOG -> showDialogApps.add(it)
+                AppErrorsConfigType.NOTIFY -> showNotifyApps.add(it)
+                AppErrorsConfigType.TOAST -> showToastApps.add(it)
+                AppErrorsConfigType.NOTHING -> showNothingApps.add(it)
+            }
         }
-        if (packageName.isNotBlank()) when (type) {
-            AppErrorsConfigType.GLOBAL -> {
-                showDialogApps.remove(packageName)
-                showNotifyApps.remove(packageName)
-                showToastApps.remove(packageName)
-                showNothingApps.remove(packageName)
-                saveAllData()
-            }
-            AppErrorsConfigType.DIALOG -> {
-                showDialogApps.add(packageName)
-                showNotifyApps.remove(packageName)
-                showToastApps.remove(packageName)
-                showNothingApps.remove(packageName)
-                saveAllData()
-            }
-            AppErrorsConfigType.NOTIFY -> {
-                showDialogApps.remove(packageName)
-                showNotifyApps.add(packageName)
-                showToastApps.remove(packageName)
-                showNothingApps.remove(packageName)
-                saveAllData()
-            }
-            AppErrorsConfigType.TOAST -> {
-                showDialogApps.remove(packageName)
-                showNotifyApps.remove(packageName)
-                showToastApps.add(packageName)
-                showNothingApps.remove(packageName)
-                saveAllData()
-            }
-            AppErrorsConfigType.NOTHING -> {
-                showDialogApps.remove(packageName)
-                showNotifyApps.remove(packageName)
-                showToastApps.remove(packageName)
-                showNothingApps.add(packageName)
-                saveAllData()
-            }
-        } else ConfigData.putInt(GLOBAL_SHOW_ERRORS_TYPE, type.ordinal)
+        ConfigData.putStringSet(SHOW_ERRORS_DIALOG_APPS, showDialogApps)
+        ConfigData.putStringSet(SHOW_ERRORS_NOTIFY_APPS, showNotifyApps)
+        ConfigData.putStringSet(SHOW_ERRORS_TOAST_APPS, showToastApps)
+        ConfigData.putStringSet(SHOW_ERRORS_NOTHING_APPS, showNothingApps)
     }
 }
