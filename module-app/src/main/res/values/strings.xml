@@ -55,7 +55,7 @@
     <string name="display_settings">Display Settings</string>
     <string name="hide_app_icon_on_launcher">Hide app icon from launcher</string>
     <string name="hide_app_icon_on_launcher_tip">After hiding the app icon, the interface may be closed and the icon will no longer appear on the launcher. You can find the module settings in your Xposed manager and open them from there.</string>
-    <string name="hide_app_icon_on_launcher_notice">Note: Be sure to turn off “Force apps to show launcher icons” in the LSPosed manager.</string>
+    <string name="hide_app_icon_on_launcher_notice">In LSPosed, make sure “Force apps to show launcher icons” is turned off.</string>
     <string name="module_not_fully_activated">Not fully activated</string>
     <string name="are_you_sure_restart_system">Are you sure you want to restart the system?</string>
     <string name="fast_restart">Fast Restart</string>
@@ -70,8 +70,8 @@
     <string name="crash_process">Crashed Process \"%1$s\"</string>
     <string name="share_error_stack">Share error stack</string>
     <string name="preference_settings">Preference Settings</string>
-    <string name="only_show_errors_in_front">Only show errors from foreground apps</string>
-    <string name="only_show_errors_in_main_process">Only show errors from the main process</string>
+    <string name="only_show_errors_in_front">Foreground app errors only</string>
+    <string name="only_show_errors_in_main_process">Main process errors only</string>
     <string name="only_show_errors_in_front_tip">After enabling, errors are only shown when the crashing app is in the foreground (in use). Errors from background apps are not shown but are still saved in the error history.</string>
     <string name="only_show_errors_in_main_process_tip">After enabling, errors are only shown when they occur in the main process of the app (the first Application instance).</string>
     <string name="muted_apps">Muted Apps</string>
@@ -109,9 +109,9 @@
         <item quantity="one">Are you sure you want to apply settings to %1$d app at once?</item>
         <item quantity="other">Are you sure you want to apply settings to %1$d apps at once?</item>
     </plurals>
-    <string name="crash_dialog_always_show_reopen">Always show “Open App Again” in crash dialog</string>
+    <string name="crash_dialog_always_show_reopen">Always show “Open App Again”</string>
     <string name="crash_dialog_always_show_reopen_tip">After enabling, the crash dialog also shows “Open App Again” when the error is not the first one. It is still hidden if the error is not in the main process or the app cannot be opened.</string>
-    <string name="crash_dialog_prevent_accidental_taps">Prevent accidental taps on crash dialog</string>
+    <string name="crash_dialog_prevent_accidental_taps">Prevent accidental dialog taps</string>
     <string name="crash_dialog_prevent_accidental_taps_tip">After enabling, the crash dialog ignores taps for 1 second after it appears.</string>
     <string name="developer_notice_tip">This module is designed for Android developers.\n\nWhen you cannot connect to a computer and cannot use ADB, you can use this module to quickly capture any exception from any installed app and locate the problem fast.\n\nCrash logs are invaluable for developers. If you are not a developer, you can still install this module to give developers more exception information so they can fix problems quickly.</string>
     <string name="developer_notice">Instructions</string>
