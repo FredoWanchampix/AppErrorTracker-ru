@@ -94,8 +94,6 @@ dependencies {
     implementation(libs.betterandroid.ui.extension)
     implementation(libs.betterandroid.system.extension)
     implementation(libs.project.promote)
-    implementation(libs.microsoft.appcenter.analytics)
-    implementation(libs.microsoft.appcenter.crashes)
     implementation(libs.libsu)
     implementation(libs.drawabletoolbox)
     implementation(libs.gson)

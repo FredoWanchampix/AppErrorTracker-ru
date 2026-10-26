@@ -18,7 +18,6 @@ jobs:
     env:
       MODULE_APK_OUTPUT_PATH: 'module-app/build/outputs/apk'
       DEMO_APK_OUTPUT_PATH: 'demo-app/build/outputs/apk'
-      APP_CENTER_SECRET: ${{ secrets.APP_CENTER_SECRET }}
       TG_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
       TG_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
       COMMIT_MESSAGE: |+

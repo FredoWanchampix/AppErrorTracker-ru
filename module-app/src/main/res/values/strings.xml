@@ -129,9 +129,6 @@
     <string name="export_all_logs_fail">Failed to export all debug logs</string>
     <string name="this_contents_clear_when_restarts_tip">This content is cleared after the device restarts</string>
     <string name="when_logger_how_to_show_tip">You can configure the priority filter conditions for the current debug log display.</string>
-    <string name="microsoft_app_center" translatable="false">Microsoft App Center</string>
-    <string name="enable_anonymous_statistics">Enable anonymous statistics</string>
-    <string name="enable_anonymous_statistics_tip">After enabling, Microsoft App Center is used to anonymously send app diagnostic data to help improve the app.\nThe collected information is anonymous and cannot be traced back to an individual device or user.\nRestart the app for this to take effect after enabling or disabling it.</string>
     <string name="go_it_now">Go Now</string>
     <string name="access_root_fail_tip">Root access is unavailable. Please make sure your device is rooted and that you have granted root access.\nIf you are using Magisk with the Shamiko module, check whether it is in whitelist mode, which makes root access unavailable.</string>
     <string name="global_config">Global Config</string>

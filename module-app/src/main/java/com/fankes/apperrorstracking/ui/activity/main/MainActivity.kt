@@ -49,8 +49,6 @@ import com.fankes.apperrorstracking.utils.factory.navigate
 import com.fankes.apperrorstracking.utils.factory.openBrowser
 import com.fankes.apperrorstracking.utils.factory.showDialog
 import com.fankes.apperrorstracking.utils.factory.toast
-import com.fankes.apperrorstracking.utils.tool.AppAnalyticsTool
-import com.fankes.apperrorstracking.utils.tool.AppAnalyticsTool.bindAppAnalytics
 import com.fankes.apperrorstracking.utils.tool.FrameworkTool
 import com.fankes.apperrorstracking.utils.tool.GithubReleaseTool
 import com.fankes.projectpromote.ProjectPromote
@@ -185,9 +183,6 @@ class MainActivity : BaseActivity<ActivityMainBinding>() {
         configBinding.shareWithFile.bind(ConfigData.SHARE_WITH_FILE)
         configBinding.errorsDialogPreventMisoperationSwitch.bind(ConfigData.ENABLE_PREVENT_MISOPERATION_FOR_DIALOG)
         configBinding.enableMaterial3AppErrorsDialogSwitch.bind(ConfigData.ENABLE_MATERIAL3_STYLE_APP_ERRORS_DIALOG)
-        // 设置匿名统计
-        configBinding.appAnalyticsConfigItem.isVisible = AppAnalyticsTool.isAvailable
-        configBinding.enableAnonymousStatisticsSwitch.bindAppAnalytics()
     }
 
     /** 初始化按钮的点击事件，它们不依赖模块是否激活 */

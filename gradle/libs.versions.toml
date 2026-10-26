@@ -8,7 +8,6 @@ xposed-framework-api = "82"
 yukihook-bom = "1.5.0"
 kavaref-bom = "1.1.1"
 betterandroid = "1.1.6"
-microsoft-appcenter = "5.0.6"
 libsu = "5.2.2"
 drawabletoolbox = "1.0.7"
 gson = "2.14.0"
@@ -43,8 +42,6 @@ kavaref-android = { group = "com.highcapable.kavaref", name = "kavaref-android" 
 kavaref-extension = { group = "com.highcapable.kavaref", name = "kavaref-extension" }
 betterandroid-ui-extension = { group = "com.highcapable.betterandroid", name = "ui-extension", version.ref = "betterandroid" }
 betterandroid-system-extension = { group = "com.highcapable.betterandroid", name = "system-extension", version.ref = "betterandroid" }
-microsoft-appcenter-analytics = { group = "com.microsoft.appcenter", name = "appcenter-analytics", version.ref = "microsoft-appcenter" }
-microsoft-appcenter-crashes = { group = "com.microsoft.appcenter", name = "appcenter-crashes", version.ref = "microsoft-appcenter" }
 libsu = { group = "com.github.topjohnwu.libsu", name = "core", version.ref = "libsu" }
 drawabletoolbox = { group = "com.github.duanhong169", name = "drawabletoolbox", version.ref = "drawabletoolbox" }
 gson = { group = "com.google.code.gson", name = "gson", version.ref = "gson" }

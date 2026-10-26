@@ -127,8 +127,6 @@
   <string name="export_all_logs_fail">すべてのデバッグログのエクスポートに失敗しました</string>
   <string name="this_contents_clear_when_restarts_tip">この内容はデバイスの再起動後にクリアされます</string>
   <string name="when_logger_how_to_show_tip">現在のデバッグログ表示の優先度のフィルタ条件を設定できます。</string>
-  <string name="enable_anonymous_statistics">匿名の統計を有効化</string>
-  <string name="enable_anonymous_statistics_tip">この機能を有効化すると、Microsoft App Center を使用してアプリ関連の診断データを匿名で送信し、アプリの改善に役立てます。\n収集される情報は匿名であり、個別のデバイスやユーザーを特定する事はできません。\nこの機能を有効化、無効化した後は、アプリを再起動すると反映されます。</string>
   <string name="go_it_now">今すぐ開く</string>
   <string name="access_root_fail_tip">現在、root 権限を取得できません。デバイスが root 化されていて、root 権限の付与を許可している事を確認してください。\nMagisk と Shamiko モジュールを使用している場合は、ホワイトリストモードになっていないか確認してください。(ホワイトリストモードでは root 権限を取得できません)</string>
   <string name="global_config">グローバル構成</string>
