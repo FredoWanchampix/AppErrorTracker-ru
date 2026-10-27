@@ -68,7 +68,7 @@
     <string name="month_ago">ヶ月前</string>
     <string name="year_ago">年前</string>
     <string name="crash_process">クラッシュしたプロセス「%1$s」</string>
-    <string name="share_error_stack">エラースタックを共有</string>
+    <string name="share_error_report">エラーレポートを共有</string>
     <string name="preference_settings">環境設定</string>
     <string name="only_show_errors_in_front">使用中のアプリのエラーのみ表示</string>
     <string name="only_show_errors_in_main_process">メインプロセスのエラーのみ表示</string>
@@ -182,8 +182,6 @@
     <string name="about_yukihook_desc">モダンな Hook API と Xposed モジュールのソリューション</string>
     <string name="about_kavaref_desc">Kotlin で実装されたモダンな Java リフレクション</string>
     <string name="about_copyright">無断転載・改変・複製を禁じます</string>
-    <string name="share_with_file">スタックトレースをファイルで共有</string>
-    <string name="share_with_file_tip">テキストの代わりにファイルでエラースタックトレースを共有します。</string>
     <plurals name="main_entry_record_count">
         <item quantity="other">%1$d 件の記録</item>
     </plurals>

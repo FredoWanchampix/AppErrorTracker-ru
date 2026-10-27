@@ -86,7 +86,7 @@
             android:background="?android:attr/selectableItemBackgroundBorderless"
             android:src="@drawable/ic_share"
             android:tint="@color/colorTextGray"
-            android:tooltipText="@string/share_error_stack" />
+            android:tooltipText="@string/share_error_report" />
     </LinearLayout>
 
     <androidx.core.widget.NestedScrollView

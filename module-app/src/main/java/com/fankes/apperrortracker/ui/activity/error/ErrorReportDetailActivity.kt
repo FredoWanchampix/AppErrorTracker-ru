@@ -63,7 +63,7 @@ class ErrorReportDetailActivity : BaseActivity<ActivityErrorReportDetailBinding>
         private const val EXTRA_APP_ERROR_REPORT = "app_error_report_extra"
 
         /** 异常进程 ID 传值 - 用于从通知打开时向宿主获取 [AppErrorReportBean] */
-        private const val EXTRA_APP_ERRORS_PID = "app_errors_pid_extra"
+        private const val EXTRA_APP_ERROR_PID = "app_error_pid_extra"
 
         /**
          * 创建通过进程 ID 打开 [ErrorReportDetailActivity] 的 [Intent]
@@ -72,7 +72,7 @@ class ErrorReportDetailActivity : BaseActivity<ActivityErrorReportDetailBinding>
          */
         fun intent(pid: Int) = Intent().apply {
             component = ComponentName(BuildConfigWrapper.APPLICATION_ID, classOf<ErrorReportDetailActivity>().name)
-            putExtra(EXTRA_APP_ERRORS_PID, pid)
+            putExtra(EXTRA_APP_ERROR_PID, pid)
         }
 
         /**
@@ -93,10 +93,10 @@ class ErrorReportDetailActivity : BaseActivity<ActivityErrorReportDetailBinding>
      * @param onReady 数据就绪回调
      */
     private fun resolveByPid(intent: Intent?, onReady: () -> Unit) {
-        val pid = intent?.getIntExtra(EXTRA_APP_ERRORS_PID, -1) ?: -1
+        val pid = intent?.getIntExtra(EXTRA_APP_ERROR_PID, -1) ?: -1
         if (pid < 0) return onReady()
         FrameworkTool.fetchAppErrorReportData(this, pid) {
-            intent?.removeExtra(EXTRA_APP_ERRORS_PID)
+            intent?.removeExtra(EXTRA_APP_ERROR_PID)
             intent?.putExtra(EXTRA_APP_ERROR_REPORT, it)
             onReady()
         }
@@ -161,38 +161,42 @@ class ErrorReportDetailActivity : BaseActivity<ActivityErrorReportDetailBinding>
                 copyToClipboard(appErrorReport.stackOutputShareContent(sDeviceBrand, sDeviceModel, sDisplay, sPackageName))
             }
         }
+        /**
+         * 选择要包含的内容后生成错误报告
+         * @param title 对话框标题
+         * @param callback 回调文件名和文件内容
+         */
+        fun chooseReport(title: String, callback: (fileName: String, content: String) -> Unit) =
+            StackTraceShareHelper.showChoose(context = this, title) { sDeviceBrand, sDeviceModel, sDisplay, sPackageName ->
+                val packageName = if (sPackageName) appErrorReport.packageName else "anonymous"
+                callback(
+                    "${packageName}_${appErrorReport.utcTime}.log",
+                    appErrorReport.stackOutputFileContent(sDeviceBrand, sDeviceModel, sDisplay, sPackageName)
+                )
+            }
         binding.exportIcon.setOnClickListener {
-            StackTraceShareHelper.showChoose(context = this, getString(R.string.export_to_file)) { sDeviceBrand, sDeviceModel, sDisplay, sPackageName ->
-                stackTrace = appErrorReport.stackOutputFileContent(sDeviceBrand, sDeviceModel, sDisplay, sPackageName)
+            chooseReport(getString(R.string.export_to_file)) { fileName, content ->
+                stackTrace = content
                 runCatching {
                     startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
                         addCategory(Intent.CATEGORY_OPENABLE)
                         type = "*/application"
-                        val packageName = if (sPackageName) appErrorReport.packageName else "anonymous"
-                        putExtra(Intent.EXTRA_TITLE, "${packageName}_${appErrorReport.utcTime}.log")
+                        putExtra(Intent.EXTRA_TITLE, fileName)
                     }, WRITE_REQUEST_CODE)
                 }.onFailure { toast(msg = "Start Android SAF failed") }
             }
         }
         binding.shareIcon.setOnClickListener {
-            StackTraceShareHelper.showChoose(context = this, getString(R.string.share_error_stack)) { sDeviceBrand, sDeviceModel, sDisplay, sPackageName ->
-                startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
-                    val content = appErrorReport.stackOutputShareContent(sDeviceBrand, sDeviceModel, sDisplay, sPackageName)
-                    if (ConfigData.isShareWithFile) {
+            chooseReport(getString(R.string.share_error_report)) { fileName, content ->
+                runCatching {
+                    val file = File(cacheDir, fileName)
+                    file.deleteOnExit()
+                    file.writeText(content)
+                    startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
                         type = "application/octet-stream"
-                        runCatching {
-                            val file = File.createTempFile("app_errors_stacktrace_", ".log", cacheDir)
-                            file.deleteOnExit()
-                            file.writeText(content)
-                            putExtra(Intent.EXTRA_STREAM, FileProvider.getUriForFile(this@ErrorReportDetailActivity, "$packageName.provider", file))
-                        }.onFailure {
-                            toast(msg = "Create temp file failed")
-                        }
-                    } else {
-                        type = "text/plain"
-                        putExtra(Intent.EXTRA_TEXT, content)
-                    }
-                }, getString(R.string.share_error_stack)))
+                        putExtra(Intent.EXTRA_STREAM, FileProvider.getUriForFile(this@ErrorReportDetailActivity, "$packageName.provider", file))
+                    }, getString(R.string.share_error_report)))
+                }.onFailure { toast(msg = "Create temp file failed") }
             }
         }
         binding.appIcon.setImageDrawable(appIconOf(appErrorReport.packageName))

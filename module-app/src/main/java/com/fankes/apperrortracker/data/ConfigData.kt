@@ -56,9 +56,6 @@ object ConfigData {
     /** 异常堆栈内容自动换行 */
     val ENABLE_AUTO_WRAP_ERROR_STACK_TRACE = PreferenceData("_enable_auto_wrap_error_stack_trace", true)
 
-    /** 分享时使用文件 */
-    val SHARE_WITH_FILE = PreferenceData("_share_with_file", false)
-
     /** 当前实例 - [Context] or [PackageParam] */
     private var instance: Any? = null
 
@@ -207,14 +204,5 @@ object ConfigData {
         get() = getBoolean(ENABLE_MATERIAL3_STYLE_APP_ERRORS_DIALOG)
         set(value) {
             putBoolean(ENABLE_MATERIAL3_STYLE_APP_ERRORS_DIALOG, value)
-        }
-
-    /**
-     * 是否以文件方式分享
-     */
-    var isShareWithFile
-        get() = getBoolean(SHARE_WITH_FILE)
-        set(value) {
-            putBoolean(SHARE_WITH_FILE, value)
         }
 }

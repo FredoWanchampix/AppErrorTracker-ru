@@ -68,7 +68,7 @@
     <string name="month_ago">months ago</string>
     <string name="year_ago">years ago</string>
     <string name="crash_process">Crashed Process \"%1$s\"</string>
-    <string name="share_error_stack">Share error stack</string>
+    <string name="share_error_report">Share error report</string>
     <string name="preference_settings">Preference Settings</string>
     <string name="only_show_errors_in_front">Foreground app errors only</string>
     <string name="only_show_errors_in_main_process">Main process errors only</string>
@@ -160,8 +160,6 @@
     <string name="stack_trace_share_system_build_id">System Build ID</string>
     <string name="stack_trace_share_package_name">App Package Name</string>
     <string name="stack_trace_share_other">Other Required Info</string>
-    <string name="share_with_file">Share error stack trace as a file</string>
-    <string name="share_with_file_tip">Share the error stack trace as a file instead of text.</string>
     <string name="main_nav_home">Home</string>
     <string name="main_nav_config">Config</string>
     <string name="main_nav_about">About</string>

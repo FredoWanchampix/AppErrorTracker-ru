@@ -41,32 +41,32 @@ import com.highcapable.yukihookapi.hook.xposed.channel.data.ChannelData
 object FrameworkTool {
 
     private const val CALL_REFRESH_HOST_PREFS_DATA = "call_refresh_host_prefs_data"
-    private const val CALL_APP_ERRORS_DATA_GET = "call_app_errors_data_get"
-    private const val CALL_APP_ERRORS_COUNT_GET = "call_app_errors_count_get"
+    private const val CALL_APP_ERROR_REPORTS_DATA_GET = "call_app_error_reports_data_get"
+    private const val CALL_APP_ERROR_REPORTS_COUNT_GET = "call_app_error_reports_count_get"
     private const val CALL_MUTED_ERRORS_APPS_COUNT_GET = "call_muted_errors_apps_count_get"
-    private const val CALL_MUTED_ERRORS_APP_DATA_GET = "call_muted_app_errors_data_get"
-    private const val CALL_APP_ERRORS_DATA_CLEAR = "call_app_errors_data_clear"
+    private const val CALL_MUTED_ERRORS_APP_DATA_GET = "call_muted_app_error_reports_data_get"
+    private const val CALL_APP_ERROR_REPORTS_DATA_CLEAR = "call_app_error_reports_data_clear"
     private const val CALL_DEBUG_LOG_DATA_GET = "call_debug_log_data_get"
     private const val CALL_DEBUG_LOG_DATA_CLEAR = "call_debug_log_data_clear"
     private const val CALL_UNMUTE_ALL_ERRORS_APPS_DATA = "call_unmute_all_errors_apps_data"
-    private const val CALL_APP_ERRORS_DATA_REMOVE_RESULT = "call_app_errors_data_remove_result"
-    private const val CALL_APP_ERRORS_DATA_CLEAR_RESULT = "call_app_errors_data_clear_result"
+    private const val CALL_APP_ERROR_REPORT_DATA_REMOVE_RESULT = "call_app_error_report_data_remove_result"
+    private const val CALL_APP_ERROR_REPORTS_DATA_CLEAR_RESULT = "call_app_error_reports_data_clear_result"
     private const val CALL_DEBUG_LOG_DATA_CLEAR_RESULT = "call_debug_log_data_clear_result"
     private const val CALL_MUTED_ERRORS_IF_UNLOCK_RESULT = "call_muted_errors_if_unlock_result"
     private const val CALL_MUTED_ERRORS_IF_RESTART_RESULT = "call_muted_errors_if_restart_result"
     private const val CALL_UNMUTE_ERRORS_APP_DATA_RESULT = "call_unmute_errors_app_data_result"
     private const val CALL_UNMUTE_ALL_ERRORS_APPS_DATA_RESULT = "call_unmute_all_errors_apps_data_result"
 
-    private val CALL_APP_ERROR_DATA_GET = ChannelData<Int>("call_app_error_data_get")
+    private val CALL_APP_ERROR_REPORT_DATA_GET = ChannelData<Int>("call_app_error_report_data_get")
     private val CALL_OPEN_SPECIFY_APP = ChannelData<Pair<String, Int>>("call_open_specify_app")
     private val CALL_APP_LIST_DATA_GET = ChannelData<AppFiltersBean>("call_app_info_list_data_get")
-    private val CALL_APP_ERRORS_DATA_REMOVE = ChannelData<AppErrorReportBean>("call_app_errors_data_remove")
+    private val CALL_APP_ERROR_REPORT_DATA_REMOVE = ChannelData<AppErrorReportBean>("call_app_error_report_data_remove")
     private val CALL_APP_LIST_DATA_GET_RESULT = ChannelData<ArrayList<AppInfoBean>>("call_app_info_list_data_get_result")
-    private val CALL_APP_ERROR_DATA_GET_RESULT = ChannelData<AppErrorReportBean>("call_app_error_data_get_result")
-    private val CALL_APP_ERRORS_DATA_GET_RESULT = ChannelData<ArrayList<AppErrorReportBean>>("call_app_errors_data_get_result")
-    private val CALL_APP_ERRORS_COUNT_GET_RESULT = ChannelData<Int>("call_app_errors_count_get_result")
+    private val CALL_APP_ERROR_REPORT_DATA_GET_RESULT = ChannelData<AppErrorReportBean>("call_app_error_report_data_get_result")
+    private val CALL_APP_ERROR_REPORTS_DATA_GET_RESULT = ChannelData<ArrayList<AppErrorReportBean>>("call_app_error_reports_data_get_result")
+    private val CALL_APP_ERROR_REPORTS_COUNT_GET_RESULT = ChannelData<Int>("call_app_error_reports_count_get_result")
     private val CALL_MUTED_ERRORS_APPS_COUNT_GET_RESULT = ChannelData<Int>("call_muted_errors_apps_count_get_result")
-    private val CALL_MUTED_ERRORS_APP_DATA_GET_RESULT = ChannelData<ArrayList<MutedAppBean>>("call_muted_app_errors_data_get_result")
+    private val CALL_MUTED_ERRORS_APP_DATA_GET_RESULT = ChannelData<ArrayList<MutedAppBean>>("call_muted_app_error_reports_data_get_result")
     private val CALL_DEBUG_LOG_DATA_GET_RESULT = ChannelData<ArrayList<DebugLogBean>>("call_debug_log_data_get_result")
     private val CALL_UNMUTE_ERRORS_APP_DATA = ChannelData<MutedAppBean>("call_unmute_errors_app_data")
     private val CALL_MUTED_ERRORS_IF_UNLOCK = ChannelData<String>("call_muted_errors_if_unlock")
@@ -105,7 +105,7 @@ object FrameworkTool {
          * @param result 回调数据
          */
         fun onPushAppErrorReportData(result: (Int) -> AppErrorReportBean) {
-            instance?.dataChannel?.with { wait(CALL_APP_ERROR_DATA_GET) { put(CALL_APP_ERROR_DATA_GET_RESULT, result(it)) } }
+            instance?.dataChannel?.with { wait(CALL_APP_ERROR_REPORT_DATA_GET) { put(CALL_APP_ERROR_REPORT_DATA_GET_RESULT, result(it)) } }
         }
 
         /**
@@ -113,7 +113,7 @@ object FrameworkTool {
          * @param result 回调数据
          */
         fun onPushAppErrorReportsData(result: () -> ArrayList<AppErrorReportBean>) {
-            instance?.dataChannel?.with { wait(CALL_APP_ERRORS_DATA_GET) { put(CALL_APP_ERRORS_DATA_GET_RESULT, result()) } }
+            instance?.dataChannel?.with { wait(CALL_APP_ERROR_REPORTS_DATA_GET) { put(CALL_APP_ERROR_REPORTS_DATA_GET_RESULT, result()) } }
         }
 
         /**
@@ -121,7 +121,7 @@ object FrameworkTool {
          * @param result 回调数据
          */
         fun onPushAppErrorCount(result: () -> Int) {
-            instance?.dataChannel?.with { wait(CALL_APP_ERRORS_COUNT_GET) { put(CALL_APP_ERRORS_COUNT_GET_RESULT, result()) } }
+            instance?.dataChannel?.with { wait(CALL_APP_ERROR_REPORTS_COUNT_GET) { put(CALL_APP_ERROR_REPORTS_COUNT_GET_RESULT, result()) } }
         }
 
         /**
@@ -130,9 +130,9 @@ object FrameworkTool {
          */
         fun onRemoveAppErrorReportData(result: (AppErrorReportBean) -> Unit) {
             instance?.dataChannel?.with {
-                wait(CALL_APP_ERRORS_DATA_REMOVE) {
+                wait(CALL_APP_ERROR_REPORT_DATA_REMOVE) {
                     result(it)
-                    put(CALL_APP_ERRORS_DATA_REMOVE_RESULT)
+                    put(CALL_APP_ERROR_REPORT_DATA_REMOVE_RESULT)
                 }
             }
         }
@@ -143,9 +143,9 @@ object FrameworkTool {
          */
         fun onClearAppErrorReportsData(callback: () -> Unit) {
             instance?.dataChannel?.with {
-                wait(CALL_APP_ERRORS_DATA_CLEAR) {
+                wait(CALL_APP_ERROR_REPORTS_DATA_CLEAR) {
                     callback()
-                    put(CALL_APP_ERRORS_DATA_CLEAR_RESULT)
+                    put(CALL_APP_ERROR_REPORTS_DATA_CLEAR_RESULT)
                 }
             }
         }
@@ -315,8 +315,8 @@ object FrameworkTool {
      */
     fun fetchAppErrorReportData(context: Context, pid: Int, result: (AppErrorReportBean) -> Unit) {
         context.systemDataChannel().with {
-            wait(CALL_APP_ERROR_DATA_GET_RESULT) { result(it) }
-            put(CALL_APP_ERROR_DATA_GET, pid)
+            wait(CALL_APP_ERROR_REPORT_DATA_GET_RESULT) { result(it) }
+            put(CALL_APP_ERROR_REPORT_DATA_GET, pid)
         }
     }
 
@@ -327,8 +327,8 @@ object FrameworkTool {
      */
     fun fetchAppErrorReportsData(context: Context, result: (ArrayList<AppErrorReportBean>) -> Unit) {
         context.systemDataChannel().with {
-            wait(CALL_APP_ERRORS_DATA_GET_RESULT) { result(it) }
-            put(CALL_APP_ERRORS_DATA_GET)
+            wait(CALL_APP_ERROR_REPORTS_DATA_GET_RESULT) { result(it) }
+            put(CALL_APP_ERROR_REPORTS_DATA_GET)
         }
     }
 
@@ -341,8 +341,8 @@ object FrameworkTool {
      */
     fun fetchAppErrorCount(context: Context, result: (Int) -> Unit) {
         context.systemDataChannel().with {
-            wait(CALL_APP_ERRORS_COUNT_GET_RESULT) { result(it) }
-            put(CALL_APP_ERRORS_COUNT_GET)
+            wait(CALL_APP_ERROR_REPORTS_COUNT_GET_RESULT) { result(it) }
+            put(CALL_APP_ERROR_REPORTS_COUNT_GET)
         }
     }
 
@@ -354,8 +354,8 @@ object FrameworkTool {
      */
     fun removeAppErrorReportData(context: Context, appErrorReport: AppErrorReportBean, callback: () -> Unit) {
         context.systemDataChannel().with {
-            wait(CALL_APP_ERRORS_DATA_REMOVE_RESULT) { callback() }
-            put(CALL_APP_ERRORS_DATA_REMOVE, appErrorReport)
+            wait(CALL_APP_ERROR_REPORT_DATA_REMOVE_RESULT) { callback() }
+            put(CALL_APP_ERROR_REPORT_DATA_REMOVE, appErrorReport)
         }
     }
 
@@ -366,8 +366,8 @@ object FrameworkTool {
      */
     fun clearAppErrorReportsData(context: Context, callback: () -> Unit) {
         context.systemDataChannel().with {
-            wait(CALL_APP_ERRORS_DATA_CLEAR_RESULT) { callback() }
-            put(CALL_APP_ERRORS_DATA_CLEAR)
+            wait(CALL_APP_ERROR_REPORTS_DATA_CLEAR_RESULT) { callback() }
+            put(CALL_APP_ERROR_REPORTS_DATA_CLEAR)
         }
     }
 

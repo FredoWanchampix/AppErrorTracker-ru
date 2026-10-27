@@ -68,9 +68,7 @@
     <string name="month_ago">月前</string>
     <string name="year_ago">年前</string>
     <string name="crash_process">當機的處理程序 \"%1$s\"</string>
-    <string name="share_error_stack">分享異常堆疊</string>
-    <string name="share_with_file">以檔案方式分享異常堆疊</string>
-    <string name="share_with_file_tip">使用檔案的方式代替文字分享異常堆疊。</string>
+    <string name="share_error_report">分享錯誤報告</string>
     <string name="preference_settings">偏好設定</string>
     <string name="only_show_errors_in_front">僅顯示前景應用發生的異常</string>
     <string name="only_show_errors_in_main_process">僅顯示應用主處理程序發生的異常</string>
