@@ -72,7 +72,8 @@
                 android:background="?android:attr/selectableItemBackgroundBorderless"
                 android:src="@drawable/ic_export"
                 android:tint="@color/colorTextGray"
-                android:tooltipText="@string/export" />
+                android:tooltipText="@string/export"
+                android:visibility="gone" />
 
             <androidx.constraintlayout.utils.widget.ImageFilterView
                 android:id="@+id/filter_icon"
@@ -82,7 +83,8 @@
                 android:background="?android:attr/selectableItemBackgroundBorderless"
                 android:src="@drawable/ic_filter"
                 android:tint="@color/colorTextGray"
-                android:tooltipText="@string/filter_by_condition" />
+                android:tooltipText="@string/filter_by_condition"
+                android:visibility="gone" />
         </LinearLayout>
     </LinearLayout>
 

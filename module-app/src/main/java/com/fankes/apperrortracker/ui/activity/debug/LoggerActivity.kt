@@ -24,6 +24,7 @@
 package com.fankes.apperrortracker.ui.activity.debug
 
 import android.content.Intent
+import android.content.res.ColorStateList
 import android.os.Handler
 import android.os.Looper
 import androidx.core.view.isVisible
@@ -42,6 +43,7 @@ import com.fankes.apperrortracker.utils.tool.FrameworkTool
 import com.highcapable.betterandroid.ui.component.adapter.factory.bindAdapter
 import com.highcapable.betterandroid.ui.component.adapter.recycler.cosmetic.RecyclerCosmetic
 import com.highcapable.betterandroid.ui.component.adapter.recycler.factory.scrollToFirstPosition
+import com.highcapable.betterandroid.ui.extension.component.OnBackPressedCallback
 import java.text.SimpleDateFormat
 import java.util.Date
 
@@ -62,6 +64,15 @@ class LoggerActivity : BaseActivity<ActivityLoggerBinding>() {
     /** 过滤条件 */
     private var filters = arrayListOf("D", "I", "W", "E")
 
+    /** 当前是否设置了过滤条件 */
+    private val isFiltering get() = filters.size < 4
+
+    /** 过滤状态下先恢复过滤条件，再次返回才关闭界面 */
+    private val restoreFilterCallback = OnBackPressedCallback(false) {
+        filters = arrayListOf("D", "I", "W", "E")
+        updateList()
+    }
+
     /** 当前显示的调试日志数据 */
     private val listData = mutableListOf<DebugLogBean>()
 
@@ -79,7 +90,8 @@ class LoggerActivity : BaseActivity<ActivityLoggerBinding>() {
     }
 
     override fun onCreate() {
-        binding.titleBackIcon.setOnClickListener { finish() }
+        onBackPressedDispatcher.addCallback(this, restoreFilterCallback)
+        binding.titleBackIcon.setOnClickListener { onBackPressedDispatcher.onBackPressed() }
         binding.swipeRefreshLayout.setOnRefreshListener { refreshData() }
         binding.filterIcon.setOnClickListener {
             showDialog<DiaLoggerFilterBinding> {
@@ -94,7 +106,7 @@ class LoggerActivity : BaseActivity<ActivityLoggerBinding>() {
                     if (binding.configCheck1.isChecked) filters.add("I")
                     if (binding.configCheck2.isChecked) filters.add("W")
                     if (binding.configCheck3.isChecked) filters.add("E")
-                    refreshData()
+                    updateList()
                 }
                 cancelButton()
             }
@@ -173,17 +185,28 @@ class LoggerActivity : BaseActivity<ActivityLoggerBinding>() {
             if (isDestroyed) return@fetchDebugLogData
             allData.clear()
             allData.addAll(logData.reversed())
-            listData.clear()
-            allData.filter { filters.any { e -> it.priority == e } }.forEach { listData.add(it) }
-            onChanged?.invoke(isScrollToFirst)
             binding.swipeRefreshLayout.isRefreshing = false
-            binding.clearAllIcon.isVisible = allData.isNotEmpty()
-            binding.exportAllIcon.isVisible = listData.isNotEmpty()
-            binding.listNoDataView.isVisible = listData.isEmpty()
-            binding.listNoDataView.text = if (filters.size < 4)
-                getString(R.string.no_list_result)
-            else getString(R.string.no_list_data)
+            updateList(isScrollToFirst)
         }
+    }
+
+    /**
+     * 按过滤条件更新列表显示
+     * @param isScrollToFirst 更新后是否滚动到列表顶部 - 默认是
+     */
+    private fun updateList(isScrollToFirst: Boolean = true) {
+        listData.clear()
+        allData.filter { filters.any { e -> it.priority == e } }.forEach { listData.add(it) }
+        onChanged?.invoke(isScrollToFirst)
+        restoreFilterCallback.isEnabled = isFiltering
+        binding.filterIcon.imageTintList = ColorStateList.valueOf(getColor(if (isFiltering) R.color.colorGroupActive else R.color.colorTextGray))
+        binding.filterIcon.isVisible = allData.isNotEmpty()
+        binding.clearAllIcon.isVisible = listData.isNotEmpty()
+        binding.exportAllIcon.isVisible = listData.isNotEmpty()
+        binding.listNoDataView.isVisible = listData.isEmpty()
+        binding.listNoDataView.text = if (isFiltering)
+            getString(R.string.no_list_result)
+        else getString(R.string.no_list_data)
     }
 
     /**
