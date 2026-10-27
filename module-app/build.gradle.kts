@@ -4,7 +4,7 @@ plugins {
 }
 
 android {
-    namespace = gropify.project.module.app.packageName
+    namespace = gropify.project.module.app.namespace
     compileSdk = gropify.project.android.compileSdk
 
     signingConfigs {

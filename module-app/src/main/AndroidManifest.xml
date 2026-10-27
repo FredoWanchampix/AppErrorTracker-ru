@@ -26,7 +26,7 @@
         android:localeConfig="@xml/locales_config"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
-        android:theme="@style/Theme.AppErrorsTracking"
+        android:theme="@style/Theme.AppErrorTracker"
         tools:targetApi="tiramisu">
 
         <activity
@@ -83,7 +83,7 @@
             android:launchMode="singleTask"
             android:screenOrientation="behind"
             android:taskAffinity=":display"
-            android:theme="@style/Theme.AppErrorsTracking.Translucent" />
+            android:theme="@style/Theme.AppErrorTracker.Translucent" />
 
         <activity
             android:name=".ui.activity.errors.AppErrorsDetailActivity"

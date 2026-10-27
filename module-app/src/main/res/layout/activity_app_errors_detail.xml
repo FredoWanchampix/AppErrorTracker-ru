@@ -476,7 +476,7 @@
                 </LinearLayout>
             </LinearLayout>
 
-            <com.fankes.apperrorstracking.ui.widget.MaterialSwitch
+            <com.fankes.apperrortracker.ui.widget.MaterialSwitch
                 android:id="@+id/auto_wrap_error_stack_trace_switch"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"

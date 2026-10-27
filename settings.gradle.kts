@@ -39,5 +39,5 @@ gropify {
     }
     rootProject { common { isEnabled = false } }
 }
-rootProject.name = "AppErrorsTracking"
+rootProject.name = "AppErrorTracker"
 include(":module-app", ":demo-app")

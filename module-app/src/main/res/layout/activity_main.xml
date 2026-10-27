@@ -73,7 +73,7 @@
         android:layout_height="wrap_content"
         android:background="@color/colorThemeBackground"
         app:elevation="0dp"
-        app:itemActiveIndicatorStyle="@style/Widget.AppErrorsTracking.NavIndicator"
+        app:itemActiveIndicatorStyle="@style/Widget.AppErrorTracker.NavIndicator"
         app:itemIconTint="@color/selector_nav_item"
         app:itemTextColor="@color/selector_nav_item"
         app:labelVisibilityMode="labeled"

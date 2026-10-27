@@ -25,9 +25,9 @@ body:
     attributes:
       label: Module type / 模块类型
       description: |
-        Please select the currently installed module type, which can be found in the file name of the installation package, for example: **AppErrorsTracking-module-vXxx(Xxx)-modern-release.apk**
+        Please select the currently installed module type, which can be found in the file name of the installation package, for example: **AppErrorTracker-module-vXxx(Xxx)-modern-release.apk**
         **modern** is for Xposed Frameworks that support the libxposed API, **legacy** is for traditional Xposed Frameworks that only support the Xposed API 82
-        请选择当前安装的模块类型，可以从安装包的文件名中查看，例如：**AppErrorsTracking-module-vXxx(Xxx)-modern-release.apk**
+        请选择当前安装的模块类型，可以从安装包的文件名中查看，例如：**AppErrorTracker-module-vXxx(Xxx)-modern-release.apk**
         **modern** 适用于支持 libxposed API 的 Xposed 框架，**legacy** 适用于仅支持 Xposed API 82 的传统 Xposed 框架
       options:
         - modern
@@ -92,8 +92,8 @@ body:
     attributes:
       label: Provide module problem logs or necessary logs / 提供模块问题 Log 或必要 Log
       description: |
-        If you are using LSPosed, you can view and filter the logs containing `AppErrorsTracking` in the log management.
-        LSPosed 可在日志管理中查看并筛选包含 `AppErrorsTracking` 的日志。
+        If you are using LSPosed, you can view and filter the logs containing `AppErrorTracker` in the log management.
+        LSPosed 可在日志管理中查看并筛选包含 `AppErrorTracker` 的日志。
       value: |
         <details><summary>Click to expand / 展开查看</summary><pre><code>
 

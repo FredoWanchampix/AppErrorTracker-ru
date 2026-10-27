@@ -1,0 +1,91 @@
+/*
+ * AppErrorTracker - Track app errors in the system.
+ * Copyright (C) 2017 Fankes Studio(qzmmcn@163.com)
+ * https://github.com/KitsunePie/AppErrorTracker
+ *
+ * This software is non-free but opensource software: you can redistribute it
+ * and/or modify it under the terms of the GNU Affero General Public License
+ * as published by the Free Software Foundation; either
+ * version 3 of the License, or any later version.
+ *
+ * This software is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+ * Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * and eula along with this software.  If not, see
+ * <https://www.gnu.org/licenses/>
+ *
+ * This file is created by fankes on 2022/6/3.
+ */
+@file:Suppress("DEPRECATION")
+
+package com.fankes.apperrortracker.ui.activity.errors
+
+import androidx.core.view.isVisible
+import com.fankes.apperrortracker.R
+import com.fankes.apperrortracker.bean.MutedErrorsAppBean
+import com.fankes.apperrortracker.databinding.ActivityAppErrorsMutedBinding
+import com.fankes.apperrortracker.databinding.AdapterAppErrorsMutedBinding
+import com.fankes.apperrortracker.ui.activity.base.BaseActivity
+import com.fankes.apperrortracker.utils.factory.appIconOf
+import com.fankes.apperrortracker.utils.factory.appNameOf
+import com.fankes.apperrortracker.utils.factory.showDialog
+import com.fankes.apperrortracker.utils.tool.FrameworkTool
+import com.highcapable.betterandroid.ui.component.adapter.factory.bindAdapter
+
+class AppErrorsMutedActivity : BaseActivity<ActivityAppErrorsMutedBinding>() {
+
+    /** 回调适配器改变 */
+    private var onChanged: (() -> Unit)? = null
+
+    /** 全部的已忽略异常的 APP 信息 */
+    private val listData = ArrayList<MutedErrorsAppBean>()
+
+    override fun onCreate() {
+        binding.titleBackIcon.setOnClickListener { onBackPressed() }
+        binding.unmuteAllIcon.setOnClickListener {
+            showDialog {
+                title = getString(R.string.notice)
+                msg = getString(R.string.are_you_sure_unmute_all)
+                confirmButton { FrameworkTool.unmuteAllErrorsApps(context) { refreshData() } }
+                cancelButton()
+            }
+        }
+        // 设置列表元素和 Adapter
+        binding.listView.bindAdapter<MutedErrorsAppBean> {
+            onBindDiffer(
+                areItemsTheSame = { oldItem, newItem -> oldItem.packageName == newItem.packageName },
+                areContentsTheSame = { oldItem, newItem -> oldItem == newItem }
+            )
+            onBindItemView<AdapterAppErrorsMutedBinding> { binding, bean, _ ->
+                binding.appIcon.setImageDrawable(appIconOf(bean.packageName))
+                binding.appNameText.text = appNameOf(bean.packageName).ifBlank { bean.packageName }
+                binding.muteTypeText.text = when (bean.type) {
+                    MutedErrorsAppBean.MuteType.UNTIL_UNLOCKS -> getString(R.string.mute_if_unlock)
+                    MutedErrorsAppBean.MuteType.UNTIL_REBOOTS -> getString(R.string.mute_if_restart)
+                }
+                binding.unmuteButton.setOnClickListener { FrameworkTool.unmuteErrorsApp(this@AppErrorsMutedActivity, bean) { refreshData() } }
+            }
+        }.apply { onChanged = { submitList(listData.map { it.copy() }) } }
+    }
+
+    /** 更新列表数据 */
+    private fun refreshData() {
+        FrameworkTool.fetchMutedErrorsAppsData(context = this) {
+            listData.clear()
+            it.takeIf { e -> e.isNotEmpty() }?.forEach { e -> listData.add(e) }
+            onChanged?.invoke()
+            binding.unmuteAllIcon.isVisible = listData.isNotEmpty()
+            binding.listView.isVisible = listData.isNotEmpty()
+            binding.listNoDataView.isVisible = listData.isEmpty()
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // 执行更新
+        refreshData()
+    }
+}

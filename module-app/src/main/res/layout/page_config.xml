@@ -42,7 +42,7 @@
             android:orientation="vertical"
             android:paddingTop="10dp">
 
-            <com.fankes.apperrorstracking.ui.widget.MaterialSwitch
+            <com.fankes.apperrortracker.ui.widget.MaterialSwitch
                 android:id="@+id/only_show_errors_in_front_switch"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -67,7 +67,7 @@
                 android:textColor="@color/colorTextDark"
                 android:textSize="12sp" />
 
-            <com.fankes.apperrorstracking.ui.widget.MaterialSwitch
+            <com.fankes.apperrortracker.ui.widget.MaterialSwitch
                 android:id="@+id/only_show_errors_in_main_process_switch"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -92,7 +92,7 @@
                 android:textColor="@color/colorTextDark"
                 android:textSize="12sp" />
 
-            <com.fankes.apperrorstracking.ui.widget.MaterialSwitch
+            <com.fankes.apperrortracker.ui.widget.MaterialSwitch
                 android:id="@+id/always_shows_reopen_app_options_switch"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -117,7 +117,7 @@
                 android:textColor="@color/colorTextDark"
                 android:textSize="12sp" />
 
-            <com.fankes.apperrorstracking.ui.widget.MaterialSwitch
+            <com.fankes.apperrortracker.ui.widget.MaterialSwitch
                 android:id="@+id/errors_dialog_prevent_misoperation_switch"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -142,7 +142,7 @@
                 android:textColor="@color/colorTextDark"
                 android:textSize="12sp" />
 
-            <com.fankes.apperrorstracking.ui.widget.MaterialSwitch
+            <com.fankes.apperrortracker.ui.widget.MaterialSwitch
                 android:id="@+id/share_with_file"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -194,7 +194,7 @@
             android:orientation="vertical"
             android:paddingTop="10dp">
 
-            <com.fankes.apperrorstracking.ui.widget.MaterialSwitch
+            <com.fankes.apperrortracker.ui.widget.MaterialSwitch
                 android:id="@+id/enable_material3_app_errors_dialog_switch"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"

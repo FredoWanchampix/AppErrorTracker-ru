@@ -1,0 +1,548 @@
+/*
+ * AppErrorTracker - Track app errors in the system.
+ * Copyright (C) 2017 Fankes Studio(qzmmcn@163.com)
+ * https://github.com/KitsunePie/AppErrorTracker
+ *
+ * This software is non-free but opensource software: you can redistribute it
+ * and/or modify it under the terms of the GNU Affero General Public License
+ * as published by the Free Software Foundation; either
+ * version 3 of the License, or any later version.
+ *
+ * This software is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+ * Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * and eula along with this software.  If not, see
+ * <https://www.gnu.org/licenses/>
+ *
+ * This file is created by fankes on 2022/5/7.
+ */
+@file:Suppress("ConstPropertyName")
+
+package com.fankes.apperrortracker.hook.entity
+
+import android.app.ApplicationErrorReport
+import android.app.Dialog
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ApplicationInfo
+import android.content.pm.PackageInfo
+import android.os.Bundle
+import android.os.Message
+import android.os.SystemClock
+import android.util.ArrayMap
+import android.util.Log
+import androidx.core.graphics.drawable.IconCompat
+import androidx.core.graphics.drawable.toBitmap
+import com.fankes.apperrortracker.R
+import com.fankes.apperrortracker.bean.AppErrorsDisplayBean
+import com.fankes.apperrortracker.bean.AppErrorsInfoBean
+import com.fankes.apperrortracker.bean.AppInfoBean
+import com.fankes.apperrortracker.bean.MutedErrorsAppBean
+import com.fankes.apperrortracker.bean.enum.AppFiltersType
+import com.fankes.apperrortracker.data.AppErrorsConfigData
+import com.fankes.apperrortracker.data.AppErrorsRecordData
+import com.fankes.apperrortracker.data.ConfigData
+import com.fankes.apperrortracker.data.enum.AppErrorsConfigType
+import com.fankes.apperrortracker.ui.activity.errors.AppErrorsDetailActivity
+import com.fankes.apperrortracker.ui.activity.errors.AppErrorsDisplayActivity
+import com.fankes.apperrortracker.utils.factory.appIconOf
+import com.fankes.apperrortracker.utils.factory.appNameOf
+import com.fankes.apperrortracker.utils.factory.isAppCanOpened
+import com.fankes.apperrortracker.utils.factory.openApp
+import com.fankes.apperrortracker.utils.factory.pushNotify
+import com.fankes.apperrortracker.utils.factory.toArrayList
+import com.fankes.apperrortracker.utils.factory.toast
+import com.fankes.apperrortracker.utils.tool.FrameworkTool
+import com.fankes.apperrortracker.wrapper.BuildConfigWrapper
+import com.highcapable.betterandroid.system.extension.component.getInstalledPackagesOrNull
+import com.highcapable.betterandroid.system.extension.utils.AndroidVersion
+import com.highcapable.betterandroid.ui.extension.component.base.getDrawableCompat
+import com.highcapable.kavaref.KavaRef.Companion.resolve
+import com.highcapable.kavaref.extension.VariousClass
+import com.highcapable.yukihookapi.extension.kavaref.hook
+import com.highcapable.yukihookapi.extension.kavaref.lazyClass
+import com.highcapable.yukihookapi.extension.kavaref.lazyClassOrNull
+import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
+import com.highcapable.yukihookapi.hook.log.YLog
+import java.util.Collections
+
+object FrameworkHooker : YukiBaseHooker() {
+
+    private val AppErrorsClass by lazyClass("com.android.server.am.AppErrors")
+    private val AppErrorDialogClass by lazyClass("com.android.server.am.AppErrorDialog")
+    private val AppErrorDialog_DataClass by lazyClass($$"com.android.server.am.AppErrorDialog$Data")
+    private val ProcessRecordClass by lazyClass("com.android.server.am.ProcessRecord")
+    private val WindowProcessControllerClass by lazyClass("com.android.server.wm.WindowProcessController")
+    private val ActivityManagerServiceClass by lazyClassOrNull("com.android.server.am.ActivityManagerService")
+    private val ActivityTaskManagerService_LocalServiceClass by lazyClassOrNull($$"com.android.server.wm.ActivityTaskManagerService$LocalService")
+
+    private val PackageListClass by lazyClassOrNull(
+        VariousClass(
+            $$"com.android.server.am.ProcessRecord$PackageList",
+            "com.android.server.am.PackageList"
+        )
+    )
+    private val ErrorDialogControllerClass by lazyClassOrNull(
+        VariousClass(
+            $$"com.android.server.am.ProcessRecord$ErrorDialogController",
+            "com.android.server.am.ErrorDialogController"
+        )
+    )
+
+    /** 已忽略错误的 APP 数组 - 直到重新解锁 */
+    private var mutedErrorsIfUnlockApps = mutableSetOf<String>()
+
+    /** 已忽略错误的 APP 数组 - 直到重新启动 */
+    private var mutedErrorsIfRestartApps = mutableSetOf<String>()
+
+    /** 崩溃时处于前台的进程 pid 数组 */
+    private val foregroundCrashPids = Collections.synchronizedSet(mutableSetOf<Int>())
+
+    /**
+     * APP 进程异常数据定义类
+     * @param proc [ProcessRecordClass] 实例
+     * @param resultData [AppErrorDialog_DataClass] 实例 - 默认空
+     */
+    private class AppErrorsProcessData(proc: Any?, resultData: Any? = null) {
+
+        /**
+         * 获取当前包列表实例
+         * @return [Any] or null
+         */
+        private val pkgList by lazy {
+            ProcessRecordClass.resolve().optional(silent = true)
+                .firstMethodOrNull {
+                    name = "getPkgList"
+                    emptyParameters()
+                }?.of(proc)?.invoke()
+                ?: ProcessRecordClass.resolve().optional(silent = true)
+                    .firstFieldOrNull {
+                        name { it.endsWith("pkgList", true) }
+                    }?.of(proc)?.get()
+        }
+
+        /**
+         * 获取当前包列表数组大小
+         * @return [Int]
+         */
+        private val pkgListSize by lazy {
+            PackageListClass?.resolve()?.optional(silent = true)
+                ?.firstMethodOrNull {
+                    name = "size"
+                    emptyParameters()
+                }?.of(pkgList)?.invoke()
+                ?: ProcessRecordClass.resolve().optional(silent = true)
+                    .firstFieldOrNull { name = "pkgList" }
+                    ?.of(proc)?.get<ArrayMap<*, *>>()?.size ?: -1
+        }
+
+        /**
+         * 获取当前 pid 信息
+         * @return [Int]
+         */
+        val pid by lazy {
+            ProcessRecordClass.resolve().optional()
+                .firstFieldOrNull {
+                    name { it == "mPid" || it == "pid" }
+                    superclass()
+                }?.of(proc)?.get<Int>() ?: 0
+        }
+
+        /**
+         * 获取当前用户 ID 信息
+         * @return [Int]
+         */
+        val userId by lazy {
+            ProcessRecordClass.resolve().optional()
+                .firstFieldOrNull {
+                    name = "userId"
+                    superclass()
+                }
+                ?.of(proc)?.get<Int>() ?: 0
+        }
+
+        /**
+         * 获取当前 APP 信息
+         * @return [ApplicationInfo] or null
+         */
+        val appInfo by lazy {
+            ProcessRecordClass.resolve().optional()
+                .firstFieldOrNull {
+                    name = "info"
+                    superclass()
+                }
+                ?.of(proc)?.get<ApplicationInfo>()
+        }
+
+        /**
+         * 获取当前进程名称
+         * @return [String]
+         */
+        val processName by lazy {
+            ProcessRecordClass.resolve().optional()
+                .firstFieldOrNull {
+                    name = "processName"
+                    superclass()
+                }
+                ?.of(proc)?.get<String>() ?: ""
+        }
+
+        /**
+         * 获取当前 APP、进程 包名
+         * @return [String]
+         */
+        val packageName = appInfo?.packageName ?: processName
+
+        /**
+         * 获取当前进程是否为可被启动的 APP - 非框架 APP
+         * @return [Boolean]
+         */
+        val isActualApp = pkgListSize == 1 && appInfo != null
+
+        /**
+         * 获取当前进程是否为主进程
+         * @return [Boolean]
+         */
+        val isMainProcess = packageName == processName
+
+        /**
+         * 获取当前进程是否有可见的 Activity
+         *
+         * 系统处理崩溃时会先结束该进程的 Activity，所以必须在 handleAppCrashInActivityController 中提前记录
+         * @return [Boolean]
+         */
+        val hasVisibleActivities by lazy {
+            ProcessRecordClass.resolve().optional()
+                .firstFieldOrNull {
+                    name = "mWindowProcessController"
+                    superclass()
+                }?.of(proc)?.get()?.let {
+                    WindowProcessControllerClass.resolve().optional()
+                        .firstMethodOrNull {
+                            name = "hasVisibleActivities"
+                            emptyParameters()
+                        }?.of(it)?.invoke<Boolean>()
+                } ?: false
+        }
+
+        /**
+         * 获取当前进程是否短时内重复崩溃
+         * @return [Boolean]
+         */
+        val isRepeatingCrash by lazy {
+            resultData?.let {
+                AppErrorDialog_DataClass.resolve().optional()
+                    .firstFieldOrNull { name = "repeating" }
+                    ?.of(it)?.get<Boolean>() == true
+            } ?: false
+        }
+    }
+
+    /** 注册生命周期 */
+    private fun registerLifecycle() {
+        registerAppLifecycle {
+            // 解锁后清空已记录的忽略错误 APP
+            registerReceiver(Intent.ACTION_USER_PRESENT) { _, _ -> mutedErrorsIfUnlockApps.clear() }
+            // 刷新模块 Resources 缓存
+            registerReceiver(Intent.ACTION_LOCALE_CHANGED) { _, _ -> module.reloadResources() }
+        }
+        // 启动时从本地获取异常记录数据 - 热重载后也会使用已有的 Application 再次回调
+        withApplicationReady { AppErrorsRecordData.init(context = it) }
+        FrameworkTool.Host.with(instance = this) {
+            onRefreshFrameworkPrefsData {
+                // 必要的延迟防止 Sp 存储不刷新
+                SystemClock.sleep(100)
+                // 刷新存储类
+                AppErrorsConfigData.refresh()
+                if (preferences.isAvailable.not()) YLog.warn("Cannot refreshing app errors config data, preferences is not available")
+            }
+            onOpenAppUsedFramework {
+                hostApplication?.openApp(it.first, it.second)
+                YLog.info("Opened \"${it.first}\"${it.second.takeIf { e -> e > 0 }?.let { e -> " --user $e" } ?: ""}")
+            }
+            onPushAppErrorInfoData {
+                AppErrorsRecordData.allData.firstOrNull { e -> e.pid == it } ?: run {
+                    YLog.warn("Cannot received crash application data --pid $it")
+                    AppErrorsInfoBean()
+                }
+            }
+            onPushAppErrorsInfoData { AppErrorsRecordData.allData.toArrayList() }
+            onPushAppErrorsCount { AppErrorsRecordData.allData.size }
+            onRemoveAppErrorsInfoData {
+                YLog.info("Removed app errors info data for package \"${it.packageName}\"")
+                AppErrorsRecordData.remove(it)
+            }
+            onClearAppErrorsInfoData {
+                YLog.info("Cleared all app errors info data, size ${AppErrorsRecordData.allData.size}")
+                AppErrorsRecordData.clearAll()
+            }
+            onMutedErrorsIfUnlock {
+                mutedErrorsIfUnlockApps.add(it)
+                YLog.info("Muted \"$it\" until unlocks")
+            }
+            onMutedErrorsIfRestart {
+                mutedErrorsIfRestartApps.add(it)
+                YLog.info("Muted \"$it\" until restarts")
+            }
+            onPushMutedErrorsAppsCount { (mutedErrorsIfUnlockApps + mutedErrorsIfRestartApps).size }
+            onPushMutedErrorsAppsData {
+                arrayListOf<MutedErrorsAppBean>().apply {
+                    mutedErrorsIfUnlockApps.takeIf { it.isNotEmpty() }
+                        ?.forEach { add(MutedErrorsAppBean(MutedErrorsAppBean.MuteType.UNTIL_UNLOCKS, it)) }
+                    mutedErrorsIfRestartApps.takeIf { it.isNotEmpty() }
+                        ?.forEach { add(MutedErrorsAppBean(MutedErrorsAppBean.MuteType.UNTIL_REBOOTS, it)) }
+                }
+            }
+            onUnmuteErrorsApp {
+                when (it.type) {
+                    MutedErrorsAppBean.MuteType.UNTIL_UNLOCKS -> {
+                        YLog.info("Unmuted if unlocks errors app \"${it.packageName}\"")
+                        mutedErrorsIfUnlockApps.remove(it.packageName)
+                    }
+                    MutedErrorsAppBean.MuteType.UNTIL_REBOOTS -> {
+                        YLog.info("Unmuted if restarts errors app \"${it.packageName}\"")
+                        mutedErrorsIfRestartApps.remove(it.packageName)
+                    }
+                }
+            }
+            onUnmuteAllErrorsApps {
+                YLog.info("Unmute all errors apps --unlocks ${mutedErrorsIfUnlockApps.size} --restarts ${mutedErrorsIfRestartApps.size}")
+                mutedErrorsIfUnlockApps.clear()
+                mutedErrorsIfRestartApps.clear()
+            }
+            onPushAppListData { filters ->
+                hostApplication?.let { context ->
+                    (context.packageManager.getInstalledPackagesOrNull() ?: emptyList())
+                        .filter { it.packageName.let { e -> e != "android" && e != BuildConfigWrapper.APPLICATION_ID } }
+                        .let { info ->
+                            arrayListOf<AppInfoBean>().apply {
+                                if (info.isNotEmpty())
+                                    (if (filters.name.isNotBlank()) info.filter {
+                                        it.packageName.contains(filters.name) || context.appNameOf(it.packageName).contains(filters.name)
+                                    } else info).let { result ->
+                                        /**
+                                         * 是否为系统应用
+                                         * @return [Boolean]
+                                         */
+                                        fun PackageInfo.isSystemApp() = applicationInfo?.let {
+                                            (it.flags and ApplicationInfo.FLAG_SYSTEM) != 0
+                                        } ?: false
+                                        when (filters.type) {
+                                            AppFiltersType.USER -> result.filter { it.isSystemApp().not() }
+                                            AppFiltersType.SYSTEM -> result.filter { it.isSystemApp() }
+                                            AppFiltersType.ALL -> result
+                                        }
+                                    }.sortedByDescending { it.lastUpdateTime }
+                                        .forEach { add(AppInfoBean(name = context.appNameOf(it.packageName), packageName = it.packageName)) }
+                                else YLog.warn("Fetched installed packages but got empty list")
+                            }
+                        }
+                } ?: arrayListOf()
+            }
+        }
+    }
+
+    /**
+     * 处理 APP 进程异常信息展示
+     * @param context 当前实例
+     */
+    private fun AppErrorsProcessData.handleShowAppErrorUi(context: Context) {
+        /** 崩溃时是否处于前台 - 无论是否开启都要移除记录 */
+        val isForeground = foregroundCrashPids.remove(pid)
+
+        /** 当前 APP 名称 */
+        val appName = appInfo?.let { context.appNameOf(it.packageName).ifBlank { it.packageName } } ?: packageName
+
+        /** 当前 APP 名称 (包含用户 ID) */
+        val appNameWithUserId = if (userId != 0) "$appName (${module.resources.getString(R.string.user_id, userId.toString())})" else appName
+
+        /** 崩溃标题 - 用于对话框 */
+        val errorTitle = if (isRepeatingCrash)
+            module.resources.getString(R.string.aerr_repeated_title, appNameWithUserId)
+        else module.resources.getString(R.string.aerr_title, appNameWithUserId)
+
+        /** 崩溃标题 (应用名称带引号) - 用于通知和 Toast */
+        val errorNotifyTitle = if (isRepeatingCrash)
+            module.resources.getString(R.string.aerr_notify_repeated_title, appNameWithUserId)
+        else module.resources.getString(R.string.aerr_notify_title, appNameWithUserId)
+
+        /** 使用通知推送异常信息 */
+        fun showAppErrorsWithNotify() =
+            context.pushNotify(
+                channelId = "APPS_ERRORS",
+                channelName = module.resources.getString(R.string.app_name),
+                title = errorNotifyTitle,
+                content = module.resources.getString(R.string.app_errors_tip),
+                icon = IconCompat.createWithBitmap(module.resources.getDrawableCompat(R.drawable.ic_notify).toBitmap()),
+                largeIcon = context.appIconOf(packageName).toBitmap(),
+                color = 0xFFFF6200.toInt(),
+                intent = AppErrorsDetailActivity.intent(pid)
+            )
+
+        /** 使用 Toast 展示异常信息 */
+        fun showAppErrorsWithToast() = context.toast(errorNotifyTitle)
+
+        /** 使用对话框展示异常信息 */
+        fun showAppErrorsWithDialog() =
+            AppErrorsDisplayActivity.start(
+                context, AppErrorsDisplayBean(
+                    pid = pid,
+                    userId = userId,
+                    packageName = packageName,
+                    processName = processName,
+                    appName = appName,
+                    title = errorTitle,
+                    isShowAppInfoButton = isActualApp,
+                    isShowReopenButton = isActualApp &&
+                        (isRepeatingCrash.not() || ConfigData.isEnableAlwaysShowsReopenAppOptions) &&
+                        context.isAppCanOpened(packageName) &&
+                        isMainProcess,
+                    isShowCloseAppButton = isActualApp
+                )
+            )
+        // 判断是否为已忽略的 APP
+        if (mutedErrorsIfUnlockApps.contains(packageName) || mutedErrorsIfRestartApps.contains(packageName)) return
+        // 判断是否为前台进程
+        if (ConfigData.isEnableOnlyShowErrorsInFront && isForeground.not()) return
+        // 判断是否为主进程
+        if (isMainProcess.not() && ConfigData.isEnableOnlyShowErrorsInMain) return
+        when {
+            packageName == BuildConfigWrapper.APPLICATION_ID -> {
+                context.toast(msg = "AppErrorTracker has crashed, please see the log in console")
+                YLog.error("AppErrorTracker has crashed itself, please see the Android Runtime Exception in console")
+            }
+            AppErrorsConfigData.isAppShowingType(AppErrorsConfigType.GLOBAL, packageName) -> when {
+                AppErrorsConfigData.isAppShowingType(AppErrorsConfigType.DIALOG) -> showAppErrorsWithDialog()
+                AppErrorsConfigData.isAppShowingType(AppErrorsConfigType.NOTIFY) -> showAppErrorsWithNotify()
+                AppErrorsConfigData.isAppShowingType(AppErrorsConfigType.TOAST) -> showAppErrorsWithToast()
+                AppErrorsConfigData.isAppShowingType(AppErrorsConfigType.NOTHING) -> {}
+            }
+            AppErrorsConfigData.isAppShowingType(AppErrorsConfigType.DIALOG, packageName) -> showAppErrorsWithDialog()
+            AppErrorsConfigData.isAppShowingType(AppErrorsConfigType.NOTIFY, packageName) -> showAppErrorsWithNotify()
+            AppErrorsConfigData.isAppShowingType(AppErrorsConfigType.TOAST, packageName) -> showAppErrorsWithToast()
+            AppErrorsConfigData.isAppShowingType(AppErrorsConfigType.NOTHING, packageName) -> {}
+        }
+        // 打印错误日志
+        if (isActualApp) YLog.error(
+            msg = "Application \"$packageName\" ${if (isRepeatingCrash) "keeps stopping" else "has stopped"}" +
+                (if (packageName != processName) " --process \"$processName\"" else "") +
+                "${if (userId != 0) " --user $userId" else ""} --pid $pid"
+        ) else YLog.error("Process \"$processName\" ${if (isRepeatingCrash) "keeps stopping" else "has stopped"} --pid $pid")
+    }
+
+    /**
+     * 处理 APP 进程异常数据
+     * @param context 当前实例
+     * @param info 系统错误报告数据实例
+     */
+    private fun AppErrorsProcessData.handleAppErrorsInfo(context: Context, info: ApplicationErrorReport.CrashInfo?) {
+        AppErrorsRecordData.add(AppErrorsInfoBean.clone(context, pid, userId, appInfo?.packageName, info))
+        YLog.info("Received crash application data${if (userId != 0) " --user $userId" else ""} --pid $pid")
+    }
+
+    override fun onHook() {
+        // 注册生命周期
+        registerLifecycle()
+        // 干掉原生错误对话框 - 如果有
+        ErrorDialogControllerClass?.resolve()?.optional(silent = true)?.apply {
+            val hasCrashDialogs = firstMethodOrNull {
+                name = "hasCrashDialogs"
+                emptyParameters()
+            }?.hook()?.intercept(true) != null
+            if (!hasCrashDialogs)
+                firstConstructorOrNull {
+                    parameterCount = 1
+                }?.hook()?.after {
+                    firstFieldOrNull { name = "mCrashDialogs" }?.of(instance)?.set(emptyList<Any>())
+                }
+            firstMethodOrNull {
+                name = "showCrashDialogs"
+                parameterCount = 1
+            }?.hook()?.intercept()
+        }
+        // 干掉原生错误对话框 - API 30 以下
+        if (AndroidVersion.isAtMost(AndroidVersion.Q)) {
+            ActivityTaskManagerService_LocalServiceClass?.resolve()?.optional()?.firstMethodOrNull {
+                name = "canShowErrorDialogs"
+                emptyParameters()
+            }?.hook()?.intercept(false)
+            ActivityManagerServiceClass?.resolve()?.optional()?.firstMethodOrNull {
+                name = "canShowErrorDialogs"
+                emptyParameters()
+            }?.hook()?.intercept(false)
+        }
+        // 干掉原生错误对话框 - 如果上述方法全部失效则直接结束对话框
+        AppErrorDialogClass.resolve().optional(silent = true).apply {
+            firstMethodOrNull {
+                name = "onCreate"
+                parameters(Bundle::class)
+            }?.hook()?.after { instance<Dialog>().cancel() }
+            firstMethodOrNull {
+                name = "onStart"
+                emptyParameters()
+            }?.hook()?.after { instance<Dialog>().cancel() }
+        }
+        // 注入自定义错误对话框
+        AppErrorsClass.resolve().optional().apply {
+            when {
+                AndroidVersion.isGreaterThan(AndroidVersion.R) -> {
+                    firstMethodOrNull {
+                        name = "handleAppCrashLSPB"
+                        parameterCount = 6
+                    }?.hook()?.after {
+                        // 如果为用户终止则不展示异常
+                        if ((arg(1).get<String>() ?: "") == "user-terminated") return@after
+                        /** 当前实例 */
+                        val context = hostApplication ?: firstFieldOrNull { name = "mContext" }?.of(instance)?.get<Context>() ?: return@after
+
+                        /** 当前进程信息 */
+                        val proc = firstArg().get() ?: return@after YLog.warn("Received but got null ProcessRecord (Show UI failed)")
+
+                        /** 当前错误数据 */
+                        val resultData = lastArg().get()
+                        // 创建 APP 进程异常数据类
+                        AppErrorsProcessData(proc, resultData).handleShowAppErrorUi(context)
+                    }
+                }
+                else -> {
+                    firstMethodOrNull {
+                        name = "handleShowAppErrorUi"
+                        parameters(Message::class)
+                    }?.hook()?.after {
+                        /** 当前实例 */
+                        val context = hostApplication ?: firstFieldOrNull { name = "mContext" }?.of(instance)?.get<Context>() ?: return@after
+
+                        /** 当前错误数据 */
+                        val resultData = firstArg().get<Message>()?.obj
+
+                        /** 当前进程信息 */
+                        val proc = AppErrorDialog_DataClass.resolve().optional().firstFieldOrNull { name = "proc" }?.of(resultData)?.get()
+                        // 创建 APP 进程异常数据类
+                        AppErrorsProcessData(proc, resultData).handleShowAppErrorUi(context)
+                    }
+                }
+            }
+            firstMethodOrNull {
+                name = "handleAppCrashInActivityController"
+                returnType = Boolean::class
+            }?.hook()?.after {
+                /** 当前实例 */
+                val context = hostApplication ?: firstFieldOrNull { name = "mContext" }?.of(instance)?.get<Context>() ?: return@after
+
+                Log.d("hello", "handleAppCrashInActivityController-v3: ${arg(1).get<ApplicationErrorReport.CrashInfo?>()}")
+
+                /** 当前进程信息 */
+                val proc = firstArg().get() ?: return@after YLog.warn("Received but got null ProcessRecord")
+                // 创建 APP 进程异常数据类
+                AppErrorsProcessData(proc).apply {
+                    // 此时还未结束崩溃进程的 Activity - 在这里记录是否处于前台
+                    if (hasVisibleActivities) foregroundCrashPids.add(pid) else foregroundCrashPids.remove(pid)
+                    handleAppErrorsInfo(context, arg(1).get<ApplicationErrorReport.CrashInfo?>())
+                }
+            }
+        }
+    }
+}
