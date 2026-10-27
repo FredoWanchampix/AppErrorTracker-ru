@@ -272,8 +272,8 @@ object FrameworkHooker : YukiBaseHooker() {
             }
             onPushAppErrorReportsData { AppErrorRecordData.allData.toArrayList() }
             onPushAppErrorCount { AppErrorRecordData.allData.size }
-            onRemoveAppErrorReportData {
-                YLog.info("Removed app error report for package \"${it.packageName}\"")
+            onRemoveAppErrorReportsData {
+                YLog.info("Removed ${it.size} app error reports")
                 AppErrorRecordData.remove(it)
             }
             onClearAppErrorReportsData {

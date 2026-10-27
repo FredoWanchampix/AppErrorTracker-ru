@@ -30,20 +30,20 @@
     <string name="print_to_logcat_success">Printed to logcat</string>
     <string name="export_error_report_success">Error report exported</string>
     <string name="export_error_report_fail">Failed to export error report</string>
-    <string name="export_all">Export all</string>
-    <string name="clear_all">Clear all</string>
+    <string name="export">Export</string>
+    <string name="clear">Clear</string>
     <string name="error_history">Error History</string>
     <string name="no_list_data">No data yet</string>
     <string name="confirm">Confirm</string>
     <string name="cancel">Cancel</string>
     <string name="more">More</string>
     <string name="notice">Notice</string>
-    <string name="are_you_sure_clear_errors">Are you sure you want to clear all error reports?</string>
-    <string name="all_errors_clear_success">All error reports cleared</string>
-    <string name="are_you_sure_export_all_errors">Are you sure you want to export all error reports? The packaging process may take a while.</string>
+    <string name="are_you_sure_clear_error_reports">Are you sure you want to clear these error reports?</string>
+    <string name="error_reports_clear_success">Error reports cleared</string>
+    <string name="are_you_sure_export_error_reports">Are you sure you want to export these error reports? The packaging process may take a while.</string>
     <string name="view_detail">View Detail</string>
-    <string name="export_all_errors_success">All error reports exported</string>
-    <string name="export_all_errors_fail">Failed to export all error reports</string>
+    <string name="export_error_reports_success">Error reports exported</string>
+    <string name="export_error_reports_fail">Failed to export error reports</string>
     <string name="no_cpu_abi">No ABI</string>
     <string name="remove_record">Remove Record</string>
     <string name="are_you_sure_remove_record">Are you sure you want to remove this record?</string>
@@ -143,6 +143,14 @@
         <item quantity="other">%1$d issues</item>
     </plurals>
     <string name="are_you_sure_remove_issue">Are you sure you want to remove all %1$d records of this issue?</string>
+    <plurals name="clear_records">
+        <item quantity="one">Clear %1$d record</item>
+        <item quantity="other">Clear %1$d records</item>
+    </plurals>
+    <plurals name="export_records">
+        <item quantity="one">Export %1$d record</item>
+        <item quantity="other">Export %1$d records</item>
+    </plurals>
     <plurals name="record_count">
         <item quantity="one">%1$d record found</item>
         <item quantity="other">%1$d records found</item>

@@ -139,11 +139,11 @@ object AppErrorRecordData {
 
     /**
      * 移除指定的异常记录数据
-     * @param bean [AppErrorReportBean] 实例
+     * @param fileNames 要移除的异常记录数据文件名 - [AppErrorReportBean.jsonFileName]
      */
-    fun remove(bean: AppErrorReportBean) {
-        allData.remove(bean)
-        runCatching { File(errorReportsDataFolder.absolutePath, bean.jsonFileName).delete() }
+    fun remove(fileNames: Collection<String>) {
+        allData.removeAll { it.jsonFileName in fileNames }
+        fileNames.forEach { runCatching { File(errorReportsDataFolder.absolutePath, it).delete() } }
     }
 
     /** 清除全部异常记录数据 */

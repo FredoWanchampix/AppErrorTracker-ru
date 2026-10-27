@@ -49,7 +49,7 @@ object FrameworkTool {
     private const val CALL_DEBUG_LOG_DATA_GET = "call_debug_log_data_get"
     private const val CALL_DEBUG_LOG_DATA_CLEAR = "call_debug_log_data_clear"
     private const val CALL_UNMUTE_ALL_ERRORS_APPS_DATA = "call_unmute_all_errors_apps_data"
-    private const val CALL_APP_ERROR_REPORT_DATA_REMOVE_RESULT = "call_app_error_report_data_remove_result"
+    private const val CALL_APP_ERROR_REPORTS_DATA_REMOVE_RESULT = "call_app_error_reports_data_remove_result"
     private const val CALL_APP_ERROR_REPORTS_DATA_CLEAR_RESULT = "call_app_error_reports_data_clear_result"
     private const val CALL_DEBUG_LOG_DATA_CLEAR_RESULT = "call_debug_log_data_clear_result"
     private const val CALL_MUTED_ERRORS_IF_UNLOCK_RESULT = "call_muted_errors_if_unlock_result"
@@ -60,7 +60,7 @@ object FrameworkTool {
     private val CALL_APP_ERROR_REPORT_DATA_GET = ChannelData<Int>("call_app_error_report_data_get")
     private val CALL_OPEN_SPECIFY_APP = ChannelData<Pair<String, Int>>("call_open_specify_app")
     private val CALL_APP_LIST_DATA_GET = ChannelData<AppFiltersBean>("call_app_info_list_data_get")
-    private val CALL_APP_ERROR_REPORT_DATA_REMOVE = ChannelData<AppErrorReportBean>("call_app_error_report_data_remove")
+    private val CALL_APP_ERROR_REPORTS_DATA_REMOVE = ChannelData<ArrayList<String>>("call_app_error_reports_data_remove")
     private val CALL_APP_LIST_DATA_GET_RESULT = ChannelData<ArrayList<AppInfoBean>>("call_app_info_list_data_get_result")
     private val CALL_APP_ERROR_REPORT_DATA_GET_RESULT = ChannelData<AppErrorReportBean>("call_app_error_report_data_get_result")
     private val CALL_APP_ERROR_REPORTS_DATA_GET_RESULT = ChannelData<ArrayList<AppErrorReportBean>>("call_app_error_reports_data_get_result")
@@ -126,13 +126,13 @@ object FrameworkTool {
 
         /**
          * 监听移除指定 APP 异常信息
-         * @param result 回调数据
+         * @param result 回调要移除的异常信息文件名
          */
-        fun onRemoveAppErrorReportData(result: (AppErrorReportBean) -> Unit) {
+        fun onRemoveAppErrorReportsData(result: (ArrayList<String>) -> Unit) {
             instance?.dataChannel?.with {
-                wait(CALL_APP_ERROR_REPORT_DATA_REMOVE) {
+                wait(CALL_APP_ERROR_REPORTS_DATA_REMOVE) {
                     result(it)
-                    put(CALL_APP_ERROR_REPORT_DATA_REMOVE_RESULT)
+                    put(CALL_APP_ERROR_REPORTS_DATA_REMOVE_RESULT)
                 }
             }
         }
@@ -348,14 +348,16 @@ object FrameworkTool {
 
     /**
      * 移除指定 APP 异常信息
+     *
+     * 只传回文件名，避免把整份异常信息再传一遍
      * @param context 实例
-     * @param appErrorReport 指定 APP 异常信息
+     * @param appErrorReports 指定 APP 异常信息
      * @param callback 成功后回调
      */
-    fun removeAppErrorReportData(context: Context, appErrorReport: AppErrorReportBean, callback: () -> Unit) {
+    fun removeAppErrorReportsData(context: Context, appErrorReports: List<AppErrorReportBean>, callback: () -> Unit) {
         context.systemDataChannel().with {
-            wait(CALL_APP_ERROR_REPORT_DATA_REMOVE_RESULT) { callback() }
-            put(CALL_APP_ERROR_REPORT_DATA_REMOVE, appErrorReport)
+            wait(CALL_APP_ERROR_REPORTS_DATA_REMOVE_RESULT) { callback() }
+            put(CALL_APP_ERROR_REPORTS_DATA_REMOVE, ArrayList(appErrorReports.map { it.jsonFileName }))
         }
     }
 

@@ -24,12 +24,16 @@
 package com.fankes.apperrortracker.ui.activity.error
 
 import android.content.Intent
+import android.content.pm.ApplicationInfo
 import android.content.res.ColorStateList
 import androidx.core.view.isVisible
 import com.fankes.apperrortracker.R
 import com.fankes.apperrortracker.bean.AppErrorReportBean
+import com.fankes.apperrortracker.bean.AppFiltersBean
+import com.fankes.apperrortracker.bean.enum.AppFiltersType
 import com.fankes.apperrortracker.databinding.ActivityErrorReportListBinding
 import com.fankes.apperrortracker.databinding.AdapterErrorReportListBinding
+import com.fankes.apperrortracker.databinding.DiaAppsFilterBinding
 import com.fankes.apperrortracker.ui.activity.base.BaseActivity
 import com.fankes.apperrortracker.ui.widget.setContextPopupMenu
 import com.fankes.apperrortracker.utils.factory.appIconOf
@@ -43,6 +47,7 @@ import com.fankes.apperrortracker.utils.tool.StackTraceShareHelper
 import com.fankes.apperrortracker.utils.tool.ZipFileTool
 import com.highcapable.betterandroid.ui.component.adapter.factory.bindAdapter
 import com.highcapable.betterandroid.ui.extension.component.OnBackPressedCallback
+import com.highcapable.betterandroid.ui.extension.view.textToString
 import java.io.File
 import java.io.FileInputStream
 
@@ -75,8 +80,15 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportListBinding>() {
     /** 是否按问题聚合显示 */
     private var isGroupMode = false
 
-    /** 聚合模式下先退出聚合，再次返回才关闭界面 */
-    private val exitGroupModeCallback = OnBackPressedCallback(false) {
+    /** 过滤条件 - 默认显示全部应用 */
+    private var appFilters = AppFiltersBean(type = AppFiltersType.ALL)
+
+    /** 当前是否设置了过滤条件 */
+    private val isFiltering get() = appFilters.name.isNotBlank() || appFilters.type != AppFiltersType.ALL
+
+    /** 聚合或过滤状态下先恢复显示，再次返回才关闭界面 */
+    private val restoreViewCallback = OnBackPressedCallback(false) {
+        appFilters = AppFiltersBean(type = AppFiltersType.ALL)
         setGroupMode(false)
     }
 
@@ -84,27 +96,68 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportListBinding>() {
     private val listData = ArrayList<AppErrorReportBean>()
 
     override fun onCreate() {
-        onBackPressedDispatcher.addCallback(this, exitGroupModeCallback)
+        onBackPressedDispatcher.addCallback(this, restoreViewCallback)
         binding.titleBackIcon.setOnClickListener { onBackPressedDispatcher.onBackPressed() }
         binding.groupModeIcon.setOnClickListener { setGroupMode(isGroupMode.not()) }
-        binding.clearAllIcon.setOnClickListener {
-            showDialog {
-                title = getString(R.string.notice)
-                msg = getString(R.string.are_you_sure_clear_errors)
-                confirmButton {
-                    FrameworkTool.clearAppErrorReportsData(context) {
-                        refreshData()
-                        toast(getString(R.string.all_errors_clear_success))
+        binding.filterIcon.setOnClickListener {
+            showDialog<DiaAppsFilterBinding> {
+                title = getString(R.string.filter_by_condition)
+                binding.filtersRadioUser.isChecked = appFilters.type == AppFiltersType.USER
+                binding.filtersRadioSystem.isChecked = appFilters.type == AppFiltersType.SYSTEM
+                binding.filtersRadioAll.isChecked = appFilters.type == AppFiltersType.ALL
+                binding.appFiltersEdit.apply {
+                    requestFocus()
+                    invalidate()
+                    if (appFilters.name.isNotBlank()) {
+                        setText(appFilters.name)
+                        setSelection(appFilters.name.length)
                     }
+                }
+                /** 设置 [AppFiltersBean.type] */
+                fun setAppFiltersType() {
+                    appFilters.type = when {
+                        binding.filtersRadioUser.isChecked -> AppFiltersType.USER
+                        binding.filtersRadioSystem.isChecked -> AppFiltersType.SYSTEM
+                        binding.filtersRadioAll.isChecked -> AppFiltersType.ALL
+                        else -> error("Invalid app filters type")
+                    }
+                }
+                confirmButton {
+                    setAppFiltersType()
+                    appFilters.name = binding.appFiltersEdit.textToString().trim()
+                    updateList()
+                }
+                cancelButton()
+                if (isFiltering)
+                    neutralButton(getString(R.string.clear_filters)) {
+                        appFilters = AppFiltersBean(type = AppFiltersType.ALL)
+                        updateList()
+                    }
+            }
+        }
+        binding.clearAllIcon.setOnClickListener {
+            val reports = filteredData()
+            showDialog {
+                title = resources.getQuantityString(R.plurals.clear_records, reports.size, reports.size)
+                msg = getString(R.string.are_you_sure_clear_error_reports)
+                confirmButton {
+                    /** 清空完成后刷新列表 */
+                    fun onCleared() {
+                        refreshData()
+                        toast(getString(R.string.error_reports_clear_success))
+                    }
+                    if (isFiltering) FrameworkTool.removeAppErrorReportsData(context, reports) { onCleared() }
+                    else FrameworkTool.clearAppErrorReportsData(context) { onCleared() }
                 }
                 cancelButton()
             }
         }
         binding.exportAllIcon.setOnClickListener {
+            val reports = filteredData()
             showDialog {
-                title = getString(R.string.notice)
-                msg = getString(R.string.are_you_sure_export_all_errors)
-                confirmButton { exportAll() }
+                title = resources.getQuantityString(R.plurals.export_records, reports.size, reports.size)
+                msg = getString(R.string.are_you_sure_export_error_reports)
+                confirmButton { exportReports(reports) }
                 cancelButton()
             }
         }
@@ -140,7 +193,7 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportListBinding>() {
                                 msg = if (item.reports.isNotEmpty())
                                     getString(R.string.are_you_sure_remove_issue, item.reports.size)
                                 else getString(R.string.are_you_sure_remove_record)
-                                confirmButton { removeReports(item.reports.ifEmpty { listOf(bean) }) }
+                                confirmButton { FrameworkTool.removeAppErrorReportsData(context, item.reports.ifEmpty { listOf(bean) }) { refreshData() } }
                                 cancelButton()
                             }
                     }
@@ -155,11 +208,7 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportListBinding>() {
     private fun refreshData() {
         FrameworkTool.fetchAppErrorReportsData(context = this) {
             binding.listProgressView.isVisible = false
-            binding.groupModeIcon.isVisible = it.isNotEmpty()
-            binding.clearAllIcon.isVisible = it.isNotEmpty()
-            binding.exportAllIcon.isVisible = it.isNotEmpty()
-            binding.listView.isVisible = it.isNotEmpty()
-            binding.listNoDataView.isVisible = it.isEmpty()
+            binding.filterIcon.isVisible = it.isNotEmpty()
             listData.clear()
             it.takeIf { e -> e.isNotEmpty() }?.forEach { e -> listData.add(e) }
             updateList()
@@ -172,32 +221,57 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportListBinding>() {
      */
     private fun setGroupMode(isEnabled: Boolean) {
         isGroupMode = isEnabled
-        exitGroupModeCallback.isEnabled = isEnabled
         binding.groupModeIcon.imageTintList = ColorStateList.valueOf(getColor(if (isEnabled) R.color.colorGroupActive else R.color.colorTextGray))
         updateList()
     }
 
-    /** 按当前显示模式更新列表和标题数量 */
-    private fun updateList() {
-        val items = if (isGroupMode)
-            listData.groupBy { it.fingerprint }.values.map { reports ->
-                val sorted = reports.sortedByDescending { it.timestamp }
-                RecordItem(sorted.first().copy(), sorted.first().crossTime(this), sorted)
-            }.sortedByDescending { it.errors.timestamp }
-        else listData.map { RecordItem(it.copy(), it.crossTime(this)) }
-        binding.titleCountText.text = if (isGroupMode)
-            resources.getQuantityString(R.plurals.issue_count, items.size, items.size)
-        else resources.getQuantityString(R.plurals.record_count, listData.size, listData.size)
-        onChanged?.invoke(items)
+    /**
+     * 获取符合过滤条件的异常报告
+     * @return [List]<[AppErrorReportBean]>
+     */
+    private fun filteredData(): List<AppErrorReportBean> {
+        if (isFiltering.not()) return listData
+        val packages = listData.map { it.packageName }.distinct().filter { packageName ->
+            val isNameMatched = appFilters.name.isBlank() || packageName.contains(appFilters.name, ignoreCase = true) ||
+                appNameOf(packageName).contains(appFilters.name, ignoreCase = true)
+            isNameMatched && when (appFilters.type) {
+                AppFiltersType.USER -> packageName.isSystemApp().not()
+                AppFiltersType.SYSTEM -> packageName.isSystemApp()
+                AppFiltersType.ALL -> true
+            }
+        }.toSet()
+        return listData.filter { it.packageName in packages }
     }
 
     /**
-     * 依次移除指定的异常报告，全部移除后刷新列表
-     * @param reports 要移除的异常报告
+     * 判断包名对应的应用是否为系统应用 - 获取失败 (例如已被卸载) 时视为用户应用
+     * @return [Boolean]
      */
-    private fun removeReports(reports: List<AppErrorReportBean>) {
-        if (reports.isEmpty()) return refreshData()
-        FrameworkTool.removeAppErrorReportData(context = this, reports.first()) { removeReports(reports.drop(1)) }
+    private fun String.isSystemApp() =
+        runCatching { (packageManager.getApplicationInfo(this, 0).flags and ApplicationInfo.FLAG_SYSTEM) != 0 }.getOrDefault(false)
+
+    /** 按当前显示模式和过滤条件更新列表和标题数量 */
+    private fun updateList() {
+        val data = filteredData()
+        val items = if (isGroupMode)
+            data.groupBy { it.fingerprint }.values.map { reports ->
+                val sorted = reports.sortedByDescending { it.timestamp }
+                RecordItem(sorted.first().copy(), sorted.first().crossTime(this), sorted)
+            }.sortedByDescending { it.errors.timestamp }
+        else data.map { RecordItem(it.copy(), it.crossTime(this)) }
+        binding.titleCountText.text = when {
+            isGroupMode -> resources.getQuantityString(R.plurals.issue_count, items.size, items.size)
+            isFiltering -> resources.getQuantityString(R.plurals.result_count, items.size, items.size)
+            else -> resources.getQuantityString(R.plurals.record_count, listData.size, listData.size)
+        }
+        restoreViewCallback.isEnabled = isGroupMode || isFiltering
+        binding.filterIcon.imageTintList = ColorStateList.valueOf(getColor(if (isFiltering) R.color.colorGroupActive else R.color.colorTextGray))
+        binding.groupModeIcon.isVisible = items.isNotEmpty()
+        binding.clearAllIcon.isVisible = items.isNotEmpty()
+        binding.exportAllIcon.isVisible = items.isNotEmpty()
+        binding.listNoDataView.isVisible = items.isEmpty()
+        binding.listNoDataView.text = getString(if (isFiltering) R.string.no_list_result else R.string.no_list_data)
+        onChanged?.invoke(items)
     }
 
     /**
@@ -210,13 +284,16 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportListBinding>() {
         return listOf(errors.throwLocation, versionText).filter { it.isNotBlank() }.joinToString(" · ")
     }
 
-    /** 打包导出全部 */
-    private fun exportAll() {
+    /**
+     * 打包导出指定的异常报告
+     * @param reports 要导出的异常报告
+     */
+    private fun exportReports(reports: List<AppErrorReportBean>) {
         clearAllExportTemp()
-        StackTraceShareHelper.showChoose(context = this, getString(R.string.export_all)) { sDeviceBrand, sDeviceModel, sDisplay, sPackageName ->
+        StackTraceShareHelper.showChoose(context = this, getString(R.string.export)) { sDeviceBrand, sDeviceModel, sDisplay, sPackageName ->
             ("${cacheDir.absolutePath}/temp").also { path ->
                 File(path).mkdirs()
-                listData.takeIf { it.isNotEmpty() }?.forEachIndexed { index, bean ->
+                reports.takeIf { it.isNotEmpty() }?.forEachIndexed { index, bean ->
                     val packageName = if (sPackageName) bean.packageName else "anonymous_$index"
                     File("$path/${packageName}_${bean.utcTime}.log")
                         .writeText(bean.stackOutputFileContent(sDeviceBrand, sDeviceModel, sDisplay, sPackageName))
@@ -253,9 +330,9 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportListBinding>() {
             data?.data?.let {
                 contentResolver?.openOutputStream(it)?.apply { write(FileInputStream(outPutFilePath).readBytes()) }?.close()
                 clearAllExportTemp()
-                toast(getString(R.string.export_all_errors_success))
-            } ?: toast(getString(R.string.export_all_errors_fail))
-        }.onFailure { toast(getString(R.string.export_all_errors_fail)) }
+                toast(getString(R.string.export_error_reports_success))
+            } ?: toast(getString(R.string.export_error_reports_fail))
+        }.onFailure { toast(getString(R.string.export_error_reports_fail)) }
     }
 
     override fun onResume() {

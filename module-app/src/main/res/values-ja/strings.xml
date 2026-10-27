@@ -30,20 +30,20 @@
     <string name="print_to_logcat_success">logcat に出力されました</string>
     <string name="export_error_report_success">エラーレポートをエクスポートしました</string>
     <string name="export_error_report_fail">エラーレポートのエクスポートに失敗しました</string>
-    <string name="export_all">すべてエクスポート</string>
-    <string name="clear_all">すべてクリア</string>
+    <string name="export">エクスポート</string>
+    <string name="clear">クリア</string>
     <string name="error_history">エラー履歴</string>
     <string name="no_list_data">まだデータがありません</string>
     <string name="confirm">確認</string>
     <string name="cancel">キャンセル</string>
     <string name="more">もっと見る</string>
     <string name="notice">お知らせ</string>
-    <string name="are_you_sure_clear_errors">すべてのエラーレポートをクリアしてよろしいですか？</string>
-    <string name="all_errors_clear_success">すべてのエラーレポートをクリアしました</string>
-    <string name="are_you_sure_export_all_errors">本当にすべてのエラーレポートをエクスポートしますか？パッケージングの処理には時間がかかるかもしれません。</string>
+    <string name="are_you_sure_clear_error_reports">これらのエラーレポートをクリアしてよろしいですか？</string>
+    <string name="error_reports_clear_success">エラーレポートをクリアしました</string>
+    <string name="are_you_sure_export_error_reports">本当にこれらのエラーレポートをエクスポートしますか？パッケージングの処理には時間がかかるかもしれません。</string>
     <string name="view_detail">詳細を表示</string>
-    <string name="export_all_errors_success">すべてのエラーレポートがエクスポートされました</string>
-    <string name="export_all_errors_fail">すべてのエラーレポートのエクスポートに失敗しました</string>
+    <string name="export_error_reports_success">エラーレポートをエクスポートしました</string>
+    <string name="export_error_reports_fail">エラーレポートのエクスポートに失敗しました</string>
     <string name="no_cpu_abi">ABI なし</string>
     <string name="remove_record">記録を削除</string>
     <string name="are_you_sure_remove_record">本当にこの記録を削除しますか？</string>
@@ -138,6 +138,12 @@
         <item quantity="other">%1$d 件の問題</item>
     </plurals>
     <string name="are_you_sure_remove_issue">本当にこの問題の記録 %1$d 件をすべて削除しますか？</string>
+    <plurals name="clear_records">
+        <item quantity="other">%1$d 件の記録をクリア</item>
+    </plurals>
+    <plurals name="export_records">
+        <item quantity="other">%1$d 件の記録をエクスポート</item>
+    </plurals>
     <plurals name="record_count">
         <item quantity="other">%1$d 件の記録が見つかりました</item>
     </plurals>

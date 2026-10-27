@@ -30,8 +30,8 @@
     <string name="print_to_logcat_success">已打印到控制台</string>
     <string name="export_error_report_success">已导出错误报告</string>
     <string name="export_error_report_fail">导出错误报告失败</string>
-    <string name="export_all">导出全部</string>
-    <string name="clear_all">清空全部</string>
+    <string name="export">导出</string>
+    <string name="clear">清空</string>
     <string name="error_history">异常历史</string>
     <string name="no_list_data">暂时没有记录</string>
     <string name="confirm">确定</string>
@@ -39,12 +39,12 @@
     <string name="more">更多</string>
     <string name="notice">提示</string>
     <string name="warning">警告</string>
-    <string name="are_you_sure_clear_errors">你确定要清空全部错误报告吗？</string>
-    <string name="all_errors_clear_success">全部错误报告已清空</string>
-    <string name="are_you_sure_export_all_errors">你确定要导出全部错误报告吗？打包过程可能会花费一点时间。</string>
+    <string name="are_you_sure_clear_error_reports">你确定要清空这些错误报告吗？</string>
+    <string name="error_reports_clear_success">错误报告已清空</string>
+    <string name="are_you_sure_export_error_reports">你确定要导出这些错误报告吗？打包过程可能会花费一点时间。</string>
     <string name="view_detail">查看详情</string>
-    <string name="export_all_errors_success">已导出全部错误报告</string>
-    <string name="export_all_errors_fail">导出全部错误报告失败</string>
+    <string name="export_error_reports_success">已导出错误报告</string>
+    <string name="export_error_reports_fail">导出错误报告失败</string>
     <string name="no_cpu_abi">无原生库</string>
     <string name="remove_record">移除记录</string>
     <string name="are_you_sure_remove_record">你确定要移除这条记录吗？</string>
@@ -138,6 +138,12 @@
         <item quantity="other">共 %1$d 个问题</item>
     </plurals>
     <string name="are_you_sure_remove_issue">你确定要移除这个问题的全部 %1$d 条记录吗？</string>
+    <plurals name="clear_records">
+        <item quantity="other">清空 %1$d 条记录</item>
+    </plurals>
+    <plurals name="export_records">
+        <item quantity="other">导出 %1$d 条记录</item>
+    </plurals>
     <plurals name="record_count">
         <item quantity="other">共 %1$d 条记录</item>
     </plurals>
