@@ -5,8 +5,8 @@
     <string name="app_info">App Info</string>
     <string name="reopen_app">Open App Again</string>
     <string name="error_report">Error Report</string>
-    <string name="mute_if_unlock">Mute until device unlocks</string>
-    <string name="mute_if_restart">Mute until device restarts</string>
+    <string name="mute_if_unlock">Mute Until Device Unlocks</string>
+    <string name="mute_if_restart">Mute Until Device Restarts</string>
     <string name="close_app">Close App</string>
     <string name="aerr_title">%1$s has stopped</string>
     <string name="aerr_repeated_title">%1$s keeps stopping</string>
@@ -15,8 +15,8 @@
     <string name="mute_if_unlock_tip">Muted errors for “%1$s” until the device is unlocked again</string>
     <string name="mute_if_restart_tip">Muted errors for “%1$s” until the device restarts</string>
     <string name="back">Back</string>
-    <string name="copy_error_stack">Copy error stack</string>
-    <string name="export_to_file">Export to file</string>
+    <string name="copy_error_stack">Copy Error Stack</string>
+    <string name="export_to_file">Export to File</string>
     <string name="error_info">Error Info</string>
     <string name="error_type">Error Type</string>
     <string name="error_file_name">File Name</string>
@@ -26,7 +26,7 @@
     <string name="error_record_time">Record Time</string>
     <string name="copied">Copied</string>
     <string name="copy_fail">Copy failed</string>
-    <string name="print_to_logcat">Print to logcat</string>
+    <string name="print_to_logcat">Print to Logcat</string>
     <string name="print_to_logcat_success">Printed to logcat</string>
     <string name="export_error_report_success">Error report exported</string>
     <string name="export_error_report_fail">Failed to export error report</string>
@@ -68,7 +68,7 @@
     <string name="month_ago">months ago</string>
     <string name="year_ago">years ago</string>
     <string name="crash_process">Crashed Process \"%1$s\"</string>
-    <string name="share_error_report">Share error report</string>
+    <string name="share_error_report">Share Error Report</string>
     <string name="preference_settings">Preference Settings</string>
     <string name="only_show_errors_in_front">Foreground app errors only</string>
     <string name="only_show_errors_in_main_process">Main process errors only</string>
@@ -89,11 +89,11 @@
     </plurals>
     <string name="loading">Loading</string>
     <string name="when_errors_how_to_show_tip">You can configure how the system shows errors when an app crashes.</string>
-    <string name="show_errors_dialog">Show dialog</string>
-    <string name="show_errors_toast">Toast alert</string>
-    <string name="show_nothing">No alert</string>
+    <string name="show_errors_dialog">Show Dialog</string>
+    <string name="show_errors_toast">Toast Alert</string>
+    <string name="show_nothing">No Alert</string>
     <string name="module_not_fully_activated_tip">The module is not fully activated and may fail to load the current settings. Restart the system and try again.</string>
-    <string name="show_errors_notify">Notification alert</string>
+    <string name="show_errors_notify">Notification Alert</string>
     <string name="app_errors_tip">The app crashed because of an unhandled exception. Tap to view details or report it to the app developer.</string>
     <string name="batch_operations">Batch Operations</string>
     <plurals name="are_you_sure_apply_site_apps">
@@ -123,7 +123,7 @@
     <string name="go_now">Go Now</string>
     <string name="access_root_fail_tip">Root access is unavailable. Please make sure your device is rooted and that you have granted root access.\nIf you are using Magisk with the Shamiko module, check whether it is in whitelist mode, which makes root access unavailable.</string>
     <string name="global_config">Global Config</string>
-    <string name="follow_global_config">Follow global config</string>
+    <string name="follow_global_config">Follow Global Config</string>
     <plurals name="batch_operations_number">
         <item quantity="one">Batch Operations for %1$d App</item>
         <item quantity="other">Batch Operations for %1$d Apps</item>
@@ -137,19 +137,19 @@
     <string name="latest_version_tip">Released on %1$s\n\nChangelog\n\n%2$s</string>
     <string name="update_now">Update</string>
     <string name="issue_occurrences" translatable="false">×%1$d</string>
-    <string name="group_by_issue">Group by issue</string>
+    <string name="group_by_issue">Group by Issue</string>
     <plurals name="issue_count">
         <item quantity="one">%1$d issue</item>
         <item quantity="other">%1$d issues</item>
     </plurals>
     <string name="are_you_sure_remove_issue">Are you sure you want to remove all %1$d records of this issue?</string>
     <plurals name="clear_records">
-        <item quantity="one">Clear %1$d record</item>
-        <item quantity="other">Clear %1$d records</item>
+        <item quantity="one">Clear %1$d Record</item>
+        <item quantity="other">Clear %1$d Records</item>
     </plurals>
     <plurals name="export_records">
-        <item quantity="one">Export %1$d record</item>
-        <item quantity="other">Export %1$d records</item>
+        <item quantity="one">Export %1$d Record</item>
+        <item quantity="other">Export %1$d Records</item>
     </plurals>
     <plurals name="record_count">
         <item quantity="one">%1$d record found</item>
@@ -164,7 +164,7 @@
     <string name="stack_trace_share_device_brand">Device Brand</string>
     <string name="stack_trace_share_device_model">Device Model</string>
     <string name="stack_trace_share_system_build_id">System Build ID</string>
-    <string name="stack_trace_share_package_name">App Package Name</string>
+    <string name="stack_trace_share_package_name">Package Name</string>
     <string name="main_nav_home">Home</string>
     <string name="main_nav_config">Config</string>
     <string name="main_nav_about">About</string>
