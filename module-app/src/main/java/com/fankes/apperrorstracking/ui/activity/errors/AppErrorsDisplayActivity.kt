@@ -65,7 +65,10 @@ class AppErrorsDisplayActivity : BaseActivity<ActivityAppErrorsDisplayBinding>()
         // 设置 Material 3 动态颜色主题
         if (ConfigData.isEnableMaterial3StyleAppErrorsDialog) setTheme(R.style.Theme_AppErrorsTracking_Translucent_Material3)
         // 显示对话框
-        showDialog<DiaAppErrorsDisplayBinding>(ConfigData.isEnableMaterial3StyleAppErrorsDialog.not()) {
+        showDialog<DiaAppErrorsDisplayBinding>(
+            isDisableMaterial3 = ConfigData.isEnableMaterial3StyleAppErrorsDialog.not(),
+            isPreventMisoperation = ConfigData.isEnablePreventMisoperation
+        ) {
             title = appErrorsDisplay.title
             if (ConfigData.isEnableMaterial3StyleAppErrorsDialog && AndroidVersion.isAtLeast(AndroidVersion.S))
                 arrayOf(

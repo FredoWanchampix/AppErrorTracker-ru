@@ -37,41 +37,50 @@ import androidx.appcompat.app.AlertDialog
 import androidx.core.os.postDelayed
 import androidx.viewbinding.ViewBinding
 import com.fankes.apperrorstracking.R
-import com.fankes.apperrorstracking.data.ConfigData
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.progressindicator.CircularProgressIndicator
 import com.google.android.material.shape.MaterialShapeDrawable
 import com.highcapable.betterandroid.ui.extension.binding.ViewBinding
 import com.highcapable.betterandroid.ui.extension.view.layoutInflater
 import com.highcapable.kavaref.extension.classOf
-import com.highcapable.yukihookapi.YukiHookAPI
+import com.highcapable.yukihookapi.YukiHook
 
 /**
  * 构造 [VB] 自定义 View 对话框
  * @param isDisableMaterial3 是否禁用 Material 3 风格对话框 - 默认否
+ * @param isPreventMisoperation 是否在对话框刚显示时防止误触 - 默认否
  * @param initiate 对话框方法体
  */
 @JvmName(name = "showDialog_Generics")
-inline fun <reified VB : ViewBinding> Context.showDialog(isDisableMaterial3: Boolean = false, initiate: DialogBuilder<VB>.() -> Unit) =
-    DialogBuilder(context = this, isDisableMaterial3, classOf<VB>()).apply(initiate).show()
+inline fun <reified VB : ViewBinding> Context.showDialog(
+    isDisableMaterial3: Boolean = false,
+    isPreventMisoperation: Boolean = false,
+    initiate: DialogBuilder<VB>.() -> Unit
+) = DialogBuilder(context = this, isDisableMaterial3, isPreventMisoperation, classOf<VB>()).apply(initiate).show()
 
 /**
  * 构造对话框
  * @param initiate 对话框方法体
  * @param isDisableMaterial3 是否禁用 Material 3 风格对话框 - 默认否
+ * @param isPreventMisoperation 是否在对话框刚显示时防止误触 - 默认否
  */
-inline fun Context.showDialog(isDisableMaterial3: Boolean = false, initiate: DialogBuilder<*>.() -> Unit) =
-    DialogBuilder<ViewBinding>(context = this, isDisableMaterial3).apply(initiate).show()
+inline fun Context.showDialog(
+    isDisableMaterial3: Boolean = false,
+    isPreventMisoperation: Boolean = false,
+    initiate: DialogBuilder<*>.() -> Unit
+) = DialogBuilder<ViewBinding>(context = this, isDisableMaterial3, isPreventMisoperation).apply(initiate).show()
 
 /**
  * 对话框构造器
  * @param context 实例
  * @param isDisableMaterial3 是否禁用 Material 3 风格对话框 - 默认否
+ * @param isPreventMisoperation 是否在对话框刚显示时防止误触 - 默认否
  * @param bindingClass [ViewBinding] 的 [Class] 实例 or null
  */
 class DialogBuilder<VB : ViewBinding>(
     val context: Context,
     private val isDisableMaterial3: Boolean = false,
+    private val isPreventMisoperation: Boolean = false,
     private val bindingClass: Class<VB>? = null
 ) {
 
@@ -102,7 +111,7 @@ class DialogBuilder<VB : ViewBinding>(
     }
 
     init {
-        if (YukiHookAPI.Status.isXposedEnvironment) error("This dialog is not allowed to created in Xposed environment")
+        if (YukiHook.Status.isXposedEnvironment) error("This dialog is not allowed to created in Xposed environment")
         instance = MaterialAlertDialogBuilder(context).also { builder ->
             if (isDisableMaterial3)
                 builder.background = (builder.background as? MaterialShapeDrawable)?.apply { setCornerSize(15.dpFloat(context)) }
@@ -197,7 +206,7 @@ class DialogBuilder<VB : ViewBinding>(
                 customLayoutView?.let { setView(it) }
                 dialogInstance = this
                 setOnCancelListener { onCancel?.invoke() }
-                if (ConfigData.isEnablePreventMisoperation) {
+                if (isPreventMisoperation) {
                     setOnShowListener {
                         window?.run {
                             addFlags(WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE)
