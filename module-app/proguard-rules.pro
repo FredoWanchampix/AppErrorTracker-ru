@@ -71,8 +71,8 @@
 -keep class * extends android.app.Activity
 -keep class * implements androidx.viewbinding.ViewBinding {
     <init>();
-    *** inflate(android.view.LayoutInflater);
-    *** inflate(android.view.LayoutInflater, android.view.ViewGroup, boolean);
+    *** bind(android.view.View);
+    *** inflate(...);
 }
 
 # LSPosed loads the module using an injected class loader, and cannot discover the Main dispatcher via META-INF/services
