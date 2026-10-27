@@ -20,35 +20,39 @@
         android:text="@string/when_logger_how_to_show_tip"
         android:textSize="13sp" />
 
-    <com.google.android.material.checkbox.MaterialCheckBox
+    <com.fankes.apperrortracker.ui.widget.OptionItemLayout
         android:id="@+id/config_check_0"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:layout_marginBottom="8dp"
         android:checked="true"
         android:text="DEBUG"
-        app:buttonTint="@color/colorPrimaryAccent" />
+        app:multiple="true" />
 
-    <com.google.android.material.checkbox.MaterialCheckBox
+    <com.fankes.apperrortracker.ui.widget.OptionItemLayout
         android:id="@+id/config_check_1"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:layout_marginBottom="8dp"
         android:checked="true"
         android:text="INFO"
-        app:buttonTint="@color/colorPrimaryAccent" />
+        app:multiple="true" />
 
-    <com.google.android.material.checkbox.MaterialCheckBox
+    <com.fankes.apperrortracker.ui.widget.OptionItemLayout
         android:id="@+id/config_check_2"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:layout_marginBottom="8dp"
         android:checked="true"
         android:text="WARN"
-        app:buttonTint="@color/colorPrimaryAccent" />
+        app:multiple="true" />
 
-    <com.google.android.material.checkbox.MaterialCheckBox
+    <com.fankes.apperrortracker.ui.widget.OptionItemLayout
         android:id="@+id/config_check_3"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:layout_marginBottom="0dp"
         android:checked="true"
         android:text="ERROR"
-        app:buttonTint="@color/colorPrimaryAccent" />
+        app:multiple="true" />
 </LinearLayout>

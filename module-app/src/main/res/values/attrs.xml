@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <declare-styleable name="OptionItemLayout">
+        <attr name="android:text" />
+        <attr name="android:checked" />
+        <!-- 是否为多选条目，点击时自行切换选中状态 -->
+        <attr name="multiple" format="boolean" />
+    </declare-styleable>
+</resources>

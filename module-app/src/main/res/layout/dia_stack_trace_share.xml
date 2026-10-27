@@ -31,43 +31,46 @@
         android:textColor="#FFFF5722"
         android:textSize="13sp" />
 
-    <com.google.android.material.checkbox.MaterialCheckBox
+    <com.fankes.apperrortracker.ui.widget.OptionItemLayout
         android:id="@+id/config_check_0"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:layout_marginBottom="8dp"
         android:checked="true"
         android:text="@string/stack_trace_share_device_brand"
-        app:buttonTint="@color/colorPrimaryAccent" />
+        app:multiple="true" />
 
-    <com.google.android.material.checkbox.MaterialCheckBox
+    <com.fankes.apperrortracker.ui.widget.OptionItemLayout
         android:id="@+id/config_check_1"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:layout_marginBottom="8dp"
         android:checked="true"
         android:text="@string/stack_trace_share_device_model"
-        app:buttonTint="@color/colorPrimaryAccent" />
+        app:multiple="true" />
 
-    <com.google.android.material.checkbox.MaterialCheckBox
+    <com.fankes.apperrortracker.ui.widget.OptionItemLayout
         android:id="@+id/config_check_2"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:layout_marginBottom="8dp"
         android:checked="true"
         android:text="@string/stack_trace_share_system_build_id"
-        app:buttonTint="@color/colorPrimaryAccent" />
+        app:multiple="true" />
 
-    <com.google.android.material.checkbox.MaterialCheckBox
+    <com.fankes.apperrortracker.ui.widget.OptionItemLayout
         android:id="@+id/config_check_3"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:layout_marginBottom="8dp"
         android:checked="true"
         android:text="@string/stack_trace_share_package_name"
-        app:buttonTint="@color/colorPrimaryAccent" />
+        app:multiple="true" />
 
-    <com.google.android.material.checkbox.MaterialCheckBox
+    <com.fankes.apperrortracker.ui.widget.OptionItemLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:checked="true"
         android:enabled="false"
-        android:text="@string/stack_trace_share_other"
-        app:buttonTint="@color/colorPrimaryAccent" />
+        android:text="@string/stack_trace_share_other" />
 </LinearLayout>
