@@ -155,7 +155,6 @@
     <string name="stack_trace_share_device_model">デバイスのモデル</string>
     <string name="stack_trace_share_system_build_id">システムビルド ID</string>
     <string name="stack_trace_share_package_name">アプリのパッケージ名</string>
-    <string name="stack_trace_share_other">その他の必須情報</string>
     <string name="main_nav_home">ホーム</string>
     <string name="main_nav_config">設定</string>
     <string name="main_nav_about">情報</string>

@@ -165,7 +165,6 @@
     <string name="stack_trace_share_device_model">Device Model</string>
     <string name="stack_trace_share_system_build_id">System Build ID</string>
     <string name="stack_trace_share_package_name">App Package Name</string>
-    <string name="stack_trace_share_other">Other Required Info</string>
     <string name="main_nav_home">Home</string>
     <string name="main_nav_config">Config</string>
     <string name="main_nav_about">About</string>

@@ -155,7 +155,6 @@
     <string name="stack_trace_share_device_model">裝置型號</string>
     <string name="stack_trace_share_system_build_id">系統建置 ID</string>
     <string name="stack_trace_share_package_name">應用套件名稱</string>
-    <string name="stack_trace_share_other">其他必要資訊</string>
     <string name="main_nav_home">主頁</string>
     <string name="main_nav_config">設定</string>
     <string name="main_nav_about">關於</string>

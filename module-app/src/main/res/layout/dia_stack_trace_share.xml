@@ -28,8 +28,8 @@
         android:layout_marginBottom="10dp"
         android:lineSpacingExtra="6dp"
         android:text="@string/stack_trace_share_bottom_tip"
-        android:textColor="#FFFF5722"
-        android:textSize="13sp" />
+        android:textSize="13sp"
+        android:textStyle="bold" />
 
     <com.fankes.apperrortracker.ui.widget.OptionItemLayout
         android:id="@+id/config_check_0"
@@ -62,15 +62,8 @@
         android:id="@+id/config_check_3"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginBottom="8dp"
+        android:layout_marginBottom="0dp"
         android:checked="true"
         android:text="@string/stack_trace_share_package_name"
         app:multiple="true" />
-
-    <com.fankes.apperrortracker.ui.widget.OptionItemLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:checked="true"
-        android:enabled="false"
-        android:text="@string/stack_trace_share_other" />
 </LinearLayout>
