@@ -198,28 +198,28 @@ class ConfigureActivity : BaseActivity<ActivityConfigBinding>() {
     ) {
         showDialog<DiaAppConfigBinding> {
             this.title = title
-            binding.configRadio0.isVisible = isShowGlobalConfig
+            binding.configItem0.isVisible = isShowGlobalConfig
             if (isNotSetDefaultValue.not()) {
-                if (isShowGlobalConfig) binding.configRadio0.isChecked =
+                if (isShowGlobalConfig) binding.configItem0.isChecked =
                     AppErrorConfigData.isAppShowingType(AppErrorConfigType.GLOBAL, packageName)
-                binding.configRadio1.isChecked = AppErrorConfigData.isAppShowingType(AppErrorConfigType.DIALOG, packageName)
-                binding.configRadio2.isChecked = AppErrorConfigData.isAppShowingType(AppErrorConfigType.NOTIFY, packageName)
-                binding.configRadio3.isChecked = AppErrorConfigData.isAppShowingType(AppErrorConfigType.TOAST, packageName)
-                binding.configRadio4.isChecked = AppErrorConfigData.isAppShowingType(AppErrorConfigType.NOTHING, packageName)
+                binding.configItem1.isChecked = AppErrorConfigData.isAppShowingType(AppErrorConfigType.DIALOG, packageName)
+                binding.configItem2.isChecked = AppErrorConfigData.isAppShowingType(AppErrorConfigType.NOTIFY, packageName)
+                binding.configItem3.isChecked = AppErrorConfigData.isAppShowingType(AppErrorConfigType.TOAST, packageName)
+                binding.configItem4.isChecked = AppErrorConfigData.isAppShowingType(AppErrorConfigType.NOTHING, packageName)
             }
-            confirmButton {
-                result(
-                    when {
-                        binding.configRadio0.isChecked -> AppErrorConfigType.GLOBAL
-                        binding.configRadio1.isChecked -> AppErrorConfigType.DIALOG
-                        binding.configRadio2.isChecked -> AppErrorConfigType.NOTIFY
-                        binding.configRadio3.isChecked -> AppErrorConfigType.TOAST
-                        binding.configRadio4.isChecked -> AppErrorConfigType.NOTHING
-                        else -> error("Invalid config type")
-                    }
-                )
+            // 点击选项后直接保存并关闭对话框
+            mapOf(
+                binding.configItem0 to AppErrorConfigType.GLOBAL,
+                binding.configItem1 to AppErrorConfigType.DIALOG,
+                binding.configItem2 to AppErrorConfigType.NOTIFY,
+                binding.configItem3 to AppErrorConfigType.TOAST,
+                binding.configItem4 to AppErrorConfigType.NOTHING
+            ).forEach { (radio, type) ->
+                radio.setOnClickListener {
+                    cancel()
+                    result(type)
+                }
             }
-            cancelButton()
         }
     }
 
