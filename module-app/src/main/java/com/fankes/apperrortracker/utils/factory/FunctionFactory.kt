@@ -189,6 +189,14 @@ fun Long.difference(now: String, second: String, minute: String, hour: String, d
 fun Long.toUtcTime() = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS", Locale.ROOT).format(Date(this)) ?: ""
 
 /**
+ * [Long] 转换为用于文件名的时间
+ *
+ * 不包含 ":" 等字符，部分定制 ROM 的系统文件选择器不允许文件名包含这些字符
+ * @return [String]
+ */
+fun Long.toFileTime() = SimpleDateFormat("yyyy-MM-dd_HH-mm-ss-SSS", Locale.ROOT).format(Date(this)) ?: ""
+
+/**
  * 弹出 [Toast]
  * @param msg 提示内容
  */

@@ -40,7 +40,7 @@ import com.fankes.apperrortracker.utils.factory.appNameOf
 import com.fankes.apperrortracker.utils.factory.isSystemAppOf
 import com.fankes.apperrortracker.utils.factory.openSelfSetting
 import com.fankes.apperrortracker.utils.factory.showDialog
-import com.fankes.apperrortracker.utils.factory.toUtcTime
+import com.fankes.apperrortracker.utils.factory.toFileTime
 import com.fankes.apperrortracker.utils.factory.toast
 import com.fankes.apperrortracker.utils.tool.FrameworkTool
 import com.fankes.apperrortracker.utils.tool.StackTraceShareHelper
@@ -288,7 +288,7 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportListBinding>() {
                 File(path).mkdirs()
                 reports.takeIf { it.isNotEmpty() }?.forEachIndexed { index, bean ->
                     val packageName = if (sPackageName) bean.packageName else "anonymous_$index"
-                    File("$path/${packageName}_${bean.utcTime}.log")
+                    File("$path/${packageName}_${bean.fileTime}.log")
                         .writeText(bean.stackOutputFileContent(sDeviceBrand, sDeviceModel, sDisplay, sPackageName))
                 }
                 outPutFilePath = "${cacheDir.absolutePath}/temp_${System.currentTimeMillis()}.zip"
@@ -297,7 +297,7 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportListBinding>() {
                     startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
                         addCategory(Intent.CATEGORY_OPENABLE)
                         type = "*/application"
-                        putExtra(Intent.EXTRA_TITLE, "app_error_reports_${System.currentTimeMillis().toUtcTime()}.zip")
+                        putExtra(Intent.EXTRA_TITLE, "app_error_reports_${System.currentTimeMillis().toFileTime()}.zip")
                     }, WRITE_REQUEST_CODE)
                 }.onFailure { toast(msg = "Start Android SAF failed") }
             }

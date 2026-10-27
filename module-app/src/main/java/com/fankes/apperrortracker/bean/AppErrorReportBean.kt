@@ -32,6 +32,7 @@ import com.fankes.apperrortracker.utils.factory.appTargetSdkOf
 import com.fankes.apperrortracker.utils.factory.appVersionCodeOf
 import com.fankes.apperrortracker.utils.factory.appVersionNameOf
 import com.fankes.apperrortracker.utils.factory.difference
+import com.fankes.apperrortracker.utils.factory.toFileTime
 import com.fankes.apperrortracker.utils.factory.toUtcTime
 import com.google.gson.annotations.SerializedName
 import com.highcapable.betterandroid.system.extension.utils.AndroidVersion
@@ -183,6 +184,12 @@ data class AppErrorReportBean(
      * @return [String]
      */
     val utcTime get() = timestamp.toUtcTime()
+
+    /**
+     * 获取用于文件名的异常时间
+     * @return [String]
+     */
+    val fileTime get() = timestamp.toFileTime()
 
     /**
      * 获取异常本地化经过时间

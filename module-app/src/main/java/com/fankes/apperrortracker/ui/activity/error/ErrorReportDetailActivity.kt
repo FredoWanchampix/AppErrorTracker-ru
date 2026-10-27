@@ -170,7 +170,7 @@ class ErrorReportDetailActivity : BaseActivity<ActivityErrorReportDetailBinding>
             StackTraceShareHelper.showChoose(context = this, title) { sDeviceBrand, sDeviceModel, sDisplay, sPackageName ->
                 val packageName = if (sPackageName) appErrorReport.packageName else "anonymous"
                 callback(
-                    "${packageName}_${appErrorReport.utcTime}.log",
+                    "${packageName}_${appErrorReport.fileTime}.log",
                     appErrorReport.stackOutputFileContent(sDeviceBrand, sDeviceModel, sDisplay, sPackageName)
                 )
             }

@@ -37,7 +37,7 @@ import com.fankes.apperrortracker.ui.activity.base.BaseActivity
 import com.fankes.apperrortracker.ui.widget.setContextPopupMenu
 import com.fankes.apperrortracker.utils.factory.copyToClipboard
 import com.fankes.apperrortracker.utils.factory.showDialog
-import com.fankes.apperrortracker.utils.factory.toUtcTime
+import com.fankes.apperrortracker.utils.factory.toFileTime
 import com.fankes.apperrortracker.utils.factory.toast
 import com.fankes.apperrortracker.utils.tool.FrameworkTool
 import com.highcapable.betterandroid.ui.component.adapter.factory.bindAdapter
@@ -129,7 +129,7 @@ class LoggerActivity : BaseActivity<ActivityLoggerBinding>() {
                 startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
                     addCategory(Intent.CATEGORY_OPENABLE)
                     type = "*/application"
-                    putExtra(Intent.EXTRA_TITLE, "app_error_tracker_${System.currentTimeMillis().toUtcTime()}.log")
+                    putExtra(Intent.EXTRA_TITLE, "app_error_tracker_${System.currentTimeMillis().toFileTime()}.log")
                 }, WRITE_REQUEST_CODE)
             }.onFailure { toast(msg = "Start Android SAF failed") }
         }
