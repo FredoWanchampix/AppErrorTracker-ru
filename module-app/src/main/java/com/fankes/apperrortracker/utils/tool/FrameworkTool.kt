@@ -46,7 +46,6 @@ object FrameworkTool {
     private const val CALL_MUTED_ERRORS_APPS_COUNT_GET = "call_muted_errors_apps_count_get"
     private const val CALL_MUTED_ERRORS_APP_DATA_GET = "call_muted_app_error_reports_data_get"
     private const val CALL_APP_ERROR_REPORTS_DATA_CLEAR = "call_app_error_reports_data_clear"
-    private const val CALL_DEBUG_LOG_DATA_GET = "call_debug_log_data_get"
     private const val CALL_DEBUG_LOG_DATA_CLEAR = "call_debug_log_data_clear"
     private const val CALL_UNMUTE_ALL_ERRORS_APPS_DATA = "call_unmute_all_errors_apps_data"
     private const val CALL_APP_ERROR_REPORTS_DATA_REMOVE_RESULT = "call_app_error_reports_data_remove_result"
@@ -58,12 +57,15 @@ object FrameworkTool {
     private const val CALL_UNMUTE_ALL_ERRORS_APPS_DATA_RESULT = "call_unmute_all_errors_apps_data_result"
 
     private val CALL_APP_ERROR_REPORT_DATA_GET = ChannelData<Int>("call_app_error_report_data_get")
+    private val CALL_APP_ERROR_REPORTS_DETAIL_GET = ChannelData<ArrayList<String>>("call_app_error_reports_detail_get")
+    private val CALL_DEBUG_LOG_DATA_GET = ChannelData<Int>("call_debug_log_data_get")
     private val CALL_OPEN_SPECIFY_APP = ChannelData<Pair<String, Int>>("call_open_specify_app")
     private val CALL_APP_LIST_DATA_GET = ChannelData<AppFiltersBean>("call_app_info_list_data_get")
     private val CALL_APP_ERROR_REPORTS_DATA_REMOVE = ChannelData<ArrayList<String>>("call_app_error_reports_data_remove")
     private val CALL_APP_LIST_DATA_GET_RESULT = ChannelData<ArrayList<AppInfoBean>>("call_app_info_list_data_get_result")
     private val CALL_APP_ERROR_REPORT_DATA_GET_RESULT = ChannelData<AppErrorReportBean>("call_app_error_report_data_get_result")
-    private val CALL_APP_ERROR_REPORTS_DATA_GET_RESULT = ChannelData<ArrayList<AppErrorReportBean>>("call_app_error_reports_data_get_result")
+    private val CALL_APP_ERROR_REPORTS_DATA_GET_RESULT = ChannelData<ArrayList<AppErrorReportBean.SummaryBean>>("call_app_error_reports_data_get_result")
+    private val CALL_APP_ERROR_REPORTS_DETAIL_GET_RESULT = ChannelData<ArrayList<AppErrorReportBean>>("call_app_error_reports_detail_get_result")
     private val CALL_APP_ERROR_REPORTS_COUNT_GET_RESULT = ChannelData<Int>("call_app_error_reports_count_get_result")
     private val CALL_MUTED_ERRORS_APPS_COUNT_GET_RESULT = ChannelData<Int>("call_muted_errors_apps_count_get_result")
     private val CALL_MUTED_ERRORS_APP_DATA_GET_RESULT = ChannelData<ArrayList<MutedAppBean>>("call_muted_app_error_reports_data_get_result")
@@ -109,11 +111,19 @@ object FrameworkTool {
         }
 
         /**
-         * 监听发送 APP 异常信息数组
+         * 监听发送 APP 异常信息摘要数组
          * @param result 回调数据
          */
-        fun onPushAppErrorReportsData(result: () -> ArrayList<AppErrorReportBean>) {
+        fun onPushAppErrorReportsData(result: () -> ArrayList<AppErrorReportBean.SummaryBean>) {
             instance?.dataChannel?.with { wait(CALL_APP_ERROR_REPORTS_DATA_GET) { put(CALL_APP_ERROR_REPORTS_DATA_GET_RESULT, result()) } }
+        }
+
+        /**
+         * 监听发送指定的 APP 异常信息数组
+         * @param result 回调要获取的异常信息文件名，回调数据
+         */
+        fun onPushAppErrorReportsDetailData(result: (ArrayList<String>) -> ArrayList<AppErrorReportBean>) {
+            instance?.dataChannel?.with { wait(CALL_APP_ERROR_REPORTS_DETAIL_GET) { put(CALL_APP_ERROR_REPORTS_DETAIL_GET_RESULT, result(it)) } }
         }
 
         /**
@@ -228,10 +238,10 @@ object FrameworkTool {
 
         /**
          * 监听发送调试日志数组
-         * @param result 回调数据
+         * @param result 回调要获取的最大条数，回调数据
          */
-        fun onPushDebugLogData(result: () -> ArrayList<DebugLogBean>) {
-            instance?.dataChannel?.with { wait(CALL_DEBUG_LOG_DATA_GET) { put(CALL_DEBUG_LOG_DATA_GET_RESULT, result()) } }
+        fun onPushDebugLogData(result: (Int) -> ArrayList<DebugLogBean>) {
+            instance?.dataChannel?.with { wait(CALL_DEBUG_LOG_DATA_GET) { put(CALL_DEBUG_LOG_DATA_GET_RESULT, result(it)) } }
         }
 
         /**
@@ -321,11 +331,13 @@ object FrameworkTool {
     }
 
     /**
-     * 获取 APP 异常信息数组
+     * 获取 APP 异常信息摘要数组
+     *
+     * 摘要不包含异常堆栈，避免记录较多时通过广播传回的数据占满 Binder 缓冲区，完整内容使用 [fetchAppErrorReportsDetail] 获取
      * @param context 实例
      * @param result 回调数据
      */
-    fun fetchAppErrorReportsData(context: Context, result: (ArrayList<AppErrorReportBean>) -> Unit) {
+    fun fetchAppErrorReportsData(context: Context, result: (ArrayList<AppErrorReportBean.SummaryBean>) -> Unit) {
         context.systemDataChannel().with {
             wait(CALL_APP_ERROR_REPORTS_DATA_GET_RESULT) { result(it) }
             put(CALL_APP_ERROR_REPORTS_DATA_GET)
@@ -333,9 +345,24 @@ object FrameworkTool {
     }
 
     /**
+     * 获取指定的 APP 异常信息数组
+     *
+     * 每次传回的数据量随数量增长，数量较多时需要分批获取
+     * @param context 实例
+     * @param fileNames 异常信息文件名 - [AppErrorReportBean.SummaryBean.fileName]
+     * @param result 回调数据 - 已被移除的异常信息不会包含在内
+     */
+    fun fetchAppErrorReportsDetail(context: Context, fileNames: List<String>, result: (ArrayList<AppErrorReportBean>) -> Unit) {
+        context.systemDataChannel().with {
+            wait(CALL_APP_ERROR_REPORTS_DETAIL_GET_RESULT) { result(it) }
+            put(CALL_APP_ERROR_REPORTS_DETAIL_GET, ArrayList(fileNames))
+        }
+    }
+
+    /**
      * 获取 APP 异常信息数量
      *
-     * 只传回数量，避免像 [fetchAppErrorReportsData] 一样把全部记录通过广播传回，记录较多时会占满 Binder 缓冲区
+     * 只传回数量，不传回记录内容
      * @param context 实例
      * @param result 回调数据
      */
@@ -351,13 +378,13 @@ object FrameworkTool {
      *
      * 只传回文件名，避免把整份异常信息再传一遍
      * @param context 实例
-     * @param appErrorReports 指定 APP 异常信息
+     * @param fileNames 指定 APP 异常信息文件名 - [AppErrorReportBean.SummaryBean.fileName]
      * @param callback 成功后回调
      */
-    fun removeAppErrorReportsData(context: Context, appErrorReports: List<AppErrorReportBean>, callback: () -> Unit) {
+    fun removeAppErrorReportsData(context: Context, fileNames: List<String>, callback: () -> Unit) {
         context.systemDataChannel().with {
             wait(CALL_APP_ERROR_REPORTS_DATA_REMOVE_RESULT) { callback() }
-            put(CALL_APP_ERROR_REPORTS_DATA_REMOVE, ArrayList(appErrorReports.map { it.jsonFileName }))
+            put(CALL_APP_ERROR_REPORTS_DATA_REMOVE, ArrayList(fileNames))
         }
     }
 
@@ -463,13 +490,16 @@ object FrameworkTool {
 
     /**
      * 获取调试日志数组
+     *
+     * 只获取最新的指定条数，避免日志较多时通过广播传回的数据占满 Binder 缓冲区
      * @param context 实例
-     * @param result 回调数据
+     * @param limit 最大条数
+     * @param result 回调数据 - 按时间从旧到新排序
      */
-    fun fetchDebugLogData(context: Context, result: (ArrayList<DebugLogBean>) -> Unit) {
+    fun fetchDebugLogData(context: Context, limit: Int, result: (ArrayList<DebugLogBean>) -> Unit) {
         context.systemDataChannel().with {
             wait(CALL_DEBUG_LOG_DATA_GET_RESULT) { result(it) }
-            put(CALL_DEBUG_LOG_DATA_GET)
+            put(CALL_DEBUG_LOG_DATA_GET, limit)
         }
     }
 

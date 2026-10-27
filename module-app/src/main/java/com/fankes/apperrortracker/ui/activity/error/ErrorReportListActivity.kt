@@ -57,6 +57,9 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportListBinding>() {
 
         /** 请求保存文件回调标识 */
         private const val WRITE_REQUEST_CODE = 0
+
+        /** 导出时每批获取的异常报告数量 */
+        private const val EXPORT_BATCH_SIZE = 10
     }
 
     /**
@@ -66,9 +69,9 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportListBinding>() {
      * @param reports 按问题聚合时该问题的全部报告 - 未聚合时为空
      */
     private data class RecordItem(
-        val errors: AppErrorReportBean,
+        val errors: AppErrorReportBean.SummaryBean,
         val timeText: String,
-        val reports: List<AppErrorReportBean> = emptyList()
+        val reports: List<AppErrorReportBean.SummaryBean> = emptyList()
     )
 
     /** 当前导出文件的路径 */
@@ -93,7 +96,7 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportListBinding>() {
     }
 
     /** 全部的 APP 异常信息 */
-    private val listData = ArrayList<AppErrorReportBean>()
+    private val listData = ArrayList<AppErrorReportBean.SummaryBean>()
 
     override fun onCreate() {
         onBackPressedDispatcher.addCallback(this, restoreViewCallback)
@@ -146,7 +149,7 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportListBinding>() {
                         refreshData()
                         toast(getString(R.string.error_reports_clear_success))
                     }
-                    if (isFiltering) FrameworkTool.removeAppErrorReportsData(context, reports) { onCleared() }
+                    if (isFiltering) FrameworkTool.removeAppErrorReportsData(context, reports.map { it.fileName }) { onCleared() }
                     else FrameworkTool.clearAppErrorReportsData(context) { onCleared() }
                 }
                 cancelButton()
@@ -165,7 +168,7 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportListBinding>() {
         binding.listView.apply {
             bindAdapter<RecordItem> {
                 onBindDiffer(
-                    areItemsTheSame = { oldItem, newItem -> oldItem.errors.jsonFileName == newItem.errors.jsonFileName },
+                    areItemsTheSame = { oldItem, newItem -> oldItem.errors.fileName == newItem.errors.fileName },
                     areContentsTheSame = { oldItem, newItem -> oldItem == newItem }
                 )
                 onBindItemView<AdapterErrorReportListBinding> { binding, item, _ ->
@@ -181,11 +184,11 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportListBinding>() {
                     binding.errorCountText.text = getString(R.string.issue_occurrences, item.reports.size)
                     binding.errorMsgText.text = if (item.reports.isNotEmpty()) item.issueSummary() else bean.exceptionMessage
                 }
-                onItemViewClick { _, item, _ -> ErrorReportDetailActivity.start(context, item.errors) }
+                onItemViewClick { _, item, _ -> ErrorReportDetailActivity.start(context, item.errors.fileName) }
                 setContextPopupMenu(binding.listView, R.menu.menu_list_detail_action) { itemId, item ->
                     val bean = item.errors
                     when (itemId) {
-                        R.id.aerrors_view_detail -> ErrorReportDetailActivity.start(context = this@ErrorReportListActivity, bean)
+                        R.id.aerrors_view_detail -> ErrorReportDetailActivity.start(context = this@ErrorReportListActivity, bean.fileName)
                         R.id.aerrors_app_info -> openSelfSetting(bean.packageName)
                         R.id.aerrors_remove_record ->
                             showDialog {
@@ -193,7 +196,7 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportListBinding>() {
                                 msg = if (item.reports.isNotEmpty())
                                     getString(R.string.are_you_sure_remove_issue, item.reports.size)
                                 else getString(R.string.are_you_sure_remove_record)
-                                confirmButton { FrameworkTool.removeAppErrorReportsData(context, item.reports.ifEmpty { listOf(bean) }) { refreshData() } }
+                                confirmButton { FrameworkTool.removeAppErrorReportsData(context, item.reports.ifEmpty { listOf(bean) }.map { it.fileName }) { refreshData() } }
                                 cancelButton()
                             }
                     }
@@ -227,9 +230,9 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportListBinding>() {
 
     /**
      * 获取符合过滤条件的异常报告
-     * @return [List]<[AppErrorReportBean]>
+     * @return [List]<[AppErrorReportBean.SummaryBean]>
      */
-    private fun filteredData(): List<AppErrorReportBean> {
+    private fun filteredData(): List<AppErrorReportBean.SummaryBean> {
         if (isFiltering.not()) return listData
         val packages = listData.map { it.packageName }.distinct().filter { packageName ->
             val isNameMatched = appFilters.name.isBlank() || packageName.contains(appFilters.name, ignoreCase = true) ||
@@ -279,28 +282,67 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportListBinding>() {
 
     /**
      * 打包导出指定的异常报告
+     *
+     * 完整的异常报告需要从系统框架分批获取，每批的数据量不能太大
      * @param reports 要导出的异常报告
      */
-    private fun exportReports(reports: List<AppErrorReportBean>) {
+    private fun exportReports(reports: List<AppErrorReportBean.SummaryBean>) {
         clearAllExportTemp()
         StackTraceShareHelper.showChoose(context = this, getString(R.string.export)) { sDeviceBrand, sDeviceModel, sDisplay, sPackageName ->
-            ("${cacheDir.absolutePath}/temp").also { path ->
-                File(path).mkdirs()
-                reports.takeIf { it.isNotEmpty() }?.forEachIndexed { index, bean ->
-                    val packageName = if (sPackageName) bean.packageName else "anonymous_$index"
-                    File("$path/${packageName}_${bean.fileTime}.log")
-                        .writeText(bean.stackOutputFileContent(sDeviceBrand, sDeviceModel, sDisplay, sPackageName))
+            val path = "${cacheDir.absolutePath}/temp"
+            File(path).mkdirs()
+
+            /** 是否已取消导出 */
+            var isCancelled = false
+
+            /** 已写入的数量 */
+            var count = 0
+            showDialog {
+                title = getString(R.string.notice)
+                progressContent = "${getString(R.string.loading)} (0/${reports.size})"
+                onCancel { isCancelled = true }
+                fetchReportsInBatches(reports.map { it.fileName }, isCancelled = { isCancelled }, onBatch = { batch ->
+                    batch.forEach { bean ->
+                        val packageName = if (sPackageName) bean.packageName else "anonymous_$count"
+                        File("$path/${packageName}_${bean.fileTime}.log")
+                            .writeText(bean.stackOutputFileContent(sDeviceBrand, sDeviceModel, sDisplay, sPackageName))
+                        count++
+                    }
+                    progressContent = "${getString(R.string.loading)} ($count/${reports.size})"
+                }) {
+                    cancel()
+                    outPutFilePath = "${cacheDir.absolutePath}/temp_${System.currentTimeMillis()}.zip"
+                    ZipFileTool.zipMultiFile(path, outPutFilePath)
+                    runCatching {
+                        startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+                            addCategory(Intent.CATEGORY_OPENABLE)
+                            type = "application/zip"
+                            putExtra(Intent.EXTRA_TITLE, "app_error_reports_${System.currentTimeMillis().toFileTime()}.zip")
+                        }, WRITE_REQUEST_CODE)
+                    }.onFailure { toast(msg = "Start Android SAF failed") }
                 }
-                outPutFilePath = "${cacheDir.absolutePath}/temp_${System.currentTimeMillis()}.zip"
-                ZipFileTool.zipMultiFile(path, outPutFilePath)
-                runCatching {
-                    startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
-                        addCategory(Intent.CATEGORY_OPENABLE)
-                        type = "application/zip"
-                        putExtra(Intent.EXTRA_TITLE, "app_error_reports_${System.currentTimeMillis().toFileTime()}.zip")
-                    }, WRITE_REQUEST_CODE)
-                }.onFailure { toast(msg = "Start Android SAF failed") }
             }
+        }
+    }
+
+    /**
+     * 分批获取完整的异常报告
+     * @param fileNames 异常信息文件名
+     * @param isCancelled 是否已取消
+     * @param onBatch 每批数据的回调
+     * @param onFinish 全部获取完成的回调
+     */
+    private fun fetchReportsInBatches(
+        fileNames: List<String>,
+        isCancelled: () -> Boolean,
+        onBatch: (List<AppErrorReportBean>) -> Unit,
+        onFinish: () -> Unit
+    ) {
+        if (isCancelled()) return
+        if (fileNames.isEmpty()) return onFinish()
+        FrameworkTool.fetchAppErrorReportsDetail(context = this, fileNames.take(EXPORT_BATCH_SIZE)) {
+            onBatch(it)
+            fetchReportsInBatches(fileNames.drop(EXPORT_BATCH_SIZE), isCancelled, onBatch, onFinish)
         }
     }
 

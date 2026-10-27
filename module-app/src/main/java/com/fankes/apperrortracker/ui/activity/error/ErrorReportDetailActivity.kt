@@ -66,6 +66,9 @@ class ErrorReportDetailActivity : BaseActivity<ActivityErrorReportDetailBinding>
         /** 异常进程 ID 传值 - 用于从通知打开时向宿主获取 [AppErrorReportBean] */
         private const val EXTRA_APP_ERROR_PID = "app_error_pid_extra"
 
+        /** 异常信息文件名传值 - 用于从列表打开时向宿主获取 [AppErrorReportBean] */
+        private const val EXTRA_APP_ERROR_FILE_NAME = "app_error_file_name_extra"
+
         /**
          * 创建通过进程 ID 打开 [ErrorReportDetailActivity] 的 [Intent]
          * @param pid 异常进程 ID
@@ -83,27 +86,44 @@ class ErrorReportDetailActivity : BaseActivity<ActivityErrorReportDetailBinding>
          */
         fun start(context: Context, appErrorReport: AppErrorReportBean) =
             context.navigate<ErrorReportDetailActivity> { putExtra(EXTRA_APP_ERROR_REPORT, appErrorReport) }
+
+        /**
+         * 启动 [ErrorReportDetailActivity]
+         * @param context 实例
+         * @param fileName 异常信息文件名 - [AppErrorReportBean.SummaryBean.fileName]
+         */
+        fun start(context: Context, fileName: String) =
+            context.navigate<ErrorReportDetailActivity> { putExtra(EXTRA_APP_ERROR_FILE_NAME, fileName) }
     }
 
     /** 预导出的异常堆栈 */
     private var stackTrace = ""
 
     /**
-     * 如果 [Intent] 中携带的是进程 ID，向宿主获取 [AppErrorReportBean] 后再继续
+     * 如果 [Intent] 中携带的是进程 ID 或文件名，向宿主获取 [AppErrorReportBean] 后再继续
      * @param intent 当前 [Intent]
      * @param onReady 数据就绪回调
      */
-    private fun resolveByPid(intent: Intent?, onReady: () -> Unit) {
+    private fun resolveExtra(intent: Intent?, onReady: () -> Unit) {
         val pid = intent?.getIntExtra(EXTRA_APP_ERROR_PID, -1) ?: -1
-        if (pid < 0) return onReady()
-        FrameworkTool.fetchAppErrorReportData(this, pid) {
-            intent?.removeExtra(EXTRA_APP_ERROR_PID)
-            intent?.putExtra(EXTRA_APP_ERROR_REPORT, it)
-            onReady()
+        val fileName = intent?.getStringExtra(EXTRA_APP_ERROR_FILE_NAME)
+        when {
+            pid >= 0 -> FrameworkTool.fetchAppErrorReportData(this, pid) {
+                intent?.removeExtra(EXTRA_APP_ERROR_PID)
+                intent?.putExtra(EXTRA_APP_ERROR_REPORT, it)
+                onReady()
+            }
+            fileName != null -> FrameworkTool.fetchAppErrorReportsDetail(this, listOf(fileName)) {
+                intent.removeExtra(EXTRA_APP_ERROR_FILE_NAME)
+                // 记录在打开前已被移除时得到空的异常信息，界面会提示无法获取
+                intent.putExtra(EXTRA_APP_ERROR_REPORT, it.firstOrNull() ?: AppErrorReportBean())
+                onReady()
+            }
+            else -> onReady()
         }
     }
 
-    override fun onCreate() = resolveByPid(intent) { initialize() }
+    override fun onCreate() = resolveExtra(intent) { initialize() }
 
     private fun initialize() {
         if (initUi(intent).not()) return
@@ -253,6 +273,6 @@ class ErrorReportDetailActivity : BaseActivity<ActivityErrorReportDetailBinding>
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        resolveByPid(intent) { if (initUi(intent)) binding.appPanelScrollView.scrollTo(0, 0) }
+        resolveExtra(intent) { if (initUi(intent)) binding.appPanelScrollView.scrollTo(0, 0) }
     }
 }

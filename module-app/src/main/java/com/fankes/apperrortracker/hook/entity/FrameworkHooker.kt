@@ -265,12 +265,14 @@ object FrameworkHooker : YukiBaseHooker() {
                 YLog.info("Opened \"${it.first}\"${it.second.takeIf { e -> e > 0 }?.let { e -> " --user $e" } ?: ""}")
             }
             onPushAppErrorReportData {
-                AppErrorRecordData.allData.firstOrNull { e -> e.pid == it } ?: run {
+                // 进程 ID 可能被复用，取同一个进程 ID 下最新的记录
+                AppErrorRecordData.allData.filter { e -> e.pid == it }.maxByOrNull { e -> e.timestamp } ?: run {
                     YLog.warn("Cannot received crash application data --pid $it")
                     AppErrorReportBean()
                 }
             }
-            onPushAppErrorReportsData { AppErrorRecordData.allData.toArrayList() }
+            onPushAppErrorReportsData { AppErrorRecordData.allData.map { it.toSummary() }.toArrayList() }
+            onPushAppErrorReportsDetailData { fileNames -> AppErrorRecordData.allData.filter { it.jsonFileName in fileNames }.toArrayList() }
             onPushAppErrorCount { AppErrorRecordData.allData.size }
             onRemoveAppErrorReportsData {
                 YLog.info("Removed ${it.size} app error reports")
@@ -280,7 +282,7 @@ object FrameworkHooker : YukiBaseHooker() {
                 YLog.info("Cleared all app error reports, size ${AppErrorRecordData.allData.size}")
                 AppErrorRecordData.clearAll()
             }
-            onPushDebugLogData { DebugLogRecordData.readAll() }
+            onPushDebugLogData { DebugLogRecordData.readLatest(it) }
             onClearDebugLogData { DebugLogRecordData.clearAll() }
             onMutedErrorsIfUnlock {
                 mutedErrorsIfUnlockApps.add(it)

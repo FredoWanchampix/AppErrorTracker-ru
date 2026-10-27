@@ -55,6 +55,9 @@ class LoggerActivity : BaseActivity<ActivityLoggerBinding>() {
         /** 请求保存文件回调标识 */
         private const val WRITE_REQUEST_CODE = 0
 
+        /** 每次获取的最新日志条数上限 */
+        private const val LOG_FETCH_LIMIT = 500
+
         /** 自动刷新间隔时间 */
         private const val AUTO_REFRESH_INTERVAL_MS = 5000L
     }
@@ -182,7 +185,7 @@ class LoggerActivity : BaseActivity<ActivityLoggerBinding>() {
      * @param isScrollToFirst 更新后是否滚动到列表顶部 - 默认是
      */
     private fun refreshData(isScrollToFirst: Boolean = true) {
-        FrameworkTool.fetchDebugLogData(context = this) { logData ->
+        FrameworkTool.fetchDebugLogData(context = this, LOG_FETCH_LIMIT) { logData ->
             if (isDestroyed) return@fetchDebugLogData
             allData.clear()
             allData.addAll(logData.reversed())

@@ -100,6 +100,9 @@ data class AppErrorReportBean(
 
     companion object {
 
+        /** 摘要中异常信息的最大长度 */
+        private const val SUMMARY_MESSAGE_MAX_LENGTH = 256
+
         /**
          * 从 [ApplicationErrorReport.CrashInfo] 克隆
          * @param context 当前实例
@@ -139,6 +142,58 @@ data class AppErrorReportBean(
     }
 
     /**
+     * 应用异常报告摘要 bean
+     *
+     * 不包含异常堆栈，用于列表显示和问题聚合，完整内容需要通过 [fileName] 另外获取
+     * @param fileName 异常报告文件名 - [jsonFileName]
+     * @param packageName 包名
+     * @param userId 用户 ID
+     * @param versionName 版本名称
+     * @param versionCode 版本号
+     * @param isNativeCrash 是否为原生层异常
+     * @param exceptionClassName 异常类名
+     * @param exceptionMessage 异常信息 - 过长时已被截断
+     * @param throwLocation 异常抛出位置
+     * @param fingerprint 崩溃指纹
+     * @param timestamp 记录时间戳
+     */
+    data class SummaryBean(
+        var fileName: String = "",
+        var packageName: String = "",
+        var userId: Int = -1,
+        var versionName: String = "",
+        var versionCode: Long = -1L,
+        var isNativeCrash: Boolean = false,
+        var exceptionClassName: String = "",
+        var exceptionMessage: String = "",
+        var throwLocation: String = "",
+        var fingerprint: String = "",
+        var timestamp: Long = -1L
+    ) : Serializable {
+
+        /**
+         * 获取 APP 版本信息与版本号
+         * @return [String]
+         */
+        val versionBrand get() = if (versionName.isBlank()) "unknown" else "$versionName($versionCode)"
+
+        /**
+         * 获取异常本地化经过时间
+         * @param context 当前实例
+         * @return [String]
+         */
+        fun crossTime(context: Context) = timestamp.difference(
+            now = context.getString(R.string.moment_ago),
+            second = context.getString(R.string.second_ago),
+            minute = context.getString(R.string.minute_ago),
+            hour = context.getString(R.string.hour_ago),
+            day = context.getString(R.string.day_ago),
+            month = context.getString(R.string.month_ago),
+            year = context.getString(R.string.year_ago)
+        )
+    }
+
+    /**
      * 获取当前内容是否为空
      * @return [Boolean]
      */
@@ -168,6 +223,24 @@ data class AppErrorReportBean(
     val throwLocation get() = if (isNativeCrash) nativeTopFrame else "$throwClassName.$throwMethodName:$throwLineNumber"
 
     /**
+     * 转换为摘要 - 不包含异常堆栈，异常信息过长时会被截断
+     * @return [SummaryBean]
+     */
+    fun toSummary() = SummaryBean(
+        fileName = jsonFileName,
+        packageName = packageName,
+        userId = userId,
+        versionName = versionName,
+        versionCode = versionCode,
+        isNativeCrash = isNativeCrash,
+        exceptionClassName = exceptionClassName,
+        exceptionMessage = exceptionMessage.take(SUMMARY_MESSAGE_MAX_LENGTH),
+        throwLocation = throwLocation,
+        fingerprint = fingerprint,
+        timestamp = timestamp
+    )
+
+    /**
      * 获取生成的 Json 文件名
      * @return [String]
      */
@@ -190,21 +263,6 @@ data class AppErrorReportBean(
      * @return [String]
      */
     val fileTime get() = timestamp.toFileTime()
-
-    /**
-     * 获取异常本地化经过时间
-     * @param context 当前实例
-     * @return [String]
-     */
-    fun crossTime(context: Context) = timestamp.difference(
-        now = context.getString(R.string.moment_ago),
-        second = context.getString(R.string.second_ago),
-        minute = context.getString(R.string.minute_ago),
-        hour = context.getString(R.string.hour_ago),
-        day = context.getString(R.string.day_ago),
-        month = context.getString(R.string.month_ago),
-        year = context.getString(R.string.year_ago)
-    )
 
     /**
      * 获取异常本地化时间

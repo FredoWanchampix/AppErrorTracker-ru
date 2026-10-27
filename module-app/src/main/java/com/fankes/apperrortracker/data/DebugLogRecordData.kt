@@ -81,16 +81,21 @@ object DebugLogRecordData {
     }
 
     /**
-     * 合并全部日志文件并读取
-     * @return [ArrayList]<[DebugLogBean]>
+     * 读取最新的日志
+     *
+     * 从最新的日志文件开始向前读取，凑够条数就停止
+     * @param limit 最大条数
+     * @return [ArrayList]<[DebugLogBean]> 按时间从旧到新排序
      */
-    fun readAll(): ArrayList<DebugLogBean> {
+    fun readLatest(limit: Int): ArrayList<DebugLogBean> {
         flush()
         return synchronized(lock) {
             arrayListOf<DebugLogBean>().also { result ->
                 runCatching {
-                    folder?.listFiles { it.extension == "log" }?.sortedBy { it.name }?.forEach { file ->
-                        file.forEachLine { line -> line.toEntityOrNull<DebugLogBean>()?.also { result.add(it) } }
+                    folder?.listFiles { it.extension == "log" }?.sortedByDescending { it.name }?.forEach { file ->
+                        if (result.size >= limit) return@forEach
+                        val logs = file.readLines().mapNotNull { it.toEntityOrNull<DebugLogBean>() }
+                        result.addAll(0, logs.takeLast(limit - result.size))
                     }
                 }.onFailure { YLog.error("Can't read debug logs", it) }
             }
