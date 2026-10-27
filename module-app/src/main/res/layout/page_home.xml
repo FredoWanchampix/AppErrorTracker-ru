@@ -167,7 +167,7 @@
                     android:alpha="0.8"
                     android:ellipsize="end"
                     android:singleLine="true"
-                    android:text="..."
+                    android:text="@string/no_list_data"
                     android:textColor="@color/colorTextDark"
                     android:textSize="13sp" />
             </LinearLayout>
@@ -231,7 +231,7 @@
                     android:alpha="0.8"
                     android:ellipsize="end"
                     android:singleLine="true"
-                    android:text="..."
+                    android:text="@string/no_list_data"
                     android:textColor="@color/colorTextDark"
                     android:textSize="13sp" />
             </LinearLayout>
