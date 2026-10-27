@@ -18,7 +18,7 @@
         tools:node="remove" />
 
     <application
-        android:name=".application.AppErrorsApplication"
+        android:name=".application.ErrorTrackerApplication"
         android:allowBackup="true"
         android:description="@string/module_desc"
         android:icon="@mipmap/ic_launcher"
@@ -66,17 +66,17 @@
             android:screenOrientation="behind" />
 
         <activity
-            android:name=".ui.activity.errors.AppErrorsRecordActivity"
+            android:name=".ui.activity.error.ErrorReportListActivity"
             android:exported="true"
             android:screenOrientation="behind" />
 
         <activity
-            android:name=".ui.activity.errors.AppErrorsMutedActivity"
+            android:name=".ui.activity.error.MutedAppsActivity"
             android:exported="false"
             android:screenOrientation="behind" />
 
         <activity
-            android:name=".ui.activity.errors.AppErrorsDisplayActivity"
+            android:name=".ui.activity.error.ErrorDisplayActivity"
             android:excludeFromRecents="true"
             android:exported="true"
             android:label="@string/empty_label"
@@ -86,7 +86,7 @@
             android:theme="@style/Theme.AppErrorTracker.Translucent" />
 
         <activity
-            android:name=".ui.activity.errors.AppErrorsDetailActivity"
+            android:name=".ui.activity.error.ErrorReportDetailActivity"
             android:exported="true"
             android:launchMode="singleTask"
             android:taskAffinity=":detail" />

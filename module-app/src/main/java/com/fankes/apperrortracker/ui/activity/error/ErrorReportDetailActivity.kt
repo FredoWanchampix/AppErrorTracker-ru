@@ -21,7 +21,7 @@
  */
 @file:Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
 
-package com.fankes.apperrortracker.ui.activity.errors
+package com.fankes.apperrortracker.ui.activity.error
 
 import android.annotation.SuppressLint
 import android.content.ComponentName
@@ -35,7 +35,7 @@ import com.fankes.apperrortracker.R
 import com.fankes.apperrortracker.bean.AppErrorReportBean
 import com.fankes.apperrortracker.data.ConfigData
 import com.fankes.apperrortracker.data.factory.bind
-import com.fankes.apperrortracker.databinding.ActivityAppErrorsDetailBinding
+import com.fankes.apperrortracker.databinding.ActivityErrorReportDetailBinding
 import com.fankes.apperrortracker.ui.activity.base.BaseActivity
 import com.fankes.apperrortracker.utils.factory.appIconOf
 import com.fankes.apperrortracker.utils.factory.appNameOf
@@ -52,7 +52,7 @@ import com.highcapable.kavaref.extension.classOf
 import com.highcapable.yukihookapi.hook.log.YLog
 import java.io.File
 
-class AppErrorsDetailActivity : BaseActivity<ActivityAppErrorsDetailBinding>() {
+class ErrorReportDetailActivity : BaseActivity<ActivityErrorReportDetailBinding>() {
 
     companion object {
 
@@ -66,22 +66,22 @@ class AppErrorsDetailActivity : BaseActivity<ActivityAppErrorsDetailBinding>() {
         private const val EXTRA_APP_ERRORS_PID = "app_errors_pid_extra"
 
         /**
-         * 创建通过进程 ID 打开 [AppErrorsDetailActivity] 的 [Intent]
+         * 创建通过进程 ID 打开 [ErrorReportDetailActivity] 的 [Intent]
          * @param pid 异常进程 ID
          * @return [Intent]
          */
         fun intent(pid: Int) = Intent().apply {
-            component = ComponentName(BuildConfigWrapper.APPLICATION_ID, classOf<AppErrorsDetailActivity>().name)
+            component = ComponentName(BuildConfigWrapper.APPLICATION_ID, classOf<ErrorReportDetailActivity>().name)
             putExtra(EXTRA_APP_ERRORS_PID, pid)
         }
 
         /**
-         * 启动 [AppErrorsDetailActivity]
+         * 启动 [ErrorReportDetailActivity]
          * @param context 实例
          * @param appErrorReport 应用异常信息
          */
         fun start(context: Context, appErrorReport: AppErrorReportBean) =
-            context.navigate<AppErrorsDetailActivity> { putExtra(EXTRA_APP_ERROR_REPORT, appErrorReport) }
+            context.navigate<ErrorReportDetailActivity> { putExtra(EXTRA_APP_ERROR_REPORT, appErrorReport) }
     }
 
     /** 预导出的异常堆栈 */
@@ -145,7 +145,7 @@ class AppErrorsDetailActivity : BaseActivity<ActivityAppErrorsDetailBinding>() {
                 cancelButton(getString(R.string.go_now)) {
                     cancel()
                     finish()
-                    navigate<AppErrorsRecordActivity>()
+                    navigate<ErrorReportListActivity>()
                 }
                 noCancelable()
             }
@@ -184,7 +184,7 @@ class AppErrorsDetailActivity : BaseActivity<ActivityAppErrorsDetailBinding>() {
                             val file = File.createTempFile("app_errors_stacktrace_", ".log", cacheDir)
                             file.deleteOnExit()
                             file.writeText(content)
-                            putExtra(Intent.EXTRA_STREAM, FileProvider.getUriForFile(this@AppErrorsDetailActivity, "$packageName.provider", file))
+                            putExtra(Intent.EXTRA_STREAM, FileProvider.getUriForFile(this@ErrorReportDetailActivity, "$packageName.provider", file))
                         }.onFailure {
                             toast(msg = "Create temp file failed")
                         }

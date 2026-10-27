@@ -25,7 +25,7 @@ import androidx.appcompat.app.AppCompatDelegate
 import com.fankes.apperrortracker.data.ConfigData
 import com.highcapable.yukihookapi.hook.xposed.application.ModuleApplication
 
-class AppErrorsApplication : ModuleApplication() {
+class ErrorTrackerApplication : ModuleApplication() {
 
     override fun onCreate() {
         super.onCreate()

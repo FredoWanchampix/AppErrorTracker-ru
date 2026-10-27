@@ -28,7 +28,7 @@ import java.io.Serializable
  * @param type 类型
  * @param packageName 包名
  */
-data class MutedErrorsAppBean(
+data class MutedAppBean(
     var type: MuteType,
     var packageName: String
 ) : Serializable {

@@ -29,7 +29,7 @@ import android.os.Looper
 import androidx.core.view.isVisible
 import com.fankes.apperrortracker.R
 import com.fankes.apperrortracker.bean.DebugLogBean
-import com.fankes.apperrortracker.databinding.ActivitiyLoggerBinding
+import com.fankes.apperrortracker.databinding.ActivityLoggerBinding
 import com.fankes.apperrortracker.databinding.AdapterLoggerBinding
 import com.fankes.apperrortracker.databinding.DiaLoggerFilterBinding
 import com.fankes.apperrortracker.ui.activity.base.BaseActivity
@@ -45,7 +45,7 @@ import com.highcapable.betterandroid.ui.component.adapter.recycler.factory.scrol
 import java.text.SimpleDateFormat
 import java.util.Date
 
-class LoggerActivity : BaseActivity<ActivitiyLoggerBinding>() {
+class LoggerActivity : BaseActivity<ActivityLoggerBinding>() {
 
     companion object {
 

@@ -72,7 +72,7 @@ object ConfigData {
             is Context, is PackageParam -> this.instance = instance
             else -> error("Unknown type for init ConfigData")
         }
-        AppErrorsConfigData.refresh()
+        AppErrorConfigData.refresh()
     }
 
     /**

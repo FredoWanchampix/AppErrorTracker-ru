@@ -21,13 +21,13 @@
  */
 @file:Suppress("DEPRECATION")
 
-package com.fankes.apperrortracker.ui.activity.errors
+package com.fankes.apperrortracker.ui.activity.error
 
 import androidx.core.view.isVisible
 import com.fankes.apperrortracker.R
-import com.fankes.apperrortracker.bean.MutedErrorsAppBean
-import com.fankes.apperrortracker.databinding.ActivityAppErrorsMutedBinding
-import com.fankes.apperrortracker.databinding.AdapterAppErrorsMutedBinding
+import com.fankes.apperrortracker.bean.MutedAppBean
+import com.fankes.apperrortracker.databinding.ActivityMutedAppsBinding
+import com.fankes.apperrortracker.databinding.AdapterMutedAppsBinding
 import com.fankes.apperrortracker.ui.activity.base.BaseActivity
 import com.fankes.apperrortracker.utils.factory.appIconOf
 import com.fankes.apperrortracker.utils.factory.appNameOf
@@ -35,13 +35,13 @@ import com.fankes.apperrortracker.utils.factory.showDialog
 import com.fankes.apperrortracker.utils.tool.FrameworkTool
 import com.highcapable.betterandroid.ui.component.adapter.factory.bindAdapter
 
-class AppErrorsMutedActivity : BaseActivity<ActivityAppErrorsMutedBinding>() {
+class MutedAppsActivity : BaseActivity<ActivityMutedAppsBinding>() {
 
     /** 回调适配器改变 */
     private var onChanged: (() -> Unit)? = null
 
     /** 全部的已忽略异常的 APP 信息 */
-    private val listData = ArrayList<MutedErrorsAppBean>()
+    private val listData = ArrayList<MutedAppBean>()
 
     override fun onCreate() {
         binding.titleBackIcon.setOnClickListener { onBackPressed() }
@@ -49,31 +49,31 @@ class AppErrorsMutedActivity : BaseActivity<ActivityAppErrorsMutedBinding>() {
             showDialog {
                 title = getString(R.string.notice)
                 msg = getString(R.string.are_you_sure_unmute_all)
-                confirmButton { FrameworkTool.unmuteAllErrorsApps(context) { refreshData() } }
+                confirmButton { FrameworkTool.unmuteAllErrorApps(context) { refreshData() } }
                 cancelButton()
             }
         }
         // 设置列表元素和 Adapter
-        binding.listView.bindAdapter<MutedErrorsAppBean> {
+        binding.listView.bindAdapter<MutedAppBean> {
             onBindDiffer(
                 areItemsTheSame = { oldItem, newItem -> oldItem.packageName == newItem.packageName },
                 areContentsTheSame = { oldItem, newItem -> oldItem == newItem }
             )
-            onBindItemView<AdapterAppErrorsMutedBinding> { binding, bean, _ ->
+            onBindItemView<AdapterMutedAppsBinding> { binding, bean, _ ->
                 binding.appIcon.setImageDrawable(appIconOf(bean.packageName))
                 binding.appNameText.text = appNameOf(bean.packageName).ifBlank { bean.packageName }
                 binding.muteTypeText.text = when (bean.type) {
-                    MutedErrorsAppBean.MuteType.UNTIL_UNLOCKS -> getString(R.string.mute_if_unlock)
-                    MutedErrorsAppBean.MuteType.UNTIL_REBOOTS -> getString(R.string.mute_if_restart)
+                    MutedAppBean.MuteType.UNTIL_UNLOCKS -> getString(R.string.mute_if_unlock)
+                    MutedAppBean.MuteType.UNTIL_REBOOTS -> getString(R.string.mute_if_restart)
                 }
-                binding.unmuteButton.setOnClickListener { FrameworkTool.unmuteErrorsApp(this@AppErrorsMutedActivity, bean) { refreshData() } }
+                binding.unmuteButton.setOnClickListener { FrameworkTool.unmuteErrorApp(this@MutedAppsActivity, bean) { refreshData() } }
             }
         }.apply { onChanged = { submitList(listData.map { it.copy() }) } }
     }
 
     /** 更新列表数据 */
     private fun refreshData() {
-        FrameworkTool.fetchMutedErrorsAppsData(context = this) {
+        FrameworkTool.fetchMutedErrorAppsData(context = this) {
             listData.clear()
             it.takeIf { e -> e.isNotEmpty() }?.forEach { e -> listData.add(e) }
             onChanged?.invoke()

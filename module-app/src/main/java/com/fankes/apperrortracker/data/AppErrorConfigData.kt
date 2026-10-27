@@ -21,13 +21,13 @@
  */
 package com.fankes.apperrortracker.data
 
-import com.fankes.apperrortracker.data.enum.AppErrorsConfigType
+import com.fankes.apperrortracker.data.enum.AppErrorConfigType
 import com.highcapable.yukihookapi.hook.xposed.preference.data.PreferenceData
 
 /**
  * 应用配置模版存储控制类
  */
-object AppErrorsConfigData {
+object AppErrorConfigData {
 
     /** 显示错误对话框键值名称 */
     private const val SHOW_ERRORS_DIALOG_APPS = "_show_errors_dialog_apps"
@@ -42,7 +42,7 @@ object AppErrorsConfigData {
     private const val SHOW_ERRORS_NOTHING_APPS = "_show_errors_nothing_apps"
 
     /** 全局错误显示类型 */
-    private val GLOBAL_SHOW_ERRORS_TYPE = PreferenceData("_global_show_errors_type", AppErrorsConfigType.DIALOG.ordinal)
+    private val GLOBAL_SHOW_ERRORS_TYPE = PreferenceData("_global_show_errors_type", AppErrorConfigType.DIALOG.ordinal)
 
     /** 显示错误对话框的 APP 包名数组 */
     private var showDialogApps = HashSet<String>()
@@ -73,27 +73,27 @@ object AppErrorsConfigData {
      * @param packageName 当前 APP 包名 - 不填为全局配置
      * @return [Boolean]
      */
-    fun isAppShowingType(type: AppErrorsConfigType, packageName: String = "") =
+    fun isAppShowingType(type: AppErrorConfigType, packageName: String = "") =
         if (packageName.isNotBlank()) when (type) {
-            AppErrorsConfigType.GLOBAL ->
+            AppErrorConfigType.GLOBAL ->
                 showDialogApps.contains(packageName).not() &&
                     showNotifyApps.contains(packageName).not() &&
                     showToastApps.contains(packageName).not() &&
                     showNothingApps.contains(packageName).not()
-            AppErrorsConfigType.DIALOG -> showDialogApps.contains(packageName)
-            AppErrorsConfigType.NOTIFY -> showNotifyApps.contains(packageName)
-            AppErrorsConfigType.TOAST -> showToastApps.contains(packageName)
-            AppErrorsConfigType.NOTHING -> showNothingApps.contains(packageName)
+            AppErrorConfigType.DIALOG -> showDialogApps.contains(packageName)
+            AppErrorConfigType.NOTIFY -> showNotifyApps.contains(packageName)
+            AppErrorConfigType.TOAST -> showToastApps.contains(packageName)
+            AppErrorConfigType.NOTHING -> showNothingApps.contains(packageName)
         } else ConfigData.getInt(GLOBAL_SHOW_ERRORS_TYPE) == type.ordinal
 
     /**
      * 写入当前 APP 显示错误的类型
      * @param type 当前类型
      * @param packageName 当前 APP 包名 - 不填为全局配置
-     * @throws IllegalStateException 如果 [packageName] 为空 [type] 为 [AppErrorsConfigType.GLOBAL]
+     * @throws IllegalStateException 如果 [packageName] 为空 [type] 为 [AppErrorConfigType.GLOBAL]
      */
-    fun putAppShowingType(type: AppErrorsConfigType, packageName: String = "") {
-        if (packageName.isBlank() && type == AppErrorsConfigType.GLOBAL)
+    fun putAppShowingType(type: AppErrorConfigType, packageName: String = "") {
+        if (packageName.isBlank() && type == AppErrorConfigType.GLOBAL)
             error("You can't still specify the \"follow global config\" type when saving the global config")
         if (packageName.isNotBlank()) putAppsShowingType(type, listOf(packageName))
         else ConfigData.putInt(GLOBAL_SHOW_ERRORS_TYPE, type.ordinal)
@@ -104,18 +104,18 @@ object AppErrorsConfigData {
      * @param type 当前类型
      * @param packageNames APP 包名数组
      */
-    fun putAppsShowingType(type: AppErrorsConfigType, packageNames: Collection<String>) {
+    fun putAppsShowingType(type: AppErrorConfigType, packageNames: Collection<String>) {
         packageNames.forEach {
             showDialogApps.remove(it)
             showNotifyApps.remove(it)
             showToastApps.remove(it)
             showNothingApps.remove(it)
             when (type) {
-                AppErrorsConfigType.GLOBAL -> {}
-                AppErrorsConfigType.DIALOG -> showDialogApps.add(it)
-                AppErrorsConfigType.NOTIFY -> showNotifyApps.add(it)
-                AppErrorsConfigType.TOAST -> showToastApps.add(it)
-                AppErrorsConfigType.NOTHING -> showNothingApps.add(it)
+                AppErrorConfigType.GLOBAL -> {}
+                AppErrorConfigType.DIALOG -> showDialogApps.add(it)
+                AppErrorConfigType.NOTIFY -> showNotifyApps.add(it)
+                AppErrorConfigType.TOAST -> showToastApps.add(it)
+                AppErrorConfigType.NOTHING -> showNothingApps.add(it)
             }
         }
         ConfigData.putStringSet(SHOW_ERRORS_DIALOG_APPS, showDialogApps)

@@ -118,7 +118,7 @@
         </androidx.cardview.widget.CardView>
 
         <LinearLayout
-            android:id="@+id/view_errors_record_item"
+            android:id="@+id/view_error_report_list_item"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginLeft="15dp"
@@ -182,7 +182,7 @@
         </LinearLayout>
 
         <LinearLayout
-            android:id="@+id/view_muted_errors_apps_item"
+            android:id="@+id/view_muted_error_apps_item"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginLeft="15dp"
@@ -224,7 +224,7 @@
                     android:textStyle="bold" />
 
                 <TextView
-                    android:id="@+id/muted_errors_apps_count_text"
+                    android:id="@+id/muted_error_apps_count_text"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"

@@ -26,8 +26,8 @@ import com.fankes.apperrortracker.R
 import com.fankes.apperrortracker.bean.AppFiltersBean
 import com.fankes.apperrortracker.bean.AppInfoBean
 import com.fankes.apperrortracker.bean.enum.AppFiltersType
-import com.fankes.apperrortracker.data.AppErrorsConfigData
-import com.fankes.apperrortracker.data.enum.AppErrorsConfigType
+import com.fankes.apperrortracker.data.AppErrorConfigData
+import com.fankes.apperrortracker.data.enum.AppErrorConfigType
 import com.fankes.apperrortracker.databinding.ActivityConfigBinding
 import com.fankes.apperrortracker.databinding.AdapterAppInfoBinding
 import com.fankes.apperrortracker.databinding.DiaAppConfigBinding
@@ -44,7 +44,7 @@ import com.highcapable.betterandroid.ui.extension.view.textToString
 class ConfigureActivity : BaseActivity<ActivityConfigBinding>() {
 
     /** 保存应用及其显示配置，避免差分时读取已经变化的偏好值。 */
-    private data class AppConfigItem(val app: AppInfoBean, val type: AppErrorsConfigType)
+    private data class AppConfigItem(val app: AppInfoBean, val type: AppErrorConfigType)
 
     /** 过滤条件 */
     private var appFilters = AppFiltersBean()
@@ -59,7 +59,7 @@ class ConfigureActivity : BaseActivity<ActivityConfigBinding>() {
         binding.titleBackIcon.setOnClickListener { finish() }
         binding.globalIcon.setOnClickListener {
             showAppConfigDialog(getString(R.string.global_config), isShowGlobalConfig = false) { type ->
-                AppErrorsConfigData.putAppShowingType(type)
+                AppErrorConfigData.putAppShowingType(type)
                 FrameworkTool.refreshFrameworkPrefsData(this@ConfigureActivity)
                 onChanged?.invoke(false)
             }
@@ -70,7 +70,7 @@ class ConfigureActivity : BaseActivity<ActivityConfigBinding>() {
                     title = getString(R.string.notice)
                     msg = resources.getQuantityString(R.plurals.are_you_sure_apply_site_apps, listData.size, listData.size)
                     confirmButton {
-                        AppErrorsConfigData.putAppsShowingType(type, listData.map { it.packageName })
+                        AppErrorConfigData.putAppsShowingType(type, listData.map { it.packageName })
                         FrameworkTool.refreshFrameworkPrefsData(this@ConfigureActivity)
                         onChanged?.invoke(false)
                     }
@@ -126,17 +126,17 @@ class ConfigureActivity : BaseActivity<ActivityConfigBinding>() {
                     binding.appIcon.setImageDrawable(bean.icon)
                     binding.appNameText.text = bean.name
                     binding.configTypeText.text = when (item.type) {
-                        AppErrorsConfigType.GLOBAL -> getString(R.string.follow_global_config)
-                        AppErrorsConfigType.DIALOG -> getString(R.string.show_errors_dialog)
-                        AppErrorsConfigType.NOTIFY -> getString(R.string.show_errors_notify)
-                        AppErrorsConfigType.TOAST -> getString(R.string.show_errors_toast)
-                        AppErrorsConfigType.NOTHING -> getString(R.string.show_nothing)
+                        AppErrorConfigType.GLOBAL -> getString(R.string.follow_global_config)
+                        AppErrorConfigType.DIALOG -> getString(R.string.show_errors_dialog)
+                        AppErrorConfigType.NOTIFY -> getString(R.string.show_errors_notify)
+                        AppErrorConfigType.TOAST -> getString(R.string.show_errors_toast)
+                        AppErrorConfigType.NOTHING -> getString(R.string.show_nothing)
                     }
                 }
                 onItemViewClick { _, item, _ ->
                     val bean = item.app
                     showAppConfigDialog(bean.name, bean.packageName) { type ->
-                        AppErrorsConfigData.putAppShowingType(type, bean.packageName)
+                        AppErrorConfigData.putAppShowingType(type, bean.packageName)
                         FrameworkTool.refreshFrameworkPrefsData(this@ConfigureActivity)
                         onChanged?.invoke(false)
                     }
@@ -144,7 +144,7 @@ class ConfigureActivity : BaseActivity<ActivityConfigBinding>() {
             }.apply {
                 onChanged = { scrollToTop ->
                     val items = listData.map { bean ->
-                        val type = AppErrorsConfigType.entries.first { AppErrorsConfigData.isAppShowingType(it, bean.packageName) }
+                        val type = AppErrorConfigType.entries.first { AppErrorConfigData.isAppShowingType(it, bean.packageName) }
                         AppConfigItem(bean.copy(), type)
                     }
                     submitList(items) {
@@ -179,27 +179,27 @@ class ConfigureActivity : BaseActivity<ActivityConfigBinding>() {
         packageName: String = "",
         isNotSetDefaultValue: Boolean = false,
         isShowGlobalConfig: Boolean = true,
-        result: (AppErrorsConfigType) -> Unit
+        result: (AppErrorConfigType) -> Unit
     ) {
         showDialog<DiaAppConfigBinding> {
             this.title = title
             binding.configRadio0.isVisible = isShowGlobalConfig
             if (isNotSetDefaultValue.not()) {
                 if (isShowGlobalConfig) binding.configRadio0.isChecked =
-                    AppErrorsConfigData.isAppShowingType(AppErrorsConfigType.GLOBAL, packageName)
-                binding.configRadio1.isChecked = AppErrorsConfigData.isAppShowingType(AppErrorsConfigType.DIALOG, packageName)
-                binding.configRadio2.isChecked = AppErrorsConfigData.isAppShowingType(AppErrorsConfigType.NOTIFY, packageName)
-                binding.configRadio3.isChecked = AppErrorsConfigData.isAppShowingType(AppErrorsConfigType.TOAST, packageName)
-                binding.configRadio4.isChecked = AppErrorsConfigData.isAppShowingType(AppErrorsConfigType.NOTHING, packageName)
+                    AppErrorConfigData.isAppShowingType(AppErrorConfigType.GLOBAL, packageName)
+                binding.configRadio1.isChecked = AppErrorConfigData.isAppShowingType(AppErrorConfigType.DIALOG, packageName)
+                binding.configRadio2.isChecked = AppErrorConfigData.isAppShowingType(AppErrorConfigType.NOTIFY, packageName)
+                binding.configRadio3.isChecked = AppErrorConfigData.isAppShowingType(AppErrorConfigType.TOAST, packageName)
+                binding.configRadio4.isChecked = AppErrorConfigData.isAppShowingType(AppErrorConfigType.NOTHING, packageName)
             }
             confirmButton {
                 result(
                     when {
-                        binding.configRadio0.isChecked -> AppErrorsConfigType.GLOBAL
-                        binding.configRadio1.isChecked -> AppErrorsConfigType.DIALOG
-                        binding.configRadio2.isChecked -> AppErrorsConfigType.NOTIFY
-                        binding.configRadio3.isChecked -> AppErrorsConfigType.TOAST
-                        binding.configRadio4.isChecked -> AppErrorsConfigType.NOTHING
+                        binding.configRadio0.isChecked -> AppErrorConfigType.GLOBAL
+                        binding.configRadio1.isChecked -> AppErrorConfigType.DIALOG
+                        binding.configRadio2.isChecked -> AppErrorConfigType.NOTIFY
+                        binding.configRadio3.isChecked -> AppErrorConfigType.TOAST
+                        binding.configRadio4.isChecked -> AppErrorConfigType.NOTHING
                         else -> error("Invalid config type")
                     }
                 )

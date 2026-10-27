@@ -31,9 +31,9 @@ import androidx.core.view.isVisible
 import androidx.viewpager2.widget.ViewPager2
 import com.fankes.apperrortracker.R
 import com.fankes.apperrortracker.const.ModuleVersion
-import com.fankes.apperrortracker.data.AppErrorsConfigData
+import com.fankes.apperrortracker.data.AppErrorConfigData
 import com.fankes.apperrortracker.data.ConfigData
-import com.fankes.apperrortracker.data.enum.AppErrorsConfigType
+import com.fankes.apperrortracker.data.enum.AppErrorConfigType
 import com.fankes.apperrortracker.data.factory.bind
 import com.fankes.apperrortracker.databinding.ActivityMainBinding
 import com.fankes.apperrortracker.databinding.PageAboutBinding
@@ -41,8 +41,8 @@ import com.fankes.apperrortracker.databinding.PageConfigBinding
 import com.fankes.apperrortracker.databinding.PageHomeBinding
 import com.fankes.apperrortracker.ui.activity.base.BaseActivity
 import com.fankes.apperrortracker.ui.activity.debug.LoggerActivity
-import com.fankes.apperrortracker.ui.activity.errors.AppErrorsMutedActivity
-import com.fankes.apperrortracker.ui.activity.errors.AppErrorsRecordActivity
+import com.fankes.apperrortracker.ui.activity.error.ErrorReportListActivity
+import com.fankes.apperrortracker.ui.activity.error.MutedAppsActivity
 import com.fankes.apperrortracker.utils.factory.hideOrShowLauncherIcon
 import com.fankes.apperrortracker.utils.factory.isLauncherIconShowing
 import com.fankes.apperrortracker.utils.factory.navigate
@@ -111,7 +111,7 @@ class MainActivity : BaseActivity<ActivityMainBinding>() {
     private fun onCreate(available: Boolean) {
         initConfigBindings()
         // Application 启动时框架服务还未连接，这时读到的应用配置是空的，需要在连接后重新读取
-        AppErrorsConfigData.refresh()
+        AppErrorConfigData.refresh()
         refreshTemplateSummary()
         // 推广、恰饭
         if (available && YukiHook.Status.isModuleActive) ProjectPromote.show(activity = this, ModuleVersion.toString())
@@ -217,8 +217,8 @@ class MainActivity : BaseActivity<ActivityMainBinding>() {
             }
         }
         // 功能管理按钮点击事件
-        homeBinding.viewErrorsRecordItem.setOnClickListener { whenActivated { navigate<AppErrorsRecordActivity>() } }
-        homeBinding.viewMutedErrorsAppsItem.setOnClickListener { whenActivated { navigate<AppErrorsMutedActivity>() } }
+        homeBinding.viewErrorReportListItem.setOnClickListener { whenActivated { navigate<ErrorReportListActivity>() } }
+        homeBinding.viewMutedErrorAppsItem.setOnClickListener { whenActivated { navigate<MutedAppsActivity>() } }
         // 管理应用配置模板按钮点击事件
         homeBinding.viewAppsConfigTemplateItem.setOnClickListener { whenActivated { navigate<ConfigureActivity>() } }
         // 调试日志按钮点击事件
@@ -296,26 +296,26 @@ class MainActivity : BaseActivity<ActivityMainBinding>() {
     private fun refreshEntryCounts() {
         if (isModuleValied.not()) {
             homeBinding.errorsRecordCountText.text = getString(R.string.module_not_activated)
-            homeBinding.mutedErrorsAppsCountText.text = getString(R.string.module_not_activated)
+            homeBinding.mutedErrorAppsCountText.text = getString(R.string.module_not_activated)
             return
         }
-        FrameworkTool.fetchAppErrorsCount(context = this) {
+        FrameworkTool.fetchAppErrorCount(context = this) {
             homeBinding.errorsRecordCountText.text = resources.getQuantityString(R.plurals.main_entry_record_count, it, it)
         }
-        FrameworkTool.fetchMutedErrorsAppsCount(context = this) {
-            homeBinding.mutedErrorsAppsCountText.text = resources.getQuantityString(R.plurals.main_entry_muted_count, it, it)
+        FrameworkTool.fetchMutedErrorAppsCount(context = this) {
+            homeBinding.mutedErrorAppsCountText.text = resources.getQuantityString(R.plurals.main_entry_muted_count, it, it)
         }
     }
 
     /** 刷新主页应用配置模板卡片上的全局配置 */
     private fun refreshTemplateSummary() {
         val type = when {
-            AppErrorsConfigData.isAppShowingType(AppErrorsConfigType.DIALOG) -> R.string.show_errors_dialog
-            AppErrorsConfigData.isAppShowingType(AppErrorsConfigType.NOTIFY) -> R.string.show_errors_notify
-            AppErrorsConfigData.isAppShowingType(AppErrorsConfigType.TOAST) -> R.string.show_errors_toast
+            AppErrorConfigData.isAppShowingType(AppErrorConfigType.DIALOG) -> R.string.show_errors_dialog
+            AppErrorConfigData.isAppShowingType(AppErrorConfigType.NOTIFY) -> R.string.show_errors_notify
+            AppErrorConfigData.isAppShowingType(AppErrorConfigType.TOAST) -> R.string.show_errors_toast
             else -> R.string.show_nothing
         }
-        val count = AppErrorsConfigData.customizedAppsCount
+        val count = AppErrorConfigData.customizedAppsCount
         homeBinding.appsConfigTemplateSummaryText.text =
             if (count == 0) getString(type) else resources.getQuantityString(R.plurals.main_entry_template_summary, count, getString(type), count)
     }

@@ -21,7 +21,7 @@
  */
 @file:Suppress("DEPRECATION", "OVERRIDE_DEPRECATION", "SetTextI18n")
 
-package com.fankes.apperrortracker.ui.activity.errors
+package com.fankes.apperrortracker.ui.activity.error
 
 import android.content.Intent
 import androidx.core.view.isVisible
@@ -29,9 +29,9 @@ import com.fankes.apperrortracker.R
 import com.fankes.apperrortracker.bean.AppErrorReportBean
 import com.fankes.apperrortracker.bean.AppFiltersBean
 import com.fankes.apperrortracker.bean.enum.AppFiltersType
-import com.fankes.apperrortracker.databinding.ActivityAppErrorsRecordBinding
-import com.fankes.apperrortracker.databinding.AdapterAppErrorsRecordBinding
-import com.fankes.apperrortracker.databinding.DiaAppErrorsStatisticsBinding
+import com.fankes.apperrortracker.databinding.ActivityErrorReportListBinding
+import com.fankes.apperrortracker.databinding.AdapterErrorReportListBinding
+import com.fankes.apperrortracker.databinding.DiaErrorStatisticsBinding
 import com.fankes.apperrortracker.ui.activity.base.BaseActivity
 import com.fankes.apperrortracker.ui.widget.setContextPopupMenu
 import com.fankes.apperrortracker.utils.factory.appIconOf
@@ -49,7 +49,7 @@ import com.highcapable.betterandroid.ui.component.adapter.factory.bindAdapter
 import java.io.File
 import java.io.FileInputStream
 
-class AppErrorsRecordActivity : BaseActivity<ActivityAppErrorsRecordBinding>() {
+class ErrorReportListActivity : BaseActivity<ActivityErrorReportListBinding>() {
 
     companion object {
 
@@ -90,7 +90,7 @@ class AppErrorsRecordActivity : BaseActivity<ActivityAppErrorsRecordBinding>() {
                         val pptCount = (((errorsApps?.size?.toFloat() ?: 0f) * 100f) / beans.size.toFloat()).decimal()
                         runOnUiThread {
                             cancel()
-                            showDialog<DiaAppErrorsStatisticsBinding> {
+                            showDialog<DiaErrorStatisticsBinding> {
                                 title = getString(R.string.app_errors_statistics)
                                 binding.totalErrorsUnitText.text = getString(R.string.total_errors_unit, listData.size.toString())
                                 binding.totalAppsUnitText.text = getString(R.string.total_apps_unit, beans.size.toString())
@@ -133,7 +133,7 @@ class AppErrorsRecordActivity : BaseActivity<ActivityAppErrorsRecordBinding>() {
                     areItemsTheSame = { oldItem, newItem -> oldItem.errors.jsonFileName == newItem.errors.jsonFileName },
                     areContentsTheSame = { oldItem, newItem -> oldItem == newItem }
                 )
-                onBindItemView<AdapterAppErrorsRecordBinding> { binding, item, _ ->
+                onBindItemView<AdapterErrorReportListBinding> { binding, item, _ ->
                     val bean = item.errors
                     binding.appIcon.setImageDrawable(appIconOf(bean.packageName))
                     binding.appNameText.text = appNameOf(bean.packageName).ifBlank { bean.packageName }
@@ -144,11 +144,11 @@ class AppErrorsRecordActivity : BaseActivity<ActivityAppErrorsRecordBinding>() {
                     binding.errorTypeText.text = if (bean.isNativeCrash) "Native crash" else bean.exceptionClassName.simpleThwName()
                     binding.errorMsgText.text = bean.exceptionMessage
                 }
-                onItemViewClick { _, item, _ -> AppErrorsDetailActivity.start(context, item.errors) }
+                onItemViewClick { _, item, _ -> ErrorReportDetailActivity.start(context, item.errors) }
                 setContextPopupMenu(binding.listView, R.menu.menu_list_detail_action) { itemId, item ->
                     val bean = item.errors
                     when (itemId) {
-                        R.id.aerrors_view_detail -> AppErrorsDetailActivity.start(context = this@AppErrorsRecordActivity, bean)
+                        R.id.aerrors_view_detail -> ErrorReportDetailActivity.start(context = this@ErrorReportListActivity, bean)
                         R.id.aerrors_app_info -> openSelfSetting(bean.packageName)
                         R.id.aerrors_remove_record ->
                             showDialog {
@@ -160,7 +160,7 @@ class AppErrorsRecordActivity : BaseActivity<ActivityAppErrorsRecordBinding>() {
                     }
                 }
             }.apply {
-                onChanged = { submitList(listData.map { RecordItem(it.copy(), it.crossTime(this@AppErrorsRecordActivity)) }) }
+                onChanged = { submitList(listData.map { RecordItem(it.copy(), it.crossTime(this@ErrorReportListActivity)) }) }
             }
         }
     }

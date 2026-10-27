@@ -37,17 +37,17 @@ import androidx.core.graphics.drawable.IconCompat
 import androidx.core.graphics.drawable.toBitmap
 import com.fankes.apperrortracker.R
 import com.fankes.apperrortracker.bean.AppErrorReportBean
-import com.fankes.apperrortracker.bean.AppErrorsDisplayBean
 import com.fankes.apperrortracker.bean.AppInfoBean
-import com.fankes.apperrortracker.bean.MutedErrorsAppBean
+import com.fankes.apperrortracker.bean.ErrorDisplayBean
+import com.fankes.apperrortracker.bean.MutedAppBean
 import com.fankes.apperrortracker.bean.enum.AppFiltersType
-import com.fankes.apperrortracker.data.AppErrorsConfigData
-import com.fankes.apperrortracker.data.AppErrorsRecordData
+import com.fankes.apperrortracker.data.AppErrorConfigData
+import com.fankes.apperrortracker.data.AppErrorRecordData
 import com.fankes.apperrortracker.data.ConfigData
 import com.fankes.apperrortracker.data.DebugLogRecordData
-import com.fankes.apperrortracker.data.enum.AppErrorsConfigType
-import com.fankes.apperrortracker.ui.activity.errors.AppErrorsDetailActivity
-import com.fankes.apperrortracker.ui.activity.errors.AppErrorsDisplayActivity
+import com.fankes.apperrortracker.data.enum.AppErrorConfigType
+import com.fankes.apperrortracker.ui.activity.error.ErrorDisplayActivity
+import com.fankes.apperrortracker.ui.activity.error.ErrorReportDetailActivity
 import com.fankes.apperrortracker.utils.factory.appIconOf
 import com.fankes.apperrortracker.utils.factory.appNameOf
 import com.fankes.apperrortracker.utils.factory.isAppCanOpened
@@ -106,7 +106,7 @@ object FrameworkHooker : YukiBaseHooker() {
      * @param proc [ProcessRecordClass] 实例
      * @param resultData [AppErrorDialog_DataClass] 实例 - 默认空
      */
-    private class AppErrorsProcessData(proc: Any?, resultData: Any? = null) {
+    private class AppErrorProcessData(proc: Any?, resultData: Any? = null) {
 
         /**
          * 获取当前包列表实例
@@ -250,14 +250,14 @@ object FrameworkHooker : YukiBaseHooker() {
             registerReceiver(Intent.ACTION_LOCALE_CHANGED) { _, _ -> module.reloadResources() }
         }
         // 启动时从本地获取异常记录数据 - 热重载后也会使用已有的 Application 再次回调
-        withApplicationReady { AppErrorsRecordData.init(context = it) }
+        withApplicationReady { AppErrorRecordData.init(context = it) }
         DebugLogRecordData.init()
         FrameworkTool.Host.with(instance = this) {
             onRefreshFrameworkPrefsData {
                 // 必要的延迟防止 Sp 存储不刷新
                 SystemClock.sleep(100)
                 // 刷新存储类
-                AppErrorsConfigData.refresh()
+                AppErrorConfigData.refresh()
                 if (preferences.isAvailable.not()) YLog.warn("Cannot refreshing app errors config data, preferences is not available")
             }
             onOpenAppUsedFramework {
@@ -265,20 +265,20 @@ object FrameworkHooker : YukiBaseHooker() {
                 YLog.info("Opened \"${it.first}\"${it.second.takeIf { e -> e > 0 }?.let { e -> " --user $e" } ?: ""}")
             }
             onPushAppErrorReportData {
-                AppErrorsRecordData.allData.firstOrNull { e -> e.pid == it } ?: run {
+                AppErrorRecordData.allData.firstOrNull { e -> e.pid == it } ?: run {
                     YLog.warn("Cannot received crash application data --pid $it")
                     AppErrorReportBean()
                 }
             }
-            onPushAppErrorReportsData { AppErrorsRecordData.allData.toArrayList() }
-            onPushAppErrorsCount { AppErrorsRecordData.allData.size }
+            onPushAppErrorReportsData { AppErrorRecordData.allData.toArrayList() }
+            onPushAppErrorCount { AppErrorRecordData.allData.size }
             onRemoveAppErrorReportData {
                 YLog.info("Removed app error report for package \"${it.packageName}\"")
-                AppErrorsRecordData.remove(it)
+                AppErrorRecordData.remove(it)
             }
             onClearAppErrorReportsData {
-                YLog.info("Cleared all app error reports, size ${AppErrorsRecordData.allData.size}")
-                AppErrorsRecordData.clearAll()
+                YLog.info("Cleared all app error reports, size ${AppErrorRecordData.allData.size}")
+                AppErrorRecordData.clearAll()
             }
             onPushDebugLogData { DebugLogRecordData.readAll() }
             onClearDebugLogData { DebugLogRecordData.clearAll() }
@@ -290,28 +290,28 @@ object FrameworkHooker : YukiBaseHooker() {
                 mutedErrorsIfRestartApps.add(it)
                 YLog.info("Muted \"$it\" until restarts")
             }
-            onPushMutedErrorsAppsCount { (mutedErrorsIfUnlockApps + mutedErrorsIfRestartApps).size }
-            onPushMutedErrorsAppsData {
-                arrayListOf<MutedErrorsAppBean>().apply {
+            onPushMutedErrorAppsCount { (mutedErrorsIfUnlockApps + mutedErrorsIfRestartApps).size }
+            onPushMutedErrorAppsData {
+                arrayListOf<MutedAppBean>().apply {
                     mutedErrorsIfUnlockApps.takeIf { it.isNotEmpty() }
-                        ?.forEach { add(MutedErrorsAppBean(MutedErrorsAppBean.MuteType.UNTIL_UNLOCKS, it)) }
+                        ?.forEach { add(MutedAppBean(MutedAppBean.MuteType.UNTIL_UNLOCKS, it)) }
                     mutedErrorsIfRestartApps.takeIf { it.isNotEmpty() }
-                        ?.forEach { add(MutedErrorsAppBean(MutedErrorsAppBean.MuteType.UNTIL_REBOOTS, it)) }
+                        ?.forEach { add(MutedAppBean(MutedAppBean.MuteType.UNTIL_REBOOTS, it)) }
                 }
             }
-            onUnmuteErrorsApp {
+            onUnmuteErrorApp {
                 when (it.type) {
-                    MutedErrorsAppBean.MuteType.UNTIL_UNLOCKS -> {
+                    MutedAppBean.MuteType.UNTIL_UNLOCKS -> {
                         YLog.info("Unmuted if unlocks errors app \"${it.packageName}\"")
                         mutedErrorsIfUnlockApps.remove(it.packageName)
                     }
-                    MutedErrorsAppBean.MuteType.UNTIL_REBOOTS -> {
+                    MutedAppBean.MuteType.UNTIL_REBOOTS -> {
                         YLog.info("Unmuted if restarts errors app \"${it.packageName}\"")
                         mutedErrorsIfRestartApps.remove(it.packageName)
                     }
                 }
             }
-            onUnmuteAllErrorsApps {
+            onUnmuteAllErrorApps {
                 YLog.info("Unmute all errors apps --unlocks ${mutedErrorsIfUnlockApps.size} --restarts ${mutedErrorsIfRestartApps.size}")
                 mutedErrorsIfUnlockApps.clear()
                 mutedErrorsIfRestartApps.clear()
@@ -352,7 +352,7 @@ object FrameworkHooker : YukiBaseHooker() {
      * 处理 APP 进程异常信息展示
      * @param context 当前实例
      */
-    private fun AppErrorsProcessData.handleShowAppErrorUi(context: Context) {
+    private fun AppErrorProcessData.handleShowAppErrorUi(context: Context) {
         /** 崩溃时是否处于前台 - 无论是否开启都要移除记录 */
         val isForeground = foregroundCrashPids.remove(pid)
 
@@ -382,7 +382,7 @@ object FrameworkHooker : YukiBaseHooker() {
                 icon = IconCompat.createWithBitmap(module.resources.getDrawableCompat(R.drawable.ic_notify).toBitmap()),
                 largeIcon = context.appIconOf(packageName).toBitmap(),
                 color = 0xFFFF6200.toInt(),
-                intent = AppErrorsDetailActivity.intent(pid)
+                intent = ErrorReportDetailActivity.intent(pid)
             )
 
         /** 使用 Toast 展示异常信息 */
@@ -390,8 +390,8 @@ object FrameworkHooker : YukiBaseHooker() {
 
         /** 使用对话框展示异常信息 */
         fun showAppErrorsWithDialog() =
-            AppErrorsDisplayActivity.start(
-                context, AppErrorsDisplayBean(
+            ErrorDisplayActivity.start(
+                context, ErrorDisplayBean(
                     pid = pid,
                     userId = userId,
                     packageName = packageName,
@@ -417,16 +417,16 @@ object FrameworkHooker : YukiBaseHooker() {
                 context.toast(msg = "AppErrorTracker has crashed, please see the log in console")
                 YLog.error("AppErrorTracker has crashed itself, please see the Android Runtime Exception in console")
             }
-            AppErrorsConfigData.isAppShowingType(AppErrorsConfigType.GLOBAL, packageName) -> when {
-                AppErrorsConfigData.isAppShowingType(AppErrorsConfigType.DIALOG) -> showAppErrorsWithDialog()
-                AppErrorsConfigData.isAppShowingType(AppErrorsConfigType.NOTIFY) -> showAppErrorsWithNotify()
-                AppErrorsConfigData.isAppShowingType(AppErrorsConfigType.TOAST) -> showAppErrorsWithToast()
-                AppErrorsConfigData.isAppShowingType(AppErrorsConfigType.NOTHING) -> {}
+            AppErrorConfigData.isAppShowingType(AppErrorConfigType.GLOBAL, packageName) -> when {
+                AppErrorConfigData.isAppShowingType(AppErrorConfigType.DIALOG) -> showAppErrorsWithDialog()
+                AppErrorConfigData.isAppShowingType(AppErrorConfigType.NOTIFY) -> showAppErrorsWithNotify()
+                AppErrorConfigData.isAppShowingType(AppErrorConfigType.TOAST) -> showAppErrorsWithToast()
+                AppErrorConfigData.isAppShowingType(AppErrorConfigType.NOTHING) -> {}
             }
-            AppErrorsConfigData.isAppShowingType(AppErrorsConfigType.DIALOG, packageName) -> showAppErrorsWithDialog()
-            AppErrorsConfigData.isAppShowingType(AppErrorsConfigType.NOTIFY, packageName) -> showAppErrorsWithNotify()
-            AppErrorsConfigData.isAppShowingType(AppErrorsConfigType.TOAST, packageName) -> showAppErrorsWithToast()
-            AppErrorsConfigData.isAppShowingType(AppErrorsConfigType.NOTHING, packageName) -> {}
+            AppErrorConfigData.isAppShowingType(AppErrorConfigType.DIALOG, packageName) -> showAppErrorsWithDialog()
+            AppErrorConfigData.isAppShowingType(AppErrorConfigType.NOTIFY, packageName) -> showAppErrorsWithNotify()
+            AppErrorConfigData.isAppShowingType(AppErrorConfigType.TOAST, packageName) -> showAppErrorsWithToast()
+            AppErrorConfigData.isAppShowingType(AppErrorConfigType.NOTHING, packageName) -> {}
         }
         // 打印错误日志
         if (isActualApp) YLog.error(
@@ -441,8 +441,8 @@ object FrameworkHooker : YukiBaseHooker() {
      * @param context 当前实例
      * @param info 系统错误报告数据实例
      */
-    private fun AppErrorsProcessData.handleAppErrorReport(context: Context, info: ApplicationErrorReport.CrashInfo?) {
-        AppErrorsRecordData.add(AppErrorReportBean.clone(context, pid, userId, appInfo?.packageName, info))
+    private fun AppErrorProcessData.handleAppErrorReport(context: Context, info: ApplicationErrorReport.CrashInfo?) {
+        AppErrorRecordData.add(AppErrorReportBean.clone(context, pid, userId, appInfo?.packageName, info))
         YLog.info("Received crash application data${if (userId != 0) " --user $userId" else ""} --pid $pid")
     }
 
@@ -507,7 +507,7 @@ object FrameworkHooker : YukiBaseHooker() {
                         /** 当前错误数据 */
                         val resultData = lastArg().get()
                         // 创建 APP 进程异常数据类
-                        AppErrorsProcessData(proc, resultData).handleShowAppErrorUi(context)
+                        AppErrorProcessData(proc, resultData).handleShowAppErrorUi(context)
                     }
                 }
                 else -> {
@@ -524,7 +524,7 @@ object FrameworkHooker : YukiBaseHooker() {
                         /** 当前进程信息 */
                         val proc = AppErrorDialog_DataClass.resolve().optional().firstFieldOrNull { name = "proc" }?.of(resultData)?.get()
                         // 创建 APP 进程异常数据类
-                        AppErrorsProcessData(proc, resultData).handleShowAppErrorUi(context)
+                        AppErrorProcessData(proc, resultData).handleShowAppErrorUi(context)
                     }
                 }
             }
@@ -538,7 +538,7 @@ object FrameworkHooker : YukiBaseHooker() {
                 /** 当前进程信息 */
                 val proc = firstArg().get() ?: return@after YLog.warn("Received but got null ProcessRecord")
                 // 创建 APP 进程异常数据类
-                AppErrorsProcessData(proc).apply {
+                AppErrorProcessData(proc).apply {
                     // 此时还未结束崩溃进程的 Activity - 在这里记录是否处于前台
                     if (hasVisibleActivities) foregroundCrashPids.add(pid) else foregroundCrashPids.remove(pid)
                     handleAppErrorReport(context, arg(1).get<ApplicationErrorReport.CrashInfo?>())

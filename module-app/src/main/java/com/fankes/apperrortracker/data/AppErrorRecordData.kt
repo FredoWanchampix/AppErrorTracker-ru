@@ -37,7 +37,7 @@ import java.util.concurrent.CopyOnWriteArrayList
  *  [AppErrorReportBean] 存储控制类
  */
 @Suppress("StaticFieldLeak")
-object AppErrorsRecordData {
+object AppErrorRecordData {
 
     /** 异常记录数据文件目录路径 */
     private const val FOLDER_PATH = "/data/system/app_error_tracker/error_reports/"

@@ -25,7 +25,7 @@ import android.annotation.SuppressLint
 import android.app.PendingIntent
 import android.content.Intent
 import android.service.quicksettings.TileService
-import com.fankes.apperrortracker.ui.activity.errors.AppErrorsRecordActivity
+import com.fankes.apperrortracker.ui.activity.error.ErrorReportListActivity
 import com.fankes.apperrortracker.utils.factory.toast
 import com.highcapable.betterandroid.system.extension.utils.AndroidVersion
 import com.highcapable.kavaref.extension.classOf
@@ -36,7 +36,7 @@ class QuickStartTileService : TileService() {
     @SuppressLint("StartActivityAndCollapseDeprecated")
     override fun onClick() {
         super.onClick()
-        val activity = classOf<AppErrorsRecordActivity>()
+        val activity = classOf<ErrorReportListActivity>()
         runCatching {
             val intent = Intent(this, activity).apply {
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK

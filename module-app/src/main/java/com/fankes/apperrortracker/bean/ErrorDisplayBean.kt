@@ -17,26 +17,32 @@
  * and eula along with this software.  If not, see
  * <https://www.gnu.org/licenses/>
  *
- * This file is created by fankes on 2023/1/20.
+ * This file is created by fankes on 2022/6/1.
  */
-package com.fankes.apperrortracker.data.enum
+package com.fankes.apperrortracker.bean
+
+import java.io.Serializable
 
 /**
- * 应用配置模版类型定义类
+ * 应用异常信息显示 bean
+ * @param pid APP 进程 ID
+ * @param userId APP 用户 ID
+ * @param packageName APP 包名
+ * @param processName APP 进程名
+ * @param appName APP 名称
+ * @param title 标题
+ * @param isShowAppInfoButton 是否显示应用信息按钮
+ * @param isShowCloseAppButton 是否显示关闭应用按钮
+ * @param isShowReopenButton 是否显示重新打开按钮
  */
-enum class AppErrorsConfigType {
-    /** 跟随全局配置 */
-    GLOBAL,
-
-    /** 对话框 */
-    DIALOG,
-
-    /** 通知 */
-    NOTIFY,
-
-    /** Toast */
-    TOAST,
-
-    /** 什么也不显示 */
-    NOTHING
-}
+data class ErrorDisplayBean(
+    var pid: Int,
+    var userId: Int,
+    var packageName: String,
+    var processName: String,
+    var appName: String,
+    var title: String,
+    var isShowAppInfoButton: Boolean,
+    var isShowCloseAppButton: Boolean,
+    var isShowReopenButton: Boolean
+) : Serializable

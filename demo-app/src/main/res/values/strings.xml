@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">AppErrorsDemo</string>
+    <string name="app_name">App Error Demo</string>
     <string name="back">Back</string>
     <string name="function_desc">This app provides business exception logic for common scenarios.\nAfter activating the Xposed module, you can test here whether exceptions are caught.\nTo verify that the Xposed module works, this app has no code that handles exceptions manually.</string>
     <string name="throw_runtime">Throw RuntimeException</string>

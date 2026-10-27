@@ -19,15 +19,15 @@
  *
  * This file is created by fankes on 2022/6/1.
  */
-package com.fankes.apperrortracker.ui.activity.errors
+package com.fankes.apperrortracker.ui.activity.error
 
 import android.content.Context
 import androidx.core.view.isVisible
 import com.fankes.apperrortracker.R
-import com.fankes.apperrortracker.bean.AppErrorsDisplayBean
+import com.fankes.apperrortracker.bean.ErrorDisplayBean
 import com.fankes.apperrortracker.data.ConfigData
-import com.fankes.apperrortracker.databinding.ActivityAppErrorsDisplayBinding
-import com.fankes.apperrortracker.databinding.DiaAppErrorsDisplayBinding
+import com.fankes.apperrortracker.databinding.ActivityErrorDisplayBinding
+import com.fankes.apperrortracker.databinding.DiaErrorDisplayBinding
 import com.fankes.apperrortracker.ui.activity.base.BaseActivity
 import com.fankes.apperrortracker.utils.factory.navigate
 import com.fankes.apperrortracker.utils.factory.openSelfSetting
@@ -38,73 +38,73 @@ import com.highcapable.betterandroid.system.extension.component.getSerializableE
 import com.highcapable.betterandroid.system.extension.utils.AndroidVersion
 import com.highcapable.betterandroid.ui.extension.component.base.getColorCompat
 
-class AppErrorsDisplayActivity : BaseActivity<ActivityAppErrorsDisplayBinding>() {
+class ErrorDisplayActivity : BaseActivity<ActivityErrorDisplayBinding>() {
 
     companion object {
 
         /** 当前实例 - 单例运行 */
-        private var instance: AppErrorsDisplayActivity? = null
+        private var instance: ErrorDisplayActivity? = null
 
-        /** [AppErrorsDisplayBean] 传值 */
-        private const val EXTRA_APP_ERRORS_DISPLAY = "app_errors_display_extra"
+        /** [ErrorDisplayBean] 传值 */
+        private const val EXTRA_ERROR_DISPLAY = "error_display_extra"
 
         /**
-         * 启动 [AppErrorsDisplayActivity]
+         * 启动 [ErrorDisplayActivity]
          * @param context 实例
-         * @param appErrorsDisplay 应用异常信息显示
+         * @param errorDisplay 应用异常信息显示
          */
-        fun start(context: Context, appErrorsDisplay: AppErrorsDisplayBean) =
-            context.navigate<AppErrorsDisplayActivity>(isOutSide = true) { putExtra(EXTRA_APP_ERRORS_DISPLAY, appErrorsDisplay) }
+        fun start(context: Context, errorDisplay: ErrorDisplayBean) =
+            context.navigate<ErrorDisplayActivity>(isOutSide = true) { putExtra(EXTRA_ERROR_DISPLAY, errorDisplay) }
     }
 
     override fun onCreate() {
         instance?.finish()
         instance = this
-        val appErrorsDisplay = runCatching { intent?.getSerializableExtraCompat<AppErrorsDisplayBean>(EXTRA_APP_ERRORS_DISPLAY) }.getOrNull()
-            ?: return toastAndFinish(name = "AppErrorsDisplay")
+        val errorDisplay = runCatching { intent?.getSerializableExtraCompat<ErrorDisplayBean>(EXTRA_ERROR_DISPLAY) }.getOrNull()
+            ?: return toastAndFinish(name = "ErrorDisplay")
         // 设置 Material 3 动态颜色主题
         if (ConfigData.isEnableMaterial3StyleAppErrorsDialog) setTheme(R.style.Theme_AppErrorTracker_Translucent_Material3)
         // 显示对话框
-        showDialog<DiaAppErrorsDisplayBinding>(
+        showDialog<DiaErrorDisplayBinding>(
             isDisableMaterial3 = ConfigData.isEnableMaterial3StyleAppErrorsDialog.not(),
             isPreventMisoperation = ConfigData.isEnablePreventMisoperation
         ) {
-            title = appErrorsDisplay.title
+            title = errorDisplay.title
             if (ConfigData.isEnableMaterial3StyleAppErrorsDialog && AndroidVersion.isAtLeast(AndroidVersion.S))
                 arrayOf(
                     binding.appInfoIcon, binding.closeAppIcon,
                     binding.reopenAppIcon, binding.errorDetailIcon,
                     binding.mutedIfUnlockIcon, binding.mutedIfRestartIcon
                 ).forEach { it.setColorFilter(resources.getColorCompat(android.R.color.system_accent1_600)) }
-            binding.processNameText.isVisible = appErrorsDisplay.packageName != appErrorsDisplay.processName
-            binding.appInfoItem.isVisible = appErrorsDisplay.isShowAppInfoButton
-            binding.closeAppItem.isVisible = appErrorsDisplay.isShowReopenButton.not() && appErrorsDisplay.isShowCloseAppButton
-            binding.reopenAppItem.isVisible = appErrorsDisplay.isShowReopenButton
-            binding.processNameText.text = getString(R.string.crash_process, appErrorsDisplay.processName)
+            binding.processNameText.isVisible = errorDisplay.packageName != errorDisplay.processName
+            binding.appInfoItem.isVisible = errorDisplay.isShowAppInfoButton
+            binding.closeAppItem.isVisible = errorDisplay.isShowReopenButton.not() && errorDisplay.isShowCloseAppButton
+            binding.reopenAppItem.isVisible = errorDisplay.isShowReopenButton
+            binding.processNameText.text = getString(R.string.crash_process, errorDisplay.processName)
             binding.appInfoItem.setOnClickListener {
                 cancel()
-                openSelfSetting(appErrorsDisplay.packageName)
+                openSelfSetting(errorDisplay.packageName)
             }
             binding.closeAppItem.setOnClickListener { cancel() }
             binding.reopenAppItem.setOnClickListener {
-                FrameworkTool.openAppUsedFramework(context, appErrorsDisplay.packageName, appErrorsDisplay.userId)
+                FrameworkTool.openAppUsedFramework(context, errorDisplay.packageName, errorDisplay.userId)
                 cancel()
             }
             binding.errorDetailItem.setOnClickListener {
-                FrameworkTool.fetchAppErrorReportData(context, appErrorsDisplay.pid) { appErrorReport ->
-                    AppErrorsDetailActivity.start(context, appErrorReport)
+                FrameworkTool.fetchAppErrorReportData(context, errorDisplay.pid) { appErrorReport ->
+                    ErrorReportDetailActivity.start(context, appErrorReport)
                     cancel()
                 }
             }
             binding.mutedIfUnlockItem.setOnClickListener {
-                FrameworkTool.mutedErrorsIfUnlock(context, appErrorsDisplay.packageName) {
-                    toast(getString(R.string.mute_if_unlock_tip, appErrorsDisplay.appName))
+                FrameworkTool.mutedErrorsIfUnlock(context, errorDisplay.packageName) {
+                    toast(getString(R.string.mute_if_unlock_tip, errorDisplay.appName))
                     cancel()
                 }
             }
             binding.mutedIfRestartItem.setOnClickListener {
-                FrameworkTool.mutedErrorsIfRestart(context, appErrorsDisplay.packageName) {
-                    toast(getString(R.string.mute_if_restart_tip, appErrorsDisplay.appName))
+                FrameworkTool.mutedErrorsIfRestart(context, errorDisplay.packageName) {
+                    toast(getString(R.string.mute_if_restart_tip, errorDisplay.appName))
                     cancel()
                 }
             }

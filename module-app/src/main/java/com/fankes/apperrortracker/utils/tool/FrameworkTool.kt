@@ -27,7 +27,7 @@ import com.fankes.apperrortracker.bean.AppErrorReportBean
 import com.fankes.apperrortracker.bean.AppFiltersBean
 import com.fankes.apperrortracker.bean.AppInfoBean
 import com.fankes.apperrortracker.bean.DebugLogBean
-import com.fankes.apperrortracker.bean.MutedErrorsAppBean
+import com.fankes.apperrortracker.bean.MutedAppBean
 import com.fankes.apperrortracker.utils.factory.execShell
 import com.fankes.apperrortracker.utils.factory.isRootAccess
 import com.fankes.apperrortracker.utils.factory.showDialog
@@ -66,9 +66,9 @@ object FrameworkTool {
     private val CALL_APP_ERRORS_DATA_GET_RESULT = ChannelData<ArrayList<AppErrorReportBean>>("call_app_errors_data_get_result")
     private val CALL_APP_ERRORS_COUNT_GET_RESULT = ChannelData<Int>("call_app_errors_count_get_result")
     private val CALL_MUTED_ERRORS_APPS_COUNT_GET_RESULT = ChannelData<Int>("call_muted_errors_apps_count_get_result")
-    private val CALL_MUTED_ERRORS_APP_DATA_GET_RESULT = ChannelData<ArrayList<MutedErrorsAppBean>>("call_muted_app_errors_data_get_result")
+    private val CALL_MUTED_ERRORS_APP_DATA_GET_RESULT = ChannelData<ArrayList<MutedAppBean>>("call_muted_app_errors_data_get_result")
     private val CALL_DEBUG_LOG_DATA_GET_RESULT = ChannelData<ArrayList<DebugLogBean>>("call_debug_log_data_get_result")
-    private val CALL_UNMUTE_ERRORS_APP_DATA = ChannelData<MutedErrorsAppBean>("call_unmute_errors_app_data")
+    private val CALL_UNMUTE_ERRORS_APP_DATA = ChannelData<MutedAppBean>("call_unmute_errors_app_data")
     private val CALL_MUTED_ERRORS_IF_UNLOCK = ChannelData<String>("call_muted_errors_if_unlock")
     private val CALL_MUTED_ERRORS_IF_RESTART = ChannelData<String>("call_muted_errors_if_restart")
 
@@ -120,7 +120,7 @@ object FrameworkTool {
          * 监听发送 APP 异常信息数量
          * @param result 回调数据
          */
-        fun onPushAppErrorsCount(result: () -> Int) {
+        fun onPushAppErrorCount(result: () -> Int) {
             instance?.dataChannel?.with { wait(CALL_APP_ERRORS_COUNT_GET) { put(CALL_APP_ERRORS_COUNT_GET_RESULT, result()) } }
         }
 
@@ -180,7 +180,7 @@ object FrameworkTool {
          * 监听发送已忽略异常的 APP 信息数组
          * @param result 回调数据
          */
-        fun onPushMutedErrorsAppsData(result: () -> ArrayList<MutedErrorsAppBean>) {
+        fun onPushMutedErrorAppsData(result: () -> ArrayList<MutedAppBean>) {
             instance?.dataChannel?.with { wait(CALL_MUTED_ERRORS_APP_DATA_GET) { put(CALL_MUTED_ERRORS_APP_DATA_GET_RESULT, result()) } }
         }
 
@@ -188,7 +188,7 @@ object FrameworkTool {
          * 监听发送已忽略异常的 APP 数量
          * @param result 回调数据
          */
-        fun onPushMutedErrorsAppsCount(result: () -> Int) {
+        fun onPushMutedErrorAppsCount(result: () -> Int) {
             instance?.dataChannel?.with { wait(CALL_MUTED_ERRORS_APPS_COUNT_GET) { put(CALL_MUTED_ERRORS_APPS_COUNT_GET_RESULT, result()) } }
         }
 
@@ -196,7 +196,7 @@ object FrameworkTool {
          * 监听取消指定已忽略异常的 APP
          * @param result 回调数据
          */
-        fun onUnmuteErrorsApp(result: (MutedErrorsAppBean) -> Unit) {
+        fun onUnmuteErrorApp(result: (MutedAppBean) -> Unit) {
             instance?.dataChannel?.with {
                 wait(CALL_UNMUTE_ERRORS_APP_DATA) {
                     result(it)
@@ -209,7 +209,7 @@ object FrameworkTool {
          * 监听取消全部已忽略异常的 APP
          * @param callback 回调
          */
-        fun onUnmuteAllErrorsApps(callback: () -> Unit) {
+        fun onUnmuteAllErrorApps(callback: () -> Unit) {
             instance?.dataChannel?.with {
                 wait(CALL_UNMUTE_ALL_ERRORS_APPS_DATA) {
                     callback()
@@ -339,7 +339,7 @@ object FrameworkTool {
      * @param context 实例
      * @param result 回调数据
      */
-    fun fetchAppErrorsCount(context: Context, result: (Int) -> Unit) {
+    fun fetchAppErrorCount(context: Context, result: (Int) -> Unit) {
         context.systemDataChannel().with {
             wait(CALL_APP_ERRORS_COUNT_GET_RESULT) { result(it) }
             put(CALL_APP_ERRORS_COUNT_GET)
@@ -402,7 +402,7 @@ object FrameworkTool {
      * @param context 实例
      * @param result 回调数据
      */
-    fun fetchMutedErrorsAppsData(context: Context, result: (ArrayList<MutedErrorsAppBean>) -> Unit) {
+    fun fetchMutedErrorAppsData(context: Context, result: (ArrayList<MutedAppBean>) -> Unit) {
         context.systemDataChannel().with {
             wait(CALL_MUTED_ERRORS_APP_DATA_GET_RESULT) { result(it) }
             put(CALL_MUTED_ERRORS_APP_DATA_GET)
@@ -412,13 +412,13 @@ object FrameworkTool {
     /**
      * 取消指定已忽略异常的 APP
      * @param context 实例
-     * @param mutedErrorsApp 指定已忽略异常的 APP 信息
+     * @param mutedErrorApp 指定已忽略异常的 APP 信息
      * @param callback 成功后回调
      */
-    fun unmuteErrorsApp(context: Context, mutedErrorsApp: MutedErrorsAppBean, callback: () -> Unit) {
+    fun unmuteErrorApp(context: Context, mutedErrorApp: MutedAppBean, callback: () -> Unit) {
         context.systemDataChannel().with {
             wait(CALL_UNMUTE_ERRORS_APP_DATA_RESULT) { callback() }
-            put(CALL_UNMUTE_ERRORS_APP_DATA, mutedErrorsApp)
+            put(CALL_UNMUTE_ERRORS_APP_DATA, mutedErrorApp)
         }
     }
 
@@ -427,7 +427,7 @@ object FrameworkTool {
      * @param context 实例
      * @param result 回调数据
      */
-    fun fetchMutedErrorsAppsCount(context: Context, result: (Int) -> Unit) {
+    fun fetchMutedErrorAppsCount(context: Context, result: (Int) -> Unit) {
         context.systemDataChannel().with {
             wait(CALL_MUTED_ERRORS_APPS_COUNT_GET_RESULT) { result(it) }
             put(CALL_MUTED_ERRORS_APPS_COUNT_GET)
@@ -439,7 +439,7 @@ object FrameworkTool {
      * @param context 实例
      * @param callback 成功后回调
      */
-    fun unmuteAllErrorsApps(context: Context, callback: () -> Unit) {
+    fun unmuteAllErrorApps(context: Context, callback: () -> Unit) {
         context.systemDataChannel().with {
             wait(CALL_UNMUTE_ALL_ERRORS_APPS_DATA_RESULT) { callback() }
             put(CALL_UNMUTE_ALL_ERRORS_APPS_DATA)
