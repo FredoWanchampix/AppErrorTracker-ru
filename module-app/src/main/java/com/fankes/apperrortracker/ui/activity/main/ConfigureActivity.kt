@@ -21,6 +21,7 @@
  */
 package com.fankes.apperrortracker.ui.activity.main
 
+import android.content.res.ColorStateList
 import androidx.core.view.isVisible
 import com.fankes.apperrortracker.R
 import com.fankes.apperrortracker.bean.AppFiltersBean
@@ -34,11 +35,13 @@ import com.fankes.apperrortracker.databinding.DiaAppConfigBinding
 import com.fankes.apperrortracker.databinding.DiaAppsFilterBinding
 import com.fankes.apperrortracker.ui.activity.base.BaseActivity
 import com.fankes.apperrortracker.utils.factory.appIconOf
+import com.fankes.apperrortracker.utils.factory.isSystemAppOf
 import com.fankes.apperrortracker.utils.factory.newThread
 import com.fankes.apperrortracker.utils.factory.showDialog
 import com.fankes.apperrortracker.utils.tool.FrameworkTool
 import com.highcapable.betterandroid.ui.component.adapter.factory.bindAdapter
 import com.highcapable.betterandroid.ui.component.adapter.recycler.factory.scrollToFirstPosition
+import com.highcapable.betterandroid.ui.extension.component.OnBackPressedCallback
 import com.highcapable.betterandroid.ui.extension.view.textToString
 
 class ConfigureActivity : BaseActivity<ActivityConfigBinding>() {
@@ -49,14 +52,27 @@ class ConfigureActivity : BaseActivity<ActivityConfigBinding>() {
     /** 过滤条件 */
     private var appFilters = AppFiltersBean()
 
+    /** 当前是否设置了过滤条件 */
+    private val isFiltering get() = appFilters.name.isNotBlank() || appFilters.type != AppFiltersType.USER
+
+    /** 过滤状态下先恢复过滤条件，再次返回才关闭界面 */
+    private val restoreFilterCallback = OnBackPressedCallback(false) {
+        appFilters = AppFiltersBean()
+        updateList()
+    }
+
     /** 回调适配器改变 */
     private var onChanged: ((scrollToTop: Boolean) -> Unit)? = null
 
-    /** 全部的 APP 信息 */
+    /** 已安装的 APP 信息快照 - 进入页面时获取一次，之后的过滤都在快照上进行 */
+    private val allApps = ArrayList<AppInfoBean>()
+
+    /** 当前显示的 APP 信息 */
     private val listData = ArrayList<AppInfoBean>()
 
     override fun onCreate() {
-        binding.titleBackIcon.setOnClickListener { finish() }
+        onBackPressedDispatcher.addCallback(this, restoreFilterCallback)
+        binding.titleBackIcon.setOnClickListener { onBackPressedDispatcher.onBackPressed() }
         binding.globalIcon.setOnClickListener {
             showAppConfigDialog(getString(R.string.global_config), isShowGlobalConfig = false) { type ->
                 AppErrorConfigData.putAppShowingType(type)
@@ -104,14 +120,13 @@ class ConfigureActivity : BaseActivity<ActivityConfigBinding>() {
                 confirmButton {
                     setAppFiltersType()
                     appFilters.name = binding.appFiltersEdit.textToString().trim()
-                    refreshData()
+                    updateList()
                 }
                 cancelButton()
-                if (appFilters.name.isNotBlank())
+                if (isFiltering)
                     neutralButton(getString(R.string.clear_filters)) {
-                        setAppFiltersType()
-                        appFilters.name = ""
-                        refreshData()
+                        appFilters = AppFiltersBean()
+                        updateList()
                     }
             }
         }
@@ -162,8 +177,8 @@ class ConfigureActivity : BaseActivity<ActivityConfigBinding>() {
                 cancelButton()
                 noCancelable()
             }
-        // 开始刷新数据
-        refreshData()
+        // 获取已安装应用快照
+        fetchData()
     }
 
     /**
@@ -208,17 +223,12 @@ class ConfigureActivity : BaseActivity<ActivityConfigBinding>() {
         }
     }
 
-    /** 刷新列表数据 */
-    private fun refreshData() {
+    /** 获取已安装应用快照 */
+    private fun fetchData() {
         binding.listProgressView.isVisible = true
-        binding.globalIcon.isVisible = false
-        binding.batchIcon.isVisible = false
-        binding.filterIcon.isVisible = false
-        binding.listView.isVisible = false
-        binding.listNoDataView.isVisible = false
         binding.titleCountText.text = getString(R.string.loading)
-        FrameworkTool.fetchAppListData(context = this, appFilters) {
-            /** 设置一个临时变量用于更新列表数据 */
+        FrameworkTool.fetchAppListData(context = this, AppFiltersBean(type = AppFiltersType.ALL)) {
+            /** 设置一个临时变量用于更新快照数据 */
             val tempsData = ArrayList<AppInfoBean>()
             newThread {
                 runCatching {
@@ -228,18 +238,34 @@ class ConfigureActivity : BaseActivity<ActivityConfigBinding>() {
                     }
                 }
                 if (isDestroyed.not()) runOnUiThread {
-                    listData.clear()
-                    listData.addAll(tempsData)
-                    onChanged?.invoke(true)
+                    allApps.clear()
+                    allApps.addAll(tempsData)
                     binding.listProgressView.isVisible = false
                     binding.globalIcon.isVisible = true
-                    binding.batchIcon.isVisible = listData.isNotEmpty()
                     binding.filterIcon.isVisible = true
-                    binding.listView.isVisible = listData.isNotEmpty()
-                    binding.listNoDataView.isVisible = listData.isEmpty()
-                    binding.titleCountText.text = resources.getQuantityString(R.plurals.result_count, listData.size, listData.size)
+                    updateList()
                 } else tempsData.clear()
             }
         }
+    }
+
+    /** 按过滤条件从快照更新列表 */
+    private fun updateList() {
+        restoreFilterCallback.isEnabled = isFiltering
+        binding.filterIcon.imageTintList = ColorStateList.valueOf(getColor(if (isFiltering) R.color.colorGroupActive else R.color.colorTextGray))
+        listData.clear()
+        listData.addAll(allApps.filter { app ->
+            val isNameMatched = appFilters.name.isBlank() || app.packageName.contains(appFilters.name, ignoreCase = true) ||
+                app.name.contains(appFilters.name, ignoreCase = true)
+            isNameMatched && when (appFilters.type) {
+                AppFiltersType.USER -> isSystemAppOf(app.packageName).not()
+                AppFiltersType.SYSTEM -> isSystemAppOf(app.packageName)
+                AppFiltersType.ALL -> true
+            }
+        })
+        onChanged?.invoke(true)
+        binding.batchIcon.isVisible = listData.isNotEmpty()
+        binding.listNoDataView.isVisible = listData.isEmpty()
+        binding.titleCountText.text = resources.getQuantityString(R.plurals.result_count, listData.size, listData.size)
     }
 }

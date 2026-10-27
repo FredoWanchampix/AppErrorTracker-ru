@@ -24,7 +24,6 @@
 package com.fankes.apperrortracker.ui.activity.error
 
 import android.content.Intent
-import android.content.pm.ApplicationInfo
 import android.content.res.ColorStateList
 import androidx.core.view.isVisible
 import com.fankes.apperrortracker.R
@@ -38,6 +37,7 @@ import com.fankes.apperrortracker.ui.activity.base.BaseActivity
 import com.fankes.apperrortracker.ui.widget.setContextPopupMenu
 import com.fankes.apperrortracker.utils.factory.appIconOf
 import com.fankes.apperrortracker.utils.factory.appNameOf
+import com.fankes.apperrortracker.utils.factory.isSystemAppOf
 import com.fankes.apperrortracker.utils.factory.openSelfSetting
 import com.fankes.apperrortracker.utils.factory.showDialog
 import com.fankes.apperrortracker.utils.factory.toUtcTime
@@ -235,20 +235,13 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportListBinding>() {
             val isNameMatched = appFilters.name.isBlank() || packageName.contains(appFilters.name, ignoreCase = true) ||
                 appNameOf(packageName).contains(appFilters.name, ignoreCase = true)
             isNameMatched && when (appFilters.type) {
-                AppFiltersType.USER -> packageName.isSystemApp().not()
-                AppFiltersType.SYSTEM -> packageName.isSystemApp()
+                AppFiltersType.USER -> isSystemAppOf(packageName).not()
+                AppFiltersType.SYSTEM -> isSystemAppOf(packageName)
                 AppFiltersType.ALL -> true
             }
         }.toSet()
         return listData.filter { it.packageName in packages }
     }
-
-    /**
-     * 判断包名对应的应用是否为系统应用 - 获取失败 (例如已被卸载) 时视为用户应用
-     * @return [Boolean]
-     */
-    private fun String.isSystemApp() =
-        runCatching { (packageManager.getApplicationInfo(this, 0).flags and ApplicationInfo.FLAG_SYSTEM) != 0 }.getOrDefault(false)
 
     /** 按当前显示模式和过滤条件更新列表和标题数量 */
     private fun updateList() {

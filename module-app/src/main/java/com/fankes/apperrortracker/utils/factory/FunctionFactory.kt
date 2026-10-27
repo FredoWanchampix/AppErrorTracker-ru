@@ -30,6 +30,7 @@ import android.app.Service
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.graphics.Bitmap
@@ -138,6 +139,14 @@ fun Context.appCpuAbiOf(packageName: String = getPackageName()) = packageManager
  */
 fun Context.appIconOf(packageName: String = getPackageName()) =
     packageManager.getPackageInfoOrNull(packageName)?.applicationInfo?.loadIcon(packageManager) ?: resources.getDrawableCompat(R.drawable.ic_android)
+
+/**
+ * 判断 APP 是否为系统应用
+ * @param packageName APP 包名
+ * @return [Boolean] 无法获取 (例如已被卸载) 时返回 false
+ */
+fun Context.isSystemAppOf(packageName: String) =
+    ((packageManager.getPackageInfoOrNull(packageName)?.applicationInfo?.flags ?: 0) and ApplicationInfo.FLAG_SYSTEM) != 0
 
 /**
  * [List]<[T]> 转换为 [ArrayList]<[T]>
