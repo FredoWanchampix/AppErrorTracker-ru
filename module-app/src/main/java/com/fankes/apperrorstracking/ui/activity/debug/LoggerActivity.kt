@@ -32,7 +32,6 @@ import com.fankes.apperrorstracking.databinding.DiaLoggerFilterBinding
 import com.fankes.apperrorstracking.ui.activity.base.BaseActivity
 import com.fankes.apperrorstracking.ui.widget.setContextPopupMenu
 import com.fankes.apperrorstracking.utils.factory.copyToClipboard
-import com.fankes.apperrorstracking.utils.factory.dp
 import com.fankes.apperrorstracking.utils.factory.showDialog
 import com.fankes.apperrorstracking.utils.factory.toUtcTime
 import com.fankes.apperrorstracking.utils.factory.toast
@@ -96,7 +95,7 @@ class LoggerActivity : BaseActivity<ActivitiyLoggerBinding>() {
         }
         // 设置列表元素和 Adapter
         binding.listView.apply {
-            bindAdapter<YLogData>(RecyclerCosmetic.fromLinearVertical(context, rowSpacing = 5.dp(context))) {
+            bindAdapter<YLogData>(RecyclerCosmetic.fromLinearVertical(context, rowSpacing = 5.dp)) {
                 onBindDiffer(
                     areItemsTheSame = { oldItem, newItem ->
                         oldItem.timestamp == newItem.timestamp && oldItem.tag == newItem.tag &&

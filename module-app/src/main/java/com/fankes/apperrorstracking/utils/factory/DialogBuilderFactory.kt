@@ -41,6 +41,7 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.progressindicator.CircularProgressIndicator
 import com.google.android.material.shape.MaterialShapeDrawable
 import com.highcapable.betterandroid.ui.extension.binding.ViewBinding
+import com.highcapable.betterandroid.ui.extension.component.base.toPx
 import com.highcapable.betterandroid.ui.extension.view.layoutInflater
 import com.highcapable.kavaref.extension.classOf
 import com.highcapable.yukihookapi.YukiHook
@@ -114,7 +115,7 @@ class DialogBuilder<VB : ViewBinding>(
         if (YukiHook.Status.isXposedEnvironment) error("This dialog is not allowed to created in Xposed environment")
         instance = MaterialAlertDialogBuilder(context).also { builder ->
             if (isDisableMaterial3)
-                builder.background = (builder.background as? MaterialShapeDrawable)?.apply { setCornerSize(15.dpFloat(context)) }
+                builder.background = (builder.background as? MaterialShapeDrawable)?.apply { setCornerSize(15.toPx(context).toFloat()) }
         }
     }
 
@@ -147,14 +148,14 @@ class DialogBuilder<VB : ViewBinding>(
                     gravity = Gravity.CENTER or Gravity.START
                     addView(CircularProgressIndicator(context).apply {
                         isIndeterminate = true
-                        trackCornerRadius = 10.dp(context)
+                        trackCornerRadius = 10.toPx(context)
                     })
-                    addView(View(context).apply { layoutParams = ViewGroup.LayoutParams(20.dp(context), 5) })
+                    addView(View(context).apply { layoutParams = ViewGroup.LayoutParams(20.toPx(context), 5) })
                     addView(TextView(context).apply {
                         tag = "progressContent"
                         text = value
                     })
-                    setPadding(20.dp(context), 20.dp(context), 20.dp(context), 20.dp(context))
+                    setPadding(20.toPx(context), 20.toPx(context), 20.toPx(context), 20.toPx(context))
                 }
             else customLayoutView?.findViewWithTag<TextView>("progressContent")?.text = value
         }

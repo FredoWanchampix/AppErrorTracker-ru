@@ -83,20 +83,6 @@ val Context.isSystemInDarkMode get() = (resources.configuration.uiMode and Confi
 inline val Context.isNotSystemInDarkMode get() = !isSystemInDarkMode
 
 /**
- * dp 转换为 pxInt
- * @param context 使用的实例
- * @return [Int]
- */
-fun Number.dp(context: Context) = dpFloat(context).toInt()
-
-/**
- * dp 转换为 pxFloat
- * @param context 使用的实例
- * @return [Float]
- */
-fun Number.dpFloat(context: Context) = toFloat() * context.resources.displayMetrics.density
-
-/**
  * 得到 APP 名称
  * @param packageName APP 包名 - 默认为当前 APP
  * @return [String] 无法获取时返回 ""

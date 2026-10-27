@@ -24,7 +24,6 @@ package com.fankes.apperrorstracking.ui.widget
 
 import android.content.Context
 import android.graphics.Rect
-import android.graphics.drawable.ColorDrawable
 import android.view.Gravity
 import android.view.MenuInflater
 import android.view.MotionEvent
@@ -37,10 +36,10 @@ import android.widget.TextView
 import androidx.annotation.MenuRes
 import androidx.recyclerview.widget.RecyclerView
 import com.fankes.apperrorstracking.R
-import com.fankes.apperrorstracking.utils.factory.dp
 import com.highcapable.betterandroid.ui.component.adapter.RecyclerAdapterBuilder
 import com.highcapable.betterandroid.ui.extension.component.base.getColorStateListCompat
 import com.highcapable.betterandroid.ui.extension.component.base.getDrawableCompat
+import com.highcapable.betterandroid.ui.extension.component.base.toPx
 
 /**
  * 上下文菜单弹窗
@@ -64,14 +63,14 @@ class ContextPopupMenu(context: Context, @MenuRes menuRes: Int, onItemSelected: 
     init {
         isFocusable = true
         isOutsideTouchable = true
-        elevation = 8.dp(context).toFloat()
+        elevation = 8.toPx(context).toFloat()
         // 不是下拉弹窗时系统默认没有动画，需要手动指定
         animationStyle = R.style.Animation_AppErrorsTracking_PopupMenu
         setBackgroundDrawable(context.getDrawableCompat(R.drawable.popup_menu_background))
         val menu = PopupMenu(context, View(context)).menu.also { MenuInflater(context).inflate(menuRes, it) }
         contentView = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
-            minimumWidth = MIN_WIDTH_DP.dp(context)
+            minimumWidth = MIN_WIDTH_DP.toPx(context)
             for (index in 0 until menu.size()) menu.getItem(index).takeIf { it.isVisible }?.also { item ->
                 addView(
                     TextView(context).apply {
@@ -79,7 +78,7 @@ class ContextPopupMenu(context: Context, @MenuRes menuRes: Int, onItemSelected: 
                         textSize = 15f
                         gravity = Gravity.CENTER_VERTICAL or Gravity.START
                         isSingleLine = true
-                        setPadding(12.dp(context), 10.dp(context), 12.dp(context), 10.dp(context))
+                        setPadding(12.toPx(context), 10.toPx(context), 12.toPx(context), 10.toPx(context))
                         setTextColor(context.getColorStateListCompat(R.color.popup_menu_item_text))
                         background = context.getDrawableCompat(R.drawable.popup_menu_item_background)
                         setOnClickListener {
@@ -88,7 +87,7 @@ class ContextPopupMenu(context: Context, @MenuRes menuRes: Int, onItemSelected: 
                         }
                     },
                     LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-                        .apply { if (index > 0) topMargin = 2.dp(context) }
+                        .apply { if (index > 0) topMargin = 2.toPx(context) }
                 )
             }
         }
@@ -105,7 +104,7 @@ class ContextPopupMenu(context: Context, @MenuRes menuRes: Int, onItemSelected: 
     fun show(anchor: View, x: Int, y: Int) {
         val context = anchor.context
         val display = anchor.resources.displayMetrics
-        val margin = SCREEN_MARGIN_DP.dp(context)
+        val margin = SCREEN_MARGIN_DP.toPx(context)
         val padding = Rect().also { background?.getPadding(it) }
         contentView.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
         val menuWidth = contentView.measuredWidth + padding.left + padding.right

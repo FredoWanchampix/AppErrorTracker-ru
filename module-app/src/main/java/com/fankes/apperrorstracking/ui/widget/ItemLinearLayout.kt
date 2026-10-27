@@ -25,16 +25,16 @@ import android.content.Context
 import android.util.AttributeSet
 import android.view.Gravity
 import android.widget.LinearLayout
-import com.fankes.apperrorstracking.utils.factory.dp
+import com.highcapable.betterandroid.ui.extension.component.base.DisplayDensity
 import top.defaults.drawabletoolbox.DrawableBuilder
 
-class ItemLinearLayout(context: Context, attrs: AttributeSet?) : LinearLayout(context, attrs) {
+class ItemLinearLayout(context: Context, attrs: AttributeSet?) : LinearLayout(context, attrs), DisplayDensity {
 
     init {
         gravity = Gravity.CENTER or Gravity.START
         background = DrawableBuilder()
             .rounded()
-            .cornerRadius(15.dp(context))
+            .cornerRadius(15.dp)
             .ripple()
             .rippleColor(0xFFAAAAAA.toInt())
             .build()
