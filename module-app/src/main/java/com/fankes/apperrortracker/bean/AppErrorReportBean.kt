@@ -144,6 +144,29 @@ data class AppErrorReportBean(
     val isEmpty get() = pid == -1 && userId == -1 && timestamp == -1L
 
     /**
+     * 获取原生层异常的第一层调用栈
+     * @return [String]
+     */
+    private val nativeTopFrame get() = "#00\\s+pc\\s+[0-9a-fA-F]+\\s+(.+)".toRegex().find(stackTrace)?.groupValues?.get(1)?.trim() ?: ""
+
+    /**
+     * 获取崩溃指纹 - 指纹相同的报告视为同一个问题
+     *
+     * JVM 异常使用异常类名和抛出位置，原生层异常使用异常信息和第一层调用栈，异常信息中的内存地址每次都不同，会被忽略
+     * @return [String]
+     */
+    val fingerprint
+        get() = if (isNativeCrash)
+            "$packageName|native|${exceptionMessage.replace("0x[0-9a-fA-F]+".toRegex(), "0x")}|$nativeTopFrame"
+        else "$packageName|$exceptionClassName|$throwClassName|$throwMethodName|$throwLineNumber"
+
+    /**
+     * 获取异常抛出位置
+     * @return [String]
+     */
+    val throwLocation get() = if (isNativeCrash) nativeTopFrame else "$throwClassName.$throwMethodName:$throwLineNumber"
+
+    /**
      * 获取生成的 Json 文件名
      * @return [String]
      */

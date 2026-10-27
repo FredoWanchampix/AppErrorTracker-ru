@@ -91,15 +91,6 @@
     <string name="show_errors_dialog">顯示對話框</string>
     <string name="show_errors_toast">Toast 提醒</string>
     <string name="show_nothing">不提醒</string>
-    <string name="app_errors_statistics">應用異常統計</string>
-    <string name="total_errors">異常總數</string>
-    <string name="total_apps">應用總數</string>
-    <string name="most_errors_app">最多異常的應用</string>
-    <string name="most_errors_type">最多異常的類型</string>
-    <string name="total_proportion_of_errors">異常總佔比</string>
-    <string name="total_errors_unit">%1$s 條</string>
-    <string name="total_apps_unit">%1$s 個 (含系統應用)</string>
-    <string name="generating_statistics">統計數據生成中</string>
     <string name="module_not_fully_activated_tip">模組未完全啟用，可能無法載入當前設定項，建議重新啟動後重試。</string>
     <string name="show_errors_notify">通知提醒</string>
     <string name="app_errors_tip">應用發生了未處理的異常而閃退，輕按查看詳情或回報給應用開發者。</string>
@@ -142,6 +133,11 @@
     <string name="latest_version">最新版本 %1$s</string>
     <string name="latest_version_tip">發佈於 %1$s\n\n更新日誌\n\n%2$s</string>
     <string name="update_now">更新</string>
+    <string name="group_by_issue">依問題彙整</string>
+    <plurals name="issue_count">
+        <item quantity="other">共 %1$d 個問題</item>
+    </plurals>
+    <string name="are_you_sure_remove_issue">你確定要移除這個問題的全部 %1$d 條記錄嗎？</string>
     <plurals name="record_count">
         <item quantity="other">共 %1$d 條記錄</item>
     </plurals>

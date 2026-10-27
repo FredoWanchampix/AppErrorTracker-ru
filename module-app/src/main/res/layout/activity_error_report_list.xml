@@ -64,14 +64,14 @@
         </LinearLayout>
 
         <androidx.constraintlayout.utils.widget.ImageFilterView
-            android:id="@+id/app_error_sis_icon"
+            android:id="@+id/group_mode_icon"
             android:layout_width="24dp"
             android:layout_height="24dp"
             android:layout_marginEnd="15dp"
             android:background="?android:attr/selectableItemBackgroundBorderless"
-            android:src="@drawable/ic_statistics"
+            android:src="@drawable/ic_group"
             android:tint="@color/colorTextGray"
-            android:tooltipText="@string/app_errors_statistics"
+            android:tooltipText="@string/group_by_issue"
             android:visibility="gone" />
 
         <androidx.constraintlayout.utils.widget.ImageFilterView

@@ -24,20 +24,16 @@
 package com.fankes.apperrortracker.ui.activity.error
 
 import android.content.Intent
+import android.content.res.ColorStateList
 import androidx.core.view.isVisible
 import com.fankes.apperrortracker.R
 import com.fankes.apperrortracker.bean.AppErrorReportBean
-import com.fankes.apperrortracker.bean.AppFiltersBean
-import com.fankes.apperrortracker.bean.enum.AppFiltersType
 import com.fankes.apperrortracker.databinding.ActivityErrorReportListBinding
 import com.fankes.apperrortracker.databinding.AdapterErrorReportListBinding
-import com.fankes.apperrortracker.databinding.DiaErrorStatisticsBinding
 import com.fankes.apperrortracker.ui.activity.base.BaseActivity
 import com.fankes.apperrortracker.ui.widget.setContextPopupMenu
 import com.fankes.apperrortracker.utils.factory.appIconOf
 import com.fankes.apperrortracker.utils.factory.appNameOf
-import com.fankes.apperrortracker.utils.factory.decimal
-import com.fankes.apperrortracker.utils.factory.newThread
 import com.fankes.apperrortracker.utils.factory.openSelfSetting
 import com.fankes.apperrortracker.utils.factory.showDialog
 import com.fankes.apperrortracker.utils.factory.toUtcTime
@@ -46,6 +42,7 @@ import com.fankes.apperrortracker.utils.tool.FrameworkTool
 import com.fankes.apperrortracker.utils.tool.StackTraceShareHelper
 import com.fankes.apperrortracker.utils.tool.ZipFileTool
 import com.highcapable.betterandroid.ui.component.adapter.factory.bindAdapter
+import com.highcapable.betterandroid.ui.extension.component.OnBackPressedCallback
 import java.io.File
 import java.io.FileInputStream
 
@@ -57,54 +54,39 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportListBinding>() {
         private const val WRITE_REQUEST_CODE = 0
     }
 
-    /** 保存条目内容和本次刷新的相对时间，供差分比较。 */
-    private data class RecordItem(val errors: AppErrorReportBean, val timeText: String)
+    /**
+     * 保存条目内容和本次刷新的相对时间，供差分比较。
+     * @param errors 异常报告 - 按问题聚合时为该问题最近的一条
+     * @param timeText 相对时间
+     * @param reports 按问题聚合时该问题的全部报告 - 未聚合时为空
+     */
+    private data class RecordItem(
+        val errors: AppErrorReportBean,
+        val timeText: String,
+        val reports: List<AppErrorReportBean> = emptyList()
+    )
 
     /** 当前导出文件的路径 */
     private var outPutFilePath = ""
 
     /** 回调适配器改变 */
-    private var onChanged: (() -> Unit)? = null
+    private var onChanged: ((List<RecordItem>) -> Unit)? = null
+
+    /** 是否按问题聚合显示 */
+    private var isGroupMode = false
+
+    /** 聚合模式下先退出聚合，再次返回才关闭界面 */
+    private val exitGroupModeCallback = OnBackPressedCallback(false) {
+        setGroupMode(false)
+    }
 
     /** 全部的 APP 异常信息 */
     private val listData = ArrayList<AppErrorReportBean>()
 
     override fun onCreate() {
-        binding.titleBackIcon.setOnClickListener { onBackPressed() }
-        binding.appErrorSisIcon.setOnClickListener {
-            showDialog {
-                title = getString(R.string.notice)
-                progressContent = getString(R.string.generating_statistics)
-                noCancelable()
-                FrameworkTool.fetchAppListData(context, AppFiltersBean(type = AppFiltersType.ALL)) { beans ->
-                    newThread {
-                        val errorsApps = listData.groupBy { it.packageName }
-                            .map { it.key to it.value.size }
-                            .sortedByDescending { it.second }
-                            .takeIf { it.isNotEmpty() }
-                        val mostAppPackageName = errorsApps?.get(0)?.first ?: ""
-                        val mostErrorsType = listData.groupBy { it.exceptionClassName }
-                            .map { it.key to it.value.size }
-                            .sortedByDescending { it.second }
-                            .takeIf { it.isNotEmpty() }?.get(0)?.first?.simpleThwName() ?: ""
-                        val pptCount = (((errorsApps?.size?.toFloat() ?: 0f) * 100f) / beans.size.toFloat()).decimal()
-                        runOnUiThread {
-                            cancel()
-                            showDialog<DiaErrorStatisticsBinding> {
-                                title = getString(R.string.app_errors_statistics)
-                                binding.totalErrorsUnitText.text = getString(R.string.total_errors_unit, listData.size.toString())
-                                binding.totalAppsUnitText.text = getString(R.string.total_apps_unit, beans.size.toString())
-                                binding.mostErrorsAppIcon.setImageDrawable(appIconOf(mostAppPackageName))
-                                binding.mostErrorsAppText.text = appNameOf(mostAppPackageName).ifBlank { mostAppPackageName }
-                                binding.mostErrorsTypeText.text = mostErrorsType
-                                binding.totalPptOfErrorsText.text = "$pptCount%"
-                                confirmButton(getString(R.string.got_it))
-                            }
-                        }
-                    }
-                }
-            }
-        }
+        onBackPressedDispatcher.addCallback(this, exitGroupModeCallback)
+        binding.titleBackIcon.setOnClickListener { onBackPressedDispatcher.onBackPressed() }
+        binding.groupModeIcon.setOnClickListener { setGroupMode(isGroupMode.not()) }
         binding.clearAllIcon.setOnClickListener {
             showDialog {
                 title = getString(R.string.notice)
@@ -142,7 +124,9 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportListBinding>() {
                     binding.errorsTimeText.text = item.timeText
                     binding.errorTypeIcon.setImageResource(if (bean.isNativeCrash) R.drawable.ic_cpp else R.drawable.ic_java)
                     binding.errorTypeText.text = if (bean.isNativeCrash) "Native crash" else bean.exceptionClassName.simpleThwName()
-                    binding.errorMsgText.text = bean.exceptionMessage
+                    binding.errorCountText.isVisible = item.reports.isNotEmpty()
+                    binding.errorCountText.text = getString(R.string.issue_occurrences, item.reports.size)
+                    binding.errorMsgText.text = if (item.reports.isNotEmpty()) item.issueSummary() else bean.exceptionMessage
                 }
                 onItemViewClick { _, item, _ -> ErrorReportDetailActivity.start(context, item.errors) }
                 setContextPopupMenu(binding.listView, R.menu.menu_list_detail_action) { itemId, item ->
@@ -153,14 +137,16 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportListBinding>() {
                         R.id.aerrors_remove_record ->
                             showDialog {
                                 title = getString(R.string.notice)
-                                msg = getString(R.string.are_you_sure_remove_record)
-                                confirmButton { FrameworkTool.removeAppErrorReportData(context, bean) { refreshData() } }
+                                msg = if (item.reports.isNotEmpty())
+                                    getString(R.string.are_you_sure_remove_issue, item.reports.size)
+                                else getString(R.string.are_you_sure_remove_record)
+                                confirmButton { removeReports(item.reports.ifEmpty { listOf(bean) }) }
                                 cancelButton()
                             }
                     }
                 }
             }.apply {
-                onChanged = { submitList(listData.map { RecordItem(it.copy(), it.crossTime(this@ErrorReportListActivity)) }) }
+                onChanged = { submitList(it) }
             }
         }
     }
@@ -168,17 +154,60 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportListBinding>() {
     /** 更新列表数据 */
     private fun refreshData() {
         FrameworkTool.fetchAppErrorReportsData(context = this) {
-            binding.titleCountText.text = resources.getQuantityString(R.plurals.record_count, it.size, it.size)
             binding.listProgressView.isVisible = false
-            binding.appErrorSisIcon.isVisible = it.size >= 5
+            binding.groupModeIcon.isVisible = it.isNotEmpty()
             binding.clearAllIcon.isVisible = it.isNotEmpty()
             binding.exportAllIcon.isVisible = it.isNotEmpty()
             binding.listView.isVisible = it.isNotEmpty()
             binding.listNoDataView.isVisible = it.isEmpty()
             listData.clear()
             it.takeIf { e -> e.isNotEmpty() }?.forEach { e -> listData.add(e) }
-            onChanged?.invoke()
+            updateList()
         }
+    }
+
+    /**
+     * 切换是否按问题聚合显示
+     * @param isEnabled 是否启用
+     */
+    private fun setGroupMode(isEnabled: Boolean) {
+        isGroupMode = isEnabled
+        exitGroupModeCallback.isEnabled = isEnabled
+        binding.groupModeIcon.imageTintList = ColorStateList.valueOf(getColor(if (isEnabled) R.color.colorGroupActive else R.color.colorTextGray))
+        updateList()
+    }
+
+    /** 按当前显示模式更新列表和标题数量 */
+    private fun updateList() {
+        val items = if (isGroupMode)
+            listData.groupBy { it.fingerprint }.values.map { reports ->
+                val sorted = reports.sortedByDescending { it.timestamp }
+                RecordItem(sorted.first().copy(), sorted.first().crossTime(this), sorted)
+            }.sortedByDescending { it.errors.timestamp }
+        else listData.map { RecordItem(it.copy(), it.crossTime(this)) }
+        binding.titleCountText.text = if (isGroupMode)
+            resources.getQuantityString(R.plurals.issue_count, items.size, items.size)
+        else resources.getQuantityString(R.plurals.record_count, listData.size, listData.size)
+        onChanged?.invoke(items)
+    }
+
+    /**
+     * 依次移除指定的异常报告，全部移除后刷新列表
+     * @param reports 要移除的异常报告
+     */
+    private fun removeReports(reports: List<AppErrorReportBean>) {
+        if (reports.isEmpty()) return refreshData()
+        FrameworkTool.removeAppErrorReportData(context = this, reports.first()) { removeReports(reports.drop(1)) }
+    }
+
+    /**
+     * 获取按问题聚合后的摘要 - 抛出位置和涉及的应用版本
+     * @return [String]
+     */
+    private fun RecordItem.issueSummary(): String {
+        val versions = reports.sortedBy { it.versionCode }.map { it.versionBrand }.distinct()
+        val versionText = if (versions.size > 1) "${versions.first()} ~ ${versions.last()}" else versions.first()
+        return listOf(errors.throwLocation, versionText).filter { it.isNotBlank() }.joinToString(" · ")
     }
 
     /** 打包导出全部 */

@@ -39,11 +39,10 @@
             android:gravity="center|start"
             android:orientation="horizontal">
 
-            <LinearLayout
+            <androidx.constraintlayout.widget.ConstraintLayout
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_weight="0.75"
-                android:gravity="center|start">
+                android:layout_weight="0.75">
 
                 <TextView
                     android:id="@+id/app_name_text"
@@ -53,7 +52,14 @@
                     android:ellipsize="end"
                     android:singleLine="true"
                     android:textColor="@color/colorTextGray"
-                    android:textSize="15sp" />
+                    android:textSize="15sp"
+                    app:layout_constrainedWidth="true"
+                    app:layout_constraintBottom_toBottomOf="parent"
+                    app:layout_constraintEnd_toStartOf="@id/app_user_id_text"
+                    app:layout_constraintHorizontal_bias="0"
+                    app:layout_constraintHorizontal_chainStyle="packed"
+                    app:layout_constraintStart_toStartOf="parent"
+                    app:layout_constraintTop_toTopOf="parent" />
 
                 <TextView
                     android:id="@+id/app_user_id_text"
@@ -61,7 +67,6 @@
                     android:layout_height="wrap_content"
                     android:layout_marginEnd="5dp"
                     android:background="@drawable/bg_blue_round"
-                    android:ellipsize="end"
                     android:paddingLeft="3dp"
                     android:paddingTop="0.5dp"
                     android:paddingRight="3dp"
@@ -70,8 +75,31 @@
                     android:text="@string/user_id"
                     android:textColor="@color/white"
                     android:textSize="9sp"
-                    android:visibility="gone" />
-            </LinearLayout>
+                    android:visibility="gone"
+                    app:layout_constraintBottom_toBottomOf="parent"
+                    app:layout_constraintEnd_toStartOf="@id/error_count_text"
+                    app:layout_constraintStart_toEndOf="@id/app_name_text"
+                    app:layout_constraintTop_toTopOf="parent" />
+
+                <TextView
+                    android:id="@+id/error_count_text"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="5dp"
+                    android:background="@drawable/bg_orange_round"
+                    android:paddingLeft="5dp"
+                    android:paddingTop="0.5dp"
+                    android:paddingRight="5dp"
+                    android:paddingBottom="0.5dp"
+                    android:singleLine="true"
+                    android:textColor="@color/white"
+                    android:textSize="9sp"
+                    android:visibility="gone"
+                    app:layout_constraintBottom_toBottomOf="parent"
+                    app:layout_constraintEnd_toEndOf="parent"
+                    app:layout_constraintStart_toEndOf="@id/app_user_id_text"
+                    app:layout_constraintTop_toTopOf="parent" />
+            </androidx.constraintlayout.widget.ConstraintLayout>
 
             <TextView
                 android:id="@+id/errors_time_text"

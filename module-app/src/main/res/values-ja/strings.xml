@@ -91,15 +91,6 @@
     <string name="show_errors_dialog">ダイアログで表示</string>
     <string name="show_errors_toast">トーストで知らせる</string>
     <string name="show_nothing">知らせない</string>
-    <string name="app_errors_statistics">アプリエラーの統計</string>
-    <string name="total_errors">エラーの合計</string>
-    <string name="total_apps">アプリの合計</string>
-    <string name="most_errors_app">最もエラーが多いアプリ</string>
-    <string name="most_errors_type">最もエラーが多い種類</string>
-    <string name="total_proportion_of_errors">エラーの合計の割合</string>
-    <string name="total_errors_unit">%1$s</string>
-    <string name="total_apps_unit">%1$s (システムアプリを含む)</string>
-    <string name="generating_statistics">統計を生成中</string>
     <string name="module_not_fully_activated_tip">モジュールが完全にアクティブ化しておらず、現在の設定項目を読み込む事ができない可能性があります。システムを再起動して再試行をしてみる事をお勧めします。</string>
     <string name="show_errors_notify">通知で知らせる</string>
     <string name="app_errors_tip">未処理の例外によりアプリがクラッシュしました。タップすると詳細を表示するか、アプリの開発者に報告できます。</string>
@@ -142,6 +133,11 @@
     <string name="latest_version">最新バージョン %1$s</string>
     <string name="latest_version_tip">リリース日 %1$s\n\n更新履歴\n\n%2$s</string>
     <string name="update_now">更新</string>
+    <string name="group_by_issue">問題ごとにまとめる</string>
+    <plurals name="issue_count">
+        <item quantity="other">%1$d 件の問題</item>
+    </plurals>
+    <string name="are_you_sure_remove_issue">本当にこの問題の記録 %1$d 件をすべて削除しますか？</string>
     <plurals name="record_count">
         <item quantity="other">%1$d 件の記録が見つかりました</item>
     </plurals>
