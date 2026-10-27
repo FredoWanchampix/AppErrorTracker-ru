@@ -1,7 +1,7 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">異常追蹤</string>
-    <string name="module_desc">為原生 FC 對話方塊增加更多功能並修復中國大陸客製化 ROM 刪除 FC 對話方塊的問題，給 Android 開發者帶來更好的體驗。\n開發者：酷安 @星夜不荟</string>
+    <string name="module_desc">追蹤應用在系統中產生的異常 by fankes@github</string>
     <string name="app_info">應用資訊</string>
     <string name="reopen_app">再次開啟應用</string>
     <string name="error_report">錯誤報告</string>
