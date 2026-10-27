@@ -296,7 +296,7 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportListBinding>() {
                 runCatching {
                     startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
                         addCategory(Intent.CATEGORY_OPENABLE)
-                        type = "*/application"
+                        type = "application/zip"
                         putExtra(Intent.EXTRA_TITLE, "app_error_reports_${System.currentTimeMillis().toFileTime()}.zip")
                     }, WRITE_REQUEST_CODE)
                 }.onFailure { toast(msg = "Start Android SAF failed") }

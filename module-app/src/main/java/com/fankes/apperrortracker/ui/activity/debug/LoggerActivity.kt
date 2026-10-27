@@ -30,6 +30,7 @@ import android.os.Looper
 import androidx.core.view.isVisible
 import com.fankes.apperrortracker.R
 import com.fankes.apperrortracker.bean.DebugLogBean
+import com.fankes.apperrortracker.const.MimeType
 import com.fankes.apperrortracker.databinding.ActivityLoggerBinding
 import com.fankes.apperrortracker.databinding.AdapterLoggerBinding
 import com.fankes.apperrortracker.databinding.DiaLoggerFilterBinding
@@ -128,7 +129,7 @@ class LoggerActivity : BaseActivity<ActivityLoggerBinding>() {
             runCatching {
                 startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
                     addCategory(Intent.CATEGORY_OPENABLE)
-                    type = "*/application"
+                    type = MimeType.LOG
                     putExtra(Intent.EXTRA_TITLE, "app_error_tracker_${System.currentTimeMillis().toFileTime()}.log")
                 }, WRITE_REQUEST_CODE)
             }.onFailure { toast(msg = "Start Android SAF failed") }

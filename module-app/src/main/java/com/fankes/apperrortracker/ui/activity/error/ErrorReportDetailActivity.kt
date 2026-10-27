@@ -33,6 +33,7 @@ import androidx.core.view.isGone
 import androidx.core.view.isVisible
 import com.fankes.apperrortracker.R
 import com.fankes.apperrortracker.bean.AppErrorReportBean
+import com.fankes.apperrortracker.const.MimeType
 import com.fankes.apperrortracker.data.ConfigData
 import com.fankes.apperrortracker.data.factory.bind
 import com.fankes.apperrortracker.databinding.ActivityErrorReportDetailBinding
@@ -180,7 +181,7 @@ class ErrorReportDetailActivity : BaseActivity<ActivityErrorReportDetailBinding>
                 runCatching {
                     startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
                         addCategory(Intent.CATEGORY_OPENABLE)
-                        type = "*/application"
+                        type = MimeType.LOG
                         putExtra(Intent.EXTRA_TITLE, fileName)
                     }, WRITE_REQUEST_CODE)
                 }.onFailure { toast(msg = "Start Android SAF failed") }
