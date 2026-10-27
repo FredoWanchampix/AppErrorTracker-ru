@@ -180,6 +180,7 @@
     <string name="about_afdian">愛發電</string>
     <string name="about_afdian_desc">輕按這裡前往我的愛發電主頁支持我</string>
     <string name="about_group_built_with">基於以下項目建置</string>
+    <string name="about_betterandroid_desc">為 Android 創造更多有用的工具擴展</string>
     <string name="about_yukihook_desc">一個現代化的 Hook API 與 Xposed 模組解決方案</string>
     <string name="about_kavaref_desc">一個使用 Kotlin 實現的現代化 Java 反射</string>
     <string name="about_copyright">未經允許不得轉載、修改複製我的勞動成果</string>

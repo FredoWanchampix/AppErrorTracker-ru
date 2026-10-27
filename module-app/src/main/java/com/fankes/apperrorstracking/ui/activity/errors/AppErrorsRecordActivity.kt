@@ -23,7 +23,6 @@
 
 package com.fankes.apperrorstracking.ui.activity.errors
 
-import android.content.ComponentName
 import android.content.Intent
 import androidx.core.view.isVisible
 import com.fankes.apperrorstracking.R
@@ -37,7 +36,6 @@ import com.fankes.apperrorstracking.ui.activity.base.BaseActivity
 import com.fankes.apperrorstracking.ui.widget.setContextPopupMenu
 import com.fankes.apperrorstracking.utils.factory.appIconOf
 import com.fankes.apperrorstracking.utils.factory.appNameOf
-import com.fankes.apperrorstracking.utils.factory.bindAdapter
 import com.fankes.apperrorstracking.utils.factory.decimal
 import com.fankes.apperrorstracking.utils.factory.newThread
 import com.fankes.apperrorstracking.utils.factory.openSelfSetting
@@ -47,7 +45,7 @@ import com.fankes.apperrorstracking.utils.factory.toast
 import com.fankes.apperrorstracking.utils.tool.FrameworkTool
 import com.fankes.apperrorstracking.utils.tool.StackTraceShareHelper
 import com.fankes.apperrorstracking.utils.tool.ZipFileTool
-import com.fankes.apperrorstracking.wrapper.BuildConfigWrapper
+import com.highcapable.betterandroid.ui.component.adapter.factory.bindAdapter
 import java.io.File
 import java.io.FileInputStream
 
@@ -57,13 +55,10 @@ class AppErrorsRecordActivity : BaseActivity<ActivityAppErrorsRecordBinding>() {
 
         /** 请求保存文件回调标识 */
         private const val WRITE_REQUEST_CODE = 0
-
-        /**
-         * 获取 [Intent]
-         * @return [Intent]
-         */
-        fun intent() = Intent().apply { component = ComponentName(BuildConfigWrapper.APPLICATION_ID, AppErrorsRecordActivity::class.java.name) }
     }
+
+    /** 保存条目内容和本次刷新的相对时间，供差分比较。 */
+    private data class RecordItem(val errors: AppErrorsInfoBean, val timeText: String)
 
     /** 当前导出文件的路径 */
     private var outPutFilePath = ""
@@ -133,35 +128,40 @@ class AppErrorsRecordActivity : BaseActivity<ActivityAppErrorsRecordBinding>() {
         }
         // 设置列表元素和 Adapter
         binding.listView.apply {
-            bindAdapter {
-                onBindDatas { listData }
-                onBindViews<AdapterAppErrorsRecordBinding> { binding, position ->
-                    listData[position].also { bean ->
-                        binding.appIcon.setImageDrawable(appIconOf(bean.packageName))
-                        binding.appNameText.text = appNameOf(bean.packageName).ifBlank { bean.packageName }
-                        binding.appUserIdText.isVisible = bean.userId > 0
-                        binding.appUserIdText.text = getString(R.string.user_id, bean.userId.toString())
-                        binding.errorsTimeText.text = bean.crossTime(this@AppErrorsRecordActivity)
-                        binding.errorTypeIcon.setImageResource(if (bean.isNativeCrash) R.drawable.ic_cpp else R.drawable.ic_java)
-                        binding.errorTypeText.text = if (bean.isNativeCrash) "Native crash" else bean.exceptionClassName.simpleThwName()
-                        binding.errorMsgText.text = bean.exceptionMessage
+            bindAdapter<RecordItem> {
+                onBindDiffer(
+                    areItemsTheSame = { oldItem, newItem -> oldItem.errors.jsonFileName == newItem.errors.jsonFileName },
+                    areContentsTheSame = { oldItem, newItem -> oldItem == newItem }
+                )
+                onBindItemView<AdapterAppErrorsRecordBinding> { binding, item, _ ->
+                    val bean = item.errors
+                    binding.appIcon.setImageDrawable(appIconOf(bean.packageName))
+                    binding.appNameText.text = appNameOf(bean.packageName).ifBlank { bean.packageName }
+                    binding.appUserIdText.isVisible = bean.userId > 0
+                    binding.appUserIdText.text = getString(R.string.user_id, bean.userId.toString())
+                    binding.errorsTimeText.text = item.timeText
+                    binding.errorTypeIcon.setImageResource(if (bean.isNativeCrash) R.drawable.ic_cpp else R.drawable.ic_java)
+                    binding.errorTypeText.text = if (bean.isNativeCrash) "Native crash" else bean.exceptionClassName.simpleThwName()
+                    binding.errorMsgText.text = bean.exceptionMessage
+                }
+                onItemViewClick { _, item, _ -> AppErrorsDetailActivity.start(context, item.errors) }
+                setContextPopupMenu(binding.listView, R.menu.menu_list_detail_action) { itemId, item ->
+                    val bean = item.errors
+                    when (itemId) {
+                        R.id.aerrors_view_detail -> AppErrorsDetailActivity.start(context = this@AppErrorsRecordActivity, bean)
+                        R.id.aerrors_app_info -> openSelfSetting(bean.packageName)
+                        R.id.aerrors_remove_record ->
+                            showDialog {
+                                title = getString(R.string.notice)
+                                msg = getString(R.string.are_you_sure_remove_record)
+                                confirmButton { FrameworkTool.removeAppErrorsInfoData(context, bean) { refreshData() } }
+                                cancelButton()
+                            }
                     }
                 }
-            }.apply { onChanged = { notifyDataSetChanged() } }
-            setContextPopupMenu(R.menu.menu_list_detail_action) { itemId, position ->
-                when (itemId) {
-                    R.id.aerrors_view_detail -> AppErrorsDetailActivity.start(context = this@AppErrorsRecordActivity, listData[position])
-                    R.id.aerrors_app_info -> openSelfSetting(listData[position].packageName)
-                    R.id.aerrors_remove_record ->
-                        showDialog {
-                            title = getString(R.string.notice)
-                            msg = getString(R.string.are_you_sure_remove_record)
-                            confirmButton { FrameworkTool.removeAppErrorsInfoData(context, listData[position]) { refreshData() } }
-                            cancelButton()
-                        }
-                }
+            }.apply {
+                onChanged = { submitList(listData.map { RecordItem(it.copy(), it.crossTime(this@AppErrorsRecordActivity)) }) }
             }
-            setOnItemClickListener { _, _, p, _ -> AppErrorsDetailActivity.start(context, listData[p]) }
         }
     }
 

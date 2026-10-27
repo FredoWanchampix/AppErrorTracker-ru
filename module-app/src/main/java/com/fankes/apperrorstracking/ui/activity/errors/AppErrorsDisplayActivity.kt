@@ -29,7 +29,6 @@ import com.fankes.apperrorstracking.data.ConfigData
 import com.fankes.apperrorstracking.databinding.ActivityAppErrorsDisplayBinding
 import com.fankes.apperrorstracking.databinding.DiaAppErrorsDisplayBinding
 import com.fankes.apperrorstracking.ui.activity.base.BaseActivity
-import com.fankes.apperrorstracking.utils.factory.colorOf
 import com.fankes.apperrorstracking.utils.factory.navigate
 import com.fankes.apperrorstracking.utils.factory.openSelfSetting
 import com.fankes.apperrorstracking.utils.factory.showDialog
@@ -37,6 +36,7 @@ import com.fankes.apperrorstracking.utils.factory.toast
 import com.fankes.apperrorstracking.utils.tool.FrameworkTool
 import com.highcapable.betterandroid.system.extension.component.getSerializableExtraCompat
 import com.highcapable.betterandroid.system.extension.utils.AndroidVersion
+import com.highcapable.betterandroid.ui.extension.component.base.getColorCompat
 
 class AppErrorsDisplayActivity : BaseActivity<ActivityAppErrorsDisplayBinding>() {
 
@@ -72,7 +72,7 @@ class AppErrorsDisplayActivity : BaseActivity<ActivityAppErrorsDisplayBinding>()
                     binding.appInfoIcon, binding.closeAppIcon,
                     binding.reopenAppIcon, binding.errorDetailIcon,
                     binding.mutedIfUnlockIcon, binding.mutedIfRestartIcon
-                ).forEach { it.setColorFilter(resources.colorOf(android.R.color.system_accent1_600)) }
+                ).forEach { it.setColorFilter(resources.getColorCompat(android.R.color.system_accent1_600)) }
             binding.processNameText.isVisible = appErrorsDisplay.packageName != appErrorsDisplay.processName
             binding.appInfoItem.isVisible = appErrorsDisplay.isShowAppInfoButton
             binding.closeAppItem.isVisible = appErrorsDisplay.isShowReopenButton.not() && appErrorsDisplay.isShowCloseAppButton

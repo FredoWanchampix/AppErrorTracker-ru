@@ -49,6 +49,7 @@ import com.fankes.apperrorstracking.utils.tool.FrameworkTool
 import com.fankes.apperrorstracking.utils.tool.StackTraceShareHelper
 import com.fankes.apperrorstracking.wrapper.BuildConfigWrapper
 import com.highcapable.betterandroid.system.extension.component.getSerializableExtraCompat
+import com.highcapable.kavaref.extension.classOf
 import com.highcapable.yukihookapi.hook.log.YLog
 import java.io.File
 
@@ -71,7 +72,7 @@ class AppErrorsDetailActivity : BaseActivity<ActivityAppErrorsDetailBinding>() {
          * @return [Intent]
          */
         fun intent(pid: Int) = Intent().apply {
-            component = ComponentName(BuildConfigWrapper.APPLICATION_ID, AppErrorsDetailActivity::class.java.name)
+            component = ComponentName(BuildConfigWrapper.APPLICATION_ID, classOf<AppErrorsDetailActivity>().name)
             putExtra(EXTRA_APP_ERRORS_PID, pid)
         }
 

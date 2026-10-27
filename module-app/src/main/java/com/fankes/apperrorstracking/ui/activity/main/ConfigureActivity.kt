@@ -34,18 +34,23 @@ import com.fankes.apperrorstracking.databinding.DiaAppConfigBinding
 import com.fankes.apperrorstracking.databinding.DiaAppsFilterBinding
 import com.fankes.apperrorstracking.ui.activity.base.BaseActivity
 import com.fankes.apperrorstracking.utils.factory.appIconOf
-import com.fankes.apperrorstracking.utils.factory.bindAdapter
 import com.fankes.apperrorstracking.utils.factory.newThread
 import com.fankes.apperrorstracking.utils.factory.showDialog
 import com.fankes.apperrorstracking.utils.tool.FrameworkTool
+import com.highcapable.betterandroid.ui.component.adapter.factory.bindAdapter
+import com.highcapable.betterandroid.ui.component.adapter.recycler.factory.scrollToFirstPosition
+import com.highcapable.betterandroid.ui.extension.view.textToString
 
 class ConfigureActivity : BaseActivity<ActivityConfigBinding>() {
+
+    /** 保存应用及其显示配置，避免差分时读取已经变化的偏好值。 */
+    private data class AppConfigItem(val app: AppInfoBean, val type: AppErrorsConfigType)
 
     /** 过滤条件 */
     private var appFilters = AppFiltersBean()
 
     /** 回调适配器改变 */
-    private var onChanged: (() -> Unit)? = null
+    private var onChanged: ((scrollToTop: Boolean) -> Unit)? = null
 
     /** 全部的 APP 信息 */
     private val listData = ArrayList<AppInfoBean>()
@@ -56,7 +61,7 @@ class ConfigureActivity : BaseActivity<ActivityConfigBinding>() {
             showAppConfigDialog(getString(R.string.global_config), isShowGlobalConfig = false) { type ->
                 AppErrorsConfigData.putAppShowingType(type)
                 FrameworkTool.refreshFrameworkPrefsData(this@ConfigureActivity)
-                onChanged?.invoke()
+                onChanged?.invoke(false)
             }
         }
         binding.batchIcon.setOnClickListener {
@@ -67,7 +72,7 @@ class ConfigureActivity : BaseActivity<ActivityConfigBinding>() {
                     confirmButton {
                         AppErrorsConfigData.putAppsShowingType(type, listData.map { it.packageName })
                         FrameworkTool.refreshFrameworkPrefsData(this@ConfigureActivity)
-                        onChanged?.invoke()
+                        onChanged?.invoke(false)
                     }
                     cancelButton()
                 }
@@ -98,7 +103,7 @@ class ConfigureActivity : BaseActivity<ActivityConfigBinding>() {
                 }
                 confirmButton {
                     setAppFiltersType()
-                    appFilters.name = binding.appFiltersEdit.text.toString().trim()
+                    appFilters.name = binding.appFiltersEdit.textToString().trim()
                     refreshData()
                 }
                 cancelButton()
@@ -111,29 +116,39 @@ class ConfigureActivity : BaseActivity<ActivityConfigBinding>() {
             }
         }
         binding.listView.apply {
-            bindAdapter {
-                onBindDatas { listData }
-                onBindViews<AdapterAppInfoBinding> { binding, position ->
-                    listData[position].also { bean ->
-                        binding.appIcon.setImageDrawable(bean.icon)
-                        binding.appNameText.text = bean.name
-                        binding.configTypeText.text = when {
-                            AppErrorsConfigData.isAppShowingType(AppErrorsConfigType.GLOBAL, bean.packageName) -> getString(R.string.follow_global_config)
-                            AppErrorsConfigData.isAppShowingType(AppErrorsConfigType.DIALOG, bean.packageName) -> getString(R.string.show_errors_dialog)
-                            AppErrorsConfigData.isAppShowingType(AppErrorsConfigType.NOTIFY, bean.packageName) -> getString(R.string.show_errors_notify)
-                            AppErrorsConfigData.isAppShowingType(AppErrorsConfigType.TOAST, bean.packageName) -> getString(R.string.show_errors_toast)
-                            AppErrorsConfigData.isAppShowingType(AppErrorsConfigType.NOTHING, bean.packageName) -> getString(R.string.show_nothing)
-                            else -> "Unknown type"
-                        }
+            bindAdapter<AppConfigItem> {
+                onBindDiffer(
+                    areItemsTheSame = { oldItem, newItem -> oldItem.app.packageName == newItem.app.packageName },
+                    areContentsTheSame = { oldItem, newItem -> oldItem == newItem }
+                )
+                onBindItemView<AdapterAppInfoBinding> { binding, item, _ ->
+                    val bean = item.app
+                    binding.appIcon.setImageDrawable(bean.icon)
+                    binding.appNameText.text = bean.name
+                    binding.configTypeText.text = when (item.type) {
+                        AppErrorsConfigType.GLOBAL -> getString(R.string.follow_global_config)
+                        AppErrorsConfigType.DIALOG -> getString(R.string.show_errors_dialog)
+                        AppErrorsConfigType.NOTIFY -> getString(R.string.show_errors_notify)
+                        AppErrorsConfigType.TOAST -> getString(R.string.show_errors_toast)
+                        AppErrorsConfigType.NOTHING -> getString(R.string.show_nothing)
                     }
                 }
-            }.apply { onChanged = { notifyDataSetChanged() } }
-            setOnItemClickListener { _, _, p, _ ->
-                listData[p].also { bean ->
+                onItemViewClick { _, item, _ ->
+                    val bean = item.app
                     showAppConfigDialog(bean.name, bean.packageName) { type ->
                         AppErrorsConfigData.putAppShowingType(type, bean.packageName)
                         FrameworkTool.refreshFrameworkPrefsData(this@ConfigureActivity)
-                        onChanged?.invoke()
+                        onChanged?.invoke(false)
+                    }
+                }
+            }.apply {
+                onChanged = { scrollToTop ->
+                    val items = listData.map { bean ->
+                        val type = AppErrorsConfigType.entries.first { AppErrorsConfigData.isAppShowingType(it, bean.packageName) }
+                        AppConfigItem(bean.copy(), type)
+                    }
+                    submitList(items) {
+                        if (scrollToTop && isDestroyed.not()) binding.listView.scrollToFirstPosition()
                     }
                 }
             }
@@ -215,8 +230,7 @@ class ConfigureActivity : BaseActivity<ActivityConfigBinding>() {
                 if (isDestroyed.not()) runOnUiThread {
                     listData.clear()
                     listData.addAll(tempsData)
-                    onChanged?.invoke()
-                    binding.listView.post { binding.listView.setSelection(0) }
+                    onChanged?.invoke(true)
                     binding.listProgressView.isVisible = false
                     binding.globalIcon.isVisible = true
                     binding.batchIcon.isVisible = listData.isNotEmpty()

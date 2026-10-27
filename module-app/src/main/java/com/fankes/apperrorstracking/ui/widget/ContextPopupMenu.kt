@@ -22,7 +22,6 @@
 
 package com.fankes.apperrorstracking.ui.widget
 
-import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Rect
 import android.graphics.drawable.ColorDrawable
@@ -31,15 +30,17 @@ import android.view.MenuInflater
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
-import android.widget.AdapterView
 import android.widget.LinearLayout
 import android.widget.PopupMenu
 import android.widget.PopupWindow
 import android.widget.TextView
 import androidx.annotation.MenuRes
-import androidx.core.content.res.ResourcesCompat
+import androidx.recyclerview.widget.RecyclerView
 import com.fankes.apperrorstracking.R
 import com.fankes.apperrorstracking.utils.factory.dp
+import com.highcapable.betterandroid.ui.component.adapter.RecyclerAdapterBuilder
+import com.highcapable.betterandroid.ui.extension.component.base.getColorStateListCompat
+import com.highcapable.betterandroid.ui.extension.component.base.getDrawableCompat
 
 /**
  * 上下文菜单弹窗
@@ -66,7 +67,7 @@ class ContextPopupMenu(context: Context, @MenuRes menuRes: Int, onItemSelected: 
         elevation = 8.dp(context).toFloat()
         // 不是下拉弹窗时系统默认没有动画，需要手动指定
         animationStyle = R.style.Animation_AppErrorsTracking_PopupMenu
-        setBackgroundDrawable(ResourcesCompat.getDrawable(context.resources, R.drawable.popup_menu_background, context.theme))
+        setBackgroundDrawable(context.getDrawableCompat(R.drawable.popup_menu_background))
         val menu = PopupMenu(context, View(context)).menu.also { MenuInflater(context).inflate(menuRes, it) }
         contentView = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
@@ -79,8 +80,8 @@ class ContextPopupMenu(context: Context, @MenuRes menuRes: Int, onItemSelected: 
                         gravity = Gravity.CENTER_VERTICAL or Gravity.START
                         isSingleLine = true
                         setPadding(12.dp(context), 10.dp(context), 12.dp(context), 10.dp(context))
-                        setTextColor(ResourcesCompat.getColorStateList(context.resources, R.color.popup_menu_item_text, context.theme))
-                        background = ResourcesCompat.getDrawable(context.resources, R.drawable.popup_menu_item_background, context.theme)
+                        setTextColor(context.getColorStateListCompat(R.color.popup_menu_item_text))
+                        background = context.getDrawableCompat(R.drawable.popup_menu_item_background)
                         setOnClickListener {
                             dismiss()
                             onItemSelected(item.itemId)
@@ -117,22 +118,28 @@ class ContextPopupMenu(context: Context, @MenuRes menuRes: Int, onItemSelected: 
 
 /**
  * 设置列表项长按后显示 [ContextPopupMenu]，弹窗出现在手指按下的位置
+ * @param recyclerView 当前列表
  * @param menuRes 菜单资源 ID
- * @param onItemSelected 菜单项被点击的回调，参数为菜单项 ID 和列表项位置
+ * @param onItemSelected 菜单项被点击的回调，参数为菜单项 ID 和当前条目
  */
-@SuppressLint("ClickableViewAccessibility")
-fun AdapterView<*>.setContextPopupMenu(@MenuRes menuRes: Int, onItemSelected: (itemId: Int, position: Int) -> Unit) {
+fun <E> RecyclerAdapterBuilder<E>.setContextPopupMenu(
+    recyclerView: RecyclerView,
+    @MenuRes menuRes: Int,
+    onItemSelected: (itemId: Int, entity: E) -> Unit
+) {
     var touchX = 0
     var touchY = 0
-    setOnTouchListener { _, event ->
-        if (event.actionMasked == MotionEvent.ACTION_DOWN) {
-            touchX = event.rawX.toInt()
-            touchY = event.rawY.toInt()
+    recyclerView.addOnItemTouchListener(object : RecyclerView.SimpleOnItemTouchListener() {
+        override fun onInterceptTouchEvent(rv: RecyclerView, event: MotionEvent): Boolean {
+            if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+                touchX = event.rawX.toInt()
+                touchY = event.rawY.toInt()
+            }
+            return false
         }
-        false
-    }
-    setOnItemLongClickListener { _, _, position, _ ->
-        ContextPopupMenu(context, menuRes) { onItemSelected(it, position) }.show(this, touchX, touchY)
+    })
+    onItemViewLongClick { itemView, entity, _ ->
+        ContextPopupMenu(itemView.context, menuRes) { onItemSelected(it, entity) }.show(itemView, touchX, touchY)
         true
     }
 }

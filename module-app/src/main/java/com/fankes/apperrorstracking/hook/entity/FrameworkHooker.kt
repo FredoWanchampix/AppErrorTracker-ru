@@ -50,16 +50,16 @@ import com.fankes.apperrorstracking.ui.activity.errors.AppErrorsDetailActivity
 import com.fankes.apperrorstracking.ui.activity.errors.AppErrorsDisplayActivity
 import com.fankes.apperrorstracking.utils.factory.appIconOf
 import com.fankes.apperrorstracking.utils.factory.appNameOf
-import com.fankes.apperrorstracking.utils.factory.drawableOf
 import com.fankes.apperrorstracking.utils.factory.isAppCanOpened
-import com.fankes.apperrorstracking.utils.factory.listOfPackages
 import com.fankes.apperrorstracking.utils.factory.openApp
 import com.fankes.apperrorstracking.utils.factory.pushNotify
 import com.fankes.apperrorstracking.utils.factory.toArrayList
 import com.fankes.apperrorstracking.utils.factory.toast
 import com.fankes.apperrorstracking.utils.tool.FrameworkTool
 import com.fankes.apperrorstracking.wrapper.BuildConfigWrapper
+import com.highcapable.betterandroid.system.extension.component.getInstalledPackagesOrNull
 import com.highcapable.betterandroid.system.extension.utils.AndroidVersion
+import com.highcapable.betterandroid.ui.extension.component.base.getDrawableCompat
 import com.highcapable.kavaref.KavaRef.Companion.resolve
 import com.highcapable.kavaref.extension.VariousClass
 import com.highcapable.yukihookapi.extension.kavaref.hook
@@ -103,11 +103,10 @@ object FrameworkHooker : YukiBaseHooker() {
 
     /**
      * APP 进程异常数据定义类
-     * @param errors [AppErrorsClass] 实例
      * @param proc [ProcessRecordClass] 实例
      * @param resultData [AppErrorDialog_DataClass] 实例 - 默认空
      */
-    private class AppErrorsProcessData(errors: Any?, proc: Any?, resultData: Any? = null) {
+    private class AppErrorsProcessData(proc: Any?, resultData: Any? = null) {
 
         /**
          * 获取当前包列表实例
@@ -316,7 +315,7 @@ object FrameworkHooker : YukiBaseHooker() {
             }
             onPushAppListData { filters ->
                 hostApplication?.let { context ->
-                    context.listOfPackages()
+                    (context.packageManager.getInstalledPackagesOrNull() ?: emptyList())
                         .filter { it.packageName.let { e -> e != "android" && e != BuildConfigWrapper.APPLICATION_ID } }
                         .let { info ->
                             arrayListOf<AppInfoBean>().apply {
@@ -377,7 +376,7 @@ object FrameworkHooker : YukiBaseHooker() {
                 channelName = module.resources.getString(R.string.app_name),
                 title = errorNotifyTitle,
                 content = module.resources.getString(R.string.app_errors_tip),
-                icon = IconCompat.createWithBitmap(module.resources.drawableOf(R.drawable.ic_notify).toBitmap()),
+                icon = IconCompat.createWithBitmap(module.resources.getDrawableCompat(R.drawable.ic_notify).toBitmap()),
                 largeIcon = context.appIconOf(packageName).toBitmap(),
                 color = 0xFFFF6200.toInt(),
                 intent = AppErrorsDetailActivity.intent(pid)
@@ -505,7 +504,7 @@ object FrameworkHooker : YukiBaseHooker() {
                         /** 当前错误数据 */
                         val resultData = lastArg().get()
                         // 创建 APP 进程异常数据类
-                        AppErrorsProcessData(instance, proc, resultData).handleShowAppErrorUi(context)
+                        AppErrorsProcessData(proc, resultData).handleShowAppErrorUi(context)
                     }
                 }
                 else -> {
@@ -522,15 +521,13 @@ object FrameworkHooker : YukiBaseHooker() {
                         /** 当前进程信息 */
                         val proc = AppErrorDialog_DataClass.resolve().optional().firstFieldOrNull { name = "proc" }?.of(resultData)?.get()
                         // 创建 APP 进程异常数据类
-                        AppErrorsProcessData(instance, proc, resultData).handleShowAppErrorUi(context)
+                        AppErrorsProcessData(proc, resultData).handleShowAppErrorUi(context)
                     }
                 }
             }
-            remember("handleAppCrashInActivityController-v1") {
-                firstMethodOrNull {
-                    name = "handleAppCrashInActivityController"
-                    returnType = Boolean::class
-                }?.self
+            firstMethodOrNull {
+                name = "handleAppCrashInActivityController"
+                returnType = Boolean::class
             }?.hook()?.after {
                 /** 当前实例 */
                 val context = hostApplication ?: firstFieldOrNull { name = "mContext" }?.of(instance)?.get<Context>() ?: return@after
@@ -540,7 +537,7 @@ object FrameworkHooker : YukiBaseHooker() {
                 /** 当前进程信息 */
                 val proc = firstArg().get() ?: return@after YLog.warn("Received but got null ProcessRecord")
                 // 创建 APP 进程异常数据类
-                AppErrorsProcessData(instance, proc).apply {
+                AppErrorsProcessData(proc).apply {
                     // 此时还未结束崩溃进程的 Activity - 在这里记录是否处于前台
                     if (hasVisibleActivities) foregroundCrashPids.add(pid) else foregroundCrashPids.remove(pid)
                     handleAppErrorsInfo(context, arg(1).get<ApplicationErrorReport.CrashInfo?>())

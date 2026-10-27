@@ -23,47 +23,15 @@ package com.fankes.apperrorstracking.ui.activity.base
 
 import android.app.ActivityManager
 import android.content.Intent
-import android.os.Build
 import android.os.Bundle
-import android.view.LayoutInflater
-import androidx.appcompat.app.AppCompatActivity
-import androidx.core.view.WindowCompat
 import androidx.viewbinding.ViewBinding
-import com.fankes.apperrorstracking.R
-import com.fankes.apperrorstracking.utils.factory.isNotSystemInDarkMode
 import com.fankes.apperrorstracking.utils.factory.toast
-import com.highcapable.betterandroid.ui.extension.component.base.getColorCompat
-import com.highcapable.kavaref.KavaRef.Companion.resolve
-import com.highcapable.kavaref.extension.genericSuperclassTypeArguments
-import com.highcapable.kavaref.extension.toClassOrNull
+import com.highcapable.betterandroid.ui.component.activity.AppBindingActivity
 
-abstract class BaseActivity<VB : ViewBinding> : AppCompatActivity() {
-
-    /** 获取绑定布局对象 */
-    lateinit var binding: VB
+abstract class BaseActivity<VB : ViewBinding> : AppBindingActivity<VB>() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val bindingClass = javaClass.genericSuperclassTypeArguments().firstOrNull()?.toClassOrNull()
-        binding = bindingClass?.resolve()?.optional()?.firstMethodOrNull {
-            name = "inflate"
-            parameters(LayoutInflater::class)
-        }?.invoke<VB>(layoutInflater) ?: error("binding failed")
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) binding.root.fitsSystemWindows = true
-        setContentView(binding.root)
-        // 隐藏系统的标题栏
-        supportActionBar?.hide()
-        // 初始化沉浸状态栏
-        WindowCompat.getInsetsController(window, window.decorView).apply {
-            isAppearanceLightStatusBars = isNotSystemInDarkMode
-            isAppearanceLightNavigationBars = isNotSystemInDarkMode
-        }
-        @Suppress("DEPRECATION")
-        resources.getColorCompat(R.color.colorThemeBackground, null).also {
-            window?.statusBarColor = it
-            window?.navigationBarColor = it
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) window?.navigationBarDividerColor = it
-        }
         // 装载子类
         onCreate()
     }

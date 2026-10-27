@@ -23,12 +23,12 @@
 
 package com.fankes.apperrorstracking.ui.activity.main
 
+import android.content.Context
 import android.os.Build
 import android.view.View
 import android.view.ViewGroup
 import androidx.core.view.isVisible
-import androidx.viewpager.widget.PagerAdapter
-import androidx.viewpager.widget.ViewPager
+import androidx.viewpager2.widget.ViewPager2
 import com.fankes.apperrorstracking.R
 import com.fankes.apperrorstracking.const.ModuleVersion
 import com.fankes.apperrorstracking.data.AppErrorsConfigData
@@ -52,8 +52,13 @@ import com.fankes.apperrorstracking.utils.factory.toast
 import com.fankes.apperrorstracking.utils.tool.FrameworkTool
 import com.fankes.apperrorstracking.utils.tool.GithubReleaseTool
 import com.fankes.projectpromote.ProjectPromote
+import com.highcapable.betterandroid.system.extension.utils.AndroidVersion
+import com.highcapable.betterandroid.ui.component.adapter.factory.bindAdapter
+import com.highcapable.betterandroid.ui.component.adapter.viewholder.delegate.base.ViewHolderDelegate
 import com.highcapable.betterandroid.ui.extension.component.base.getColorCompat
 import com.highcapable.betterandroid.ui.extension.component.runDelayed
+import com.highcapable.betterandroid.ui.extension.insets.factory.removeWindowInsetsListener
+import com.highcapable.betterandroid.ui.extension.view.walkThroughChildren
 import com.highcapable.yukihookapi.YukiHook
 import com.highcapable.yukihookapi.runtime.YukiHookRuntime
 import kotlinx.coroutines.Job
@@ -72,11 +77,12 @@ class MainActivity : BaseActivity<ActivityMainBinding>() {
         private const val COOLAPK_PROFILE_URL = "https://www.coolapk.com/u/876977"
         private const val COOLAPK_PACKAGE_NAME = "com.coolapk.market"
         private const val AFDIAN_URL = "https://afdian.com/a/fankes"
+        private const val BETTERANDROID_URL = "https://github.com/BetterAndroid/BetterAndroid"
         private const val YUKIHOOK_URL = "https://github.com/HighCapable/YukiHook"
         private const val KAVAREF_URL = "https://github.com/HighCapable/KavaRef"
 
         /** 系统版本 */
-        private val systemVersion = "${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}) ${Build.DISPLAY}"
+        private val systemVersion = "${AndroidVersion.name} (API ${AndroidVersion.code}) ${Build.DISPLAY}"
 
         /** 模块是否有效 */
         var isModuleValied = false
@@ -122,15 +128,30 @@ class MainActivity : BaseActivity<ActivityMainBinding>() {
 
     /** 初始化底栏和页面 (主页 | 配置 | 关于) */
     private fun initPager() {
+        // 根布局已由 SystemBarsController 处理边距，避免底栏重复追加导航栏高度
+        binding.mainBottomNav.removeWindowInsetsListener()
         val pages = listOf(homeBinding.root, configBinding.root, aboutBinding.root)
         val navIds = listOf(R.id.nav_home, R.id.nav_config, R.id.nav_about)
-        binding.mainViewPager.adapter = object : PagerAdapter() {
-            override fun getCount() = pages.size
-            override fun isViewFromObject(view: View, `object`: Any) = view === `object`
-            override fun instantiateItem(container: ViewGroup, position: Int) = pages[position].also { container.addView(it) }
-            override fun destroyItem(container: ViewGroup, position: Int, `object`: Any) = container.removeView(`object` as View)
+        // ViewPager2 不允许页面的布局动画影响父层级，否则滑动时可能抛出异常。
+        pages.forEach { page ->
+            page.walkThroughChildren().filterIsInstance<ViewGroup>().forEach { it.layoutTransition?.setAnimateParentHierarchy(false) }
         }
-        binding.mainViewPager.addOnPageChangeListener(object : ViewPager.SimpleOnPageChangeListener() {
+        // 每个页面使用独立类型并常驻，保留现有绑定和页面状态。
+        binding.mainViewPager.offscreenPageLimit = pages.lastIndex
+        binding.mainViewPager.bindAdapter<View> {
+            onBindData { pages }
+            onBindViewType { _, position -> position }
+            pages.forEachIndexed { index, page ->
+                onBindItemView(
+                    delegate = object : ViewHolderDelegate<View>() {
+                        override fun create(context: Context, parent: ViewGroup?) = page
+                        override fun getView(instance: View) = instance
+                    },
+                    viewType = index
+                )
+            }
+        }
+        binding.mainViewPager.registerOnPageChangeCallback(object : ViewPager2.OnPageChangeCallback() {
             override fun onPageSelected(position: Int) {
                 binding.mainBottomNav.selectedItemId = navIds[position]
             }
@@ -220,6 +241,7 @@ class MainActivity : BaseActivity<ActivityMainBinding>() {
         aboutBinding.linkQqChannel.setOnClickListener { openBrowser(url = QQ_CHANNEL_URL) }
         aboutBinding.linkFollowMe.setOnClickListener { openBrowser(url = COOLAPK_PROFILE_URL, packageName = COOLAPK_PACKAGE_NAME) }
         aboutBinding.linkSupportMe.setOnClickListener { openBrowser(url = AFDIAN_URL) }
+        aboutBinding.linkBetterandroid.setOnClickListener { openBrowser(url = BETTERANDROID_URL) }
         aboutBinding.linkYukihook.setOnClickListener { openBrowser(url = YUKIHOOK_URL) }
         aboutBinding.linkKavaref.setOnClickListener { openBrowser(url = KAVAREF_URL) }
     }

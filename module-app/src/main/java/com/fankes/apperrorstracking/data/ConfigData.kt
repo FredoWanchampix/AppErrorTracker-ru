@@ -24,7 +24,7 @@
 package com.fankes.apperrorstracking.data
 
 import android.content.Context
-import android.os.Build
+import com.highcapable.betterandroid.system.extension.utils.AndroidVersion
 import com.highcapable.yukihookapi.hook.factory.preferences
 import com.highcapable.yukihookapi.hook.log.YLog
 import com.highcapable.yukihookapi.hook.param.PackageParam
@@ -39,7 +39,7 @@ object ConfigData {
     val SHOW_DEVELOPER_NOTICE = PreferenceData("_show_developer_notice", true)
 
     /** 启用 Material 3 风格的错误对话框 */
-    val ENABLE_MATERIAL3_STYLE_APP_ERRORS_DIALOG = PreferenceData("_enable_material3_style_dialog", Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)
+    val ENABLE_MATERIAL3_STYLE_APP_ERRORS_DIALOG = PreferenceData("_enable_material3_style_dialog", AndroidVersion.isAtLeast(AndroidVersion.S))
 
     /** 仅对前台应用显示错误对话框 */
     val ENABLE_ONLY_SHOW_ERRORS_IN_FRONT = PreferenceData("_enable_only_show_errors_in_front", false)

@@ -31,11 +31,14 @@ import com.fankes.apperrorstracking.databinding.AdapterLoggerBinding
 import com.fankes.apperrorstracking.databinding.DiaLoggerFilterBinding
 import com.fankes.apperrorstracking.ui.activity.base.BaseActivity
 import com.fankes.apperrorstracking.ui.widget.setContextPopupMenu
-import com.fankes.apperrorstracking.utils.factory.bindAdapter
 import com.fankes.apperrorstracking.utils.factory.copyToClipboard
+import com.fankes.apperrorstracking.utils.factory.dp
 import com.fankes.apperrorstracking.utils.factory.showDialog
 import com.fankes.apperrorstracking.utils.factory.toUtcTime
 import com.fankes.apperrorstracking.utils.factory.toast
+import com.highcapable.betterandroid.ui.component.adapter.factory.bindAdapter
+import com.highcapable.betterandroid.ui.component.adapter.recycler.cosmetic.RecyclerCosmetic
+import com.highcapable.betterandroid.ui.component.adapter.recycler.factory.scrollToFirstPosition
 import com.highcapable.yukihookapi.hook.factory.systemDataChannel
 import com.highcapable.yukihookapi.hook.log.YLog
 import com.highcapable.yukihookapi.hook.log.data.YLogData
@@ -93,32 +96,43 @@ class LoggerActivity : BaseActivity<ActivitiyLoggerBinding>() {
         }
         // 设置列表元素和 Adapter
         binding.listView.apply {
-            bindAdapter {
-                onBindDatas { listData }
-                onBindViews<AdapterLoggerBinding> { binding, position ->
-                    listData[position].also { bean ->
-                        binding.priorityText.apply {
-                            text = bean.priority
-                            setBackgroundResource(
-                                when (bean.priority) {
-                                    "D" -> R.drawable.bg_logger_d_round
-                                    "I" -> R.drawable.bg_logger_i_round
-                                    "W" -> R.drawable.bg_logger_w_round
-                                    "E" -> R.drawable.bg_logger_e_round
-                                    else -> R.drawable.bg_logger_d_round
-                                }
-                            )
-                        }
-                        binding.messageText.text = bean.msg.format()
-                        binding.timeText.text = bean.timestamp.format()
-                        binding.throwableText.isVisible = bean.throwable != null
-                        binding.throwableText.text = bean.throwable?.toStackTrace() ?: ""
+            bindAdapter<YLogData>(RecyclerCosmetic.fromLinearVertical(context, rowSpacing = 5.dp(context))) {
+                onBindDiffer(
+                    areItemsTheSame = { oldItem, newItem ->
+                        oldItem.timestamp == newItem.timestamp && oldItem.tag == newItem.tag &&
+                            oldItem.packageName == newItem.packageName && oldItem.userId == newItem.userId &&
+                            oldItem.priority == newItem.priority && oldItem.msg == newItem.msg
+                    },
+                    areContentsTheSame = { oldItem, newItem -> oldItem.throwable?.toStackTrace() == newItem.throwable?.toStackTrace() }
+                )
+                onBindItemView<AdapterLoggerBinding> { binding, bean, _ ->
+                    binding.priorityText.apply {
+                        text = bean.priority
+                        setBackgroundResource(
+                            when (bean.priority) {
+                                "D" -> R.drawable.bg_logger_d_round
+                                "I" -> R.drawable.bg_logger_i_round
+                                "W" -> R.drawable.bg_logger_w_round
+                                "E" -> R.drawable.bg_logger_e_round
+                                else -> R.drawable.bg_logger_d_round
+                            }
+                        )
+                    }
+                    binding.messageText.text = bean.msg.format()
+                    binding.timeText.text = bean.timestamp.format()
+                    binding.throwableText.isVisible = bean.throwable != null
+                    binding.throwableText.text = bean.throwable?.toStackTrace() ?: ""
+                }
+                setContextPopupMenu(binding.listView, R.menu.menu_logger_action) { itemId, bean ->
+                    if (itemId == R.id.logger_copy)
+                        copyToClipboard(bean.let { e -> e.toString() + (e.throwable?.toStackTrace()?.let { t -> "\n$t" } ?: "") })
+                }
+            }.apply {
+                onChanged = {
+                    submitList(listData.toList()) {
+                        if (isDestroyed.not()) binding.listView.scrollToFirstPosition()
                     }
                 }
-            }.apply { onChanged = { notifyDataSetChanged() } }
-            setContextPopupMenu(R.menu.menu_logger_action) { itemId, position ->
-                if (itemId == R.id.logger_copy)
-                    copyToClipboard(listData[position].let { e -> e.toString() + (e.throwable?.toStackTrace()?.let { t -> "\n$t" } ?: "") })
             }
         }
     }
@@ -129,7 +143,6 @@ class LoggerActivity : BaseActivity<ActivitiyLoggerBinding>() {
             listData.clear()
             logData.takeIf { e -> e.isNotEmpty() }?.reversed()?.filter { filters.any { e -> it.priority == e } }?.forEach { e -> listData.add(e) }
             onChanged?.invoke()
-            binding.listView.post { binding.listView.setSelection(0) }
             binding.exportAllIcon.isVisible = listData.isNotEmpty()
             binding.listView.isVisible = listData.isNotEmpty()
             binding.listNoDataView.isVisible = listData.isEmpty()

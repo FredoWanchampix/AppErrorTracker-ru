@@ -23,47 +23,45 @@
 
 package com.fankes.apperrorstracking.utils.factory
 
+import android.annotation.SuppressLint
 import android.app.Activity
-import android.app.NotificationChannel
-import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
-import android.content.ClipData
-import android.content.ClipboardManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
-import android.content.pm.PackageManager.PackageInfoFlags
 import android.content.res.Configuration
-import android.content.res.Resources
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.drawable.Drawable
 import android.net.Uri
-import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.UserHandle
 import android.provider.Settings
 import android.view.View
 import android.widget.Toast
-import androidx.annotation.ColorRes
-import androidx.annotation.DrawableRes
-import androidx.core.app.NotificationCompat
-import androidx.core.content.getSystemService
-import androidx.core.content.pm.PackageInfoCompat
-import androidx.core.content.res.ResourcesCompat
 import androidx.core.graphics.drawable.IconCompat
 import androidx.core.net.toUri
 import com.fankes.apperrorstracking.R
 import com.fankes.apperrorstracking.wrapper.BuildConfigWrapper
 import com.google.android.material.snackbar.Snackbar
+import com.highcapable.betterandroid.system.extension.component.Intent
+import com.highcapable.betterandroid.system.extension.component.clipboardManager
+import com.highcapable.betterandroid.system.extension.component.copy
+import com.highcapable.betterandroid.system.extension.component.getPackageInfoOrNull
 import com.highcapable.betterandroid.system.extension.component.hasLaunchActivity
 import com.highcapable.betterandroid.system.extension.component.isComponentEnabled
 import com.highcapable.betterandroid.system.extension.component.primaryCpuAbi
+import com.highcapable.betterandroid.system.extension.component.versionCodeCompat
+import com.highcapable.betterandroid.ui.component.notification.factory.NotificationChannel
+import com.highcapable.betterandroid.ui.component.notification.factory.createNotification
+import com.highcapable.betterandroid.ui.component.notification.type.NotificationImportance
+import com.highcapable.betterandroid.ui.extension.component.base.getDrawableCompat
+import com.highcapable.betterandroid.ui.extension.view.toast
 import com.highcapable.kavaref.KavaRef.Companion.resolve
+import com.highcapable.kavaref.extension.classOf
 import com.highcapable.yukihookapi.hook.log.YLog
 import com.topjohnwu.superuser.Shell
 import java.math.RoundingMode
@@ -99,56 +97,12 @@ fun Number.dp(context: Context) = dpFloat(context).toInt()
 fun Number.dpFloat(context: Context) = toFloat() * context.resources.displayMetrics.density
 
 /**
- * 获取 [Drawable]
- * @param resId 属性资源 ID
- * @return [Drawable]
- */
-fun Resources.drawableOf(@DrawableRes resId: Int) = ResourcesCompat.getDrawable(this, resId, null) ?: error("Invalid resources")
-
-/**
- * 获取颜色
- * @param resId 属性资源 ID
- * @return [Int]
- */
-fun Resources.colorOf(@ColorRes resId: Int) = ResourcesCompat.getColor(this, resId, null)
-
-/**
- * 得到 APP 安装包信息 (兼容)
- * @param packageName APP 包名
- * @param flag [PackageInfoFlags]
- * @return [PackageInfo] or null
- */
-private fun Context.getPackageInfoCompat(packageName: String, flag: Number = 0) = runCatching {
-    @Suppress("DEPRECATION", "KotlinRedundantDiagnosticSuppress")
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU)
-        packageManager?.getPackageInfo(packageName, PackageInfoFlags.of(flag.toLong()))
-    else packageManager?.getPackageInfo(packageName, flag.toInt())
-}.getOrNull()
-
-/**
- * 得到 APP 版本号 (兼容 [PackageInfo.getLongVersionCode])
- * @return [Int]
- */
-private val PackageInfo.versionCodeCompat get() = PackageInfoCompat.getLongVersionCode(this)
-
-/**
- * 获取系统中全部已安装应用列表
- * @return [List]<[PackageInfo]>
- */
-fun Context.listOfPackages() = runCatching {
-    @Suppress("DEPRECATION", "KotlinRedundantDiagnosticSuppress")
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU)
-        packageManager?.getInstalledPackages(PackageInfoFlags.of(PackageManager.GET_CONFIGURATIONS.toLong()))
-    else packageManager?.getInstalledPackages(PackageManager.GET_CONFIGURATIONS)
-}.getOrNull() ?: emptyList()
-
-/**
  * 得到 APP 名称
  * @param packageName APP 包名 - 默认为当前 APP
  * @return [String] 无法获取时返回 ""
  */
 fun Context.appNameOf(packageName: String = getPackageName()) =
-    getPackageInfoCompat(packageName)?.applicationInfo?.loadLabel(packageManager)?.toString() ?: ""
+    packageManager.getPackageInfoOrNull(packageName)?.applicationInfo?.loadLabel(packageManager)?.toString() ?: ""
 
 /**
  * 得到 APP 版本信息与版本号
@@ -163,35 +117,35 @@ fun Context.appVersionBrandOf(packageName: String = getPackageName()) =
  * @param packageName APP 包名 - 默认为当前 APP
  * @return [String] 无法获取时返回 ""
  */
-fun Context.appVersionNameOf(packageName: String = getPackageName()) = getPackageInfoCompat(packageName)?.versionName ?: ""
+fun Context.appVersionNameOf(packageName: String = getPackageName()) = packageManager.getPackageInfoOrNull(packageName)?.versionName ?: ""
 
 /**
  * 得到 APP 版本号
  * @param packageName APP 包名 - 默认为当前 APP
  * @return [Long] 无法获取时返回 -1
  */
-fun Context.appVersionCodeOf(packageName: String = getPackageName()) = getPackageInfoCompat(packageName)?.versionCodeCompat ?: -1L
+fun Context.appVersionCodeOf(packageName: String = getPackageName()) = packageManager.getPackageInfoOrNull(packageName)?.versionCodeCompat ?: -1L
 
 /**
  * 得到 APP 目标 SDK 版本
  * @param packageName APP 包名 - 默认为当前 APP
  * @return [Int] 无法获取时返回 -1
  */
-fun Context.appTargetSdkOf(packageName: String = getPackageName()) = getPackageInfoCompat(packageName)?.applicationInfo?.targetSdkVersion ?: -1
+fun Context.appTargetSdkOf(packageName: String = getPackageName()) = packageManager.getPackageInfoOrNull(packageName)?.applicationInfo?.targetSdkVersion ?: -1
 
 /**
  * 得到 APP 最低 SDK 版本
  * @param packageName APP 包名 - 默认为当前 APP
  * @return [Int] 无法获取时返回 -1
  */
-fun Context.appMinSdkOf(packageName: String = getPackageName()) = getPackageInfoCompat(packageName)?.applicationInfo?.minSdkVersion ?: -1
+fun Context.appMinSdkOf(packageName: String = getPackageName()) = packageManager.getPackageInfoOrNull(packageName)?.applicationInfo?.minSdkVersion ?: -1
 
 /**
  * 获取 APP CPU ABI 名称
  * @param packageName APP 包名 - 默认为当前 APP
  * @return [String] 无法获取时返回 ""
  */
-fun Context.appCpuAbiOf(packageName: String = getPackageName()) = getPackageInfoCompat(packageName)?.applicationInfo?.primaryCpuAbi ?: ""
+fun Context.appCpuAbiOf(packageName: String = getPackageName()) = packageManager.getPackageInfoOrNull(packageName)?.applicationInfo?.primaryCpuAbi ?: ""
 
 /**
  * 得到 APP 图标
@@ -199,7 +153,7 @@ fun Context.appCpuAbiOf(packageName: String = getPackageName()) = getPackageInfo
  * @return [Drawable] 无发获取时返回 [R.drawable.ic_android]
  */
 fun Context.appIconOf(packageName: String = getPackageName()) =
-    getPackageInfoCompat(packageName)?.applicationInfo?.loadIcon(packageManager) ?: resources.drawableOf(R.drawable.ic_android)
+    packageManager.getPackageInfoOrNull(packageName)?.applicationInfo?.loadIcon(packageManager) ?: resources.getDrawableCompat(R.drawable.ic_android)
 
 /**
  * [List]<[T]> 转换为 [ArrayList]<[T]>
@@ -270,7 +224,7 @@ fun Context.toast(msg: String) {
     // 系统进程中调用此方法的线程可能没有 Looper (例如 Binder 线程)，直接创建 Toast 会失败，需要切换到主线程
     Handler(Looper.getMainLooper()).post {
         runCatching {
-            Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
+            toast(msg, allowBackground = true)
         }.onFailure { YLog.warn(msg = msg, e = it) }
     }
 }
@@ -301,21 +255,22 @@ fun Context.snake(msg: String, actionText: String = "", callback: () -> Unit = {
  * @param color 颜色
  * @param intent [Intent]
  */
+@SuppressLint("MissingPermission")
 fun Context.pushNotify(channelId: String, channelName: String, title: String, content: String, icon: IconCompat, largeIcon: Bitmap?, color: Int, intent: Intent) {
-    getSystemService<NotificationManager>()?.apply {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
-            createNotificationChannel(NotificationChannel(channelId, channelName, NotificationManager.IMPORTANCE_HIGH))
-        notify((0..999).random(), NotificationCompat.Builder(this@pushNotify, channelId).apply {
-            this.color = color
-            setAutoCancel(true)
-            setContentTitle(title)
-            setContentText(content)
-            setSmallIcon(icon)
-            setLargeIcon(largeIcon)
-            setContentIntent(PendingIntent.getActivity(this@pushNotify, (0..999).random(), intent, PendingIntent.FLAG_IMMUTABLE))
-            setDefaults(NotificationCompat.DEFAULT_ALL)
-        }.build())
-    }
+    // 此方法运行在 system_server 中，系统进程无需申请通知权限
+    createNotification(
+        channel = NotificationChannel(channelId, importance = NotificationImportance.HIGH) {
+            name = channelName
+        }
+    ) {
+        this.color = color
+        isAutoCancel = true
+        contentTitle = title
+        contentText = content
+        smallIcon = icon
+        largeIconBitmap = largeIcon
+        contentIntent = PendingIntent.getActivity(this@pushNotify, (0..999).random(), intent, PendingIntent.FLAG_IMMUTABLE)
+    }.post((0..999).random())
 }
 
 /**
@@ -326,21 +281,21 @@ fun Context.pushNotify(channelId: String, channelName: String, title: String, co
  * @param initiate [Intent] 方法体
  */
 inline fun <reified T : Activity> Context.navigate(isOutSide: Boolean = false, initiate: Intent.() -> Unit = {}) = runCatching {
-    startActivity((if (isOutSide) Intent() else Intent(if (this is Service) applicationContext else this, T::class.java)).apply {
+    startActivity((if (isOutSide) Intent() else Intent<T>(if (this is Service) applicationContext else this)).apply {
         flags = if (this@navigate !is Activity) Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
         else Intent.FLAG_ACTIVITY_NEW_TASK
-        if (isOutSide) component = ComponentName(BuildConfigWrapper.APPLICATION_ID, T::class.java.name)
+        if (isOutSide) component = ComponentName(BuildConfigWrapper.APPLICATION_ID, classOf<T>().name)
         initiate(this)
     })
-}.onFailure { toast(msg = "Start ${T::class.java.name} failed") }
+}.onFailure { toast(msg = "Start ${classOf<T>().name} failed") }
 
 /**
  * 复制到剪贴板
  * @param content 要复制的文本
  */
 fun Context.copyToClipboard(content: String) = runCatching {
-    (getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).apply {
-        setPrimaryClip(ClipData.newPlainText(null, content))
+    clipboardManager.apply {
+        copy(content)
         (primaryClip?.getItemAt(0)?.text ?: "").also {
             if (it != content) toast(getString(R.string.copy_fail)) else toast(getString(R.string.copied))
         }

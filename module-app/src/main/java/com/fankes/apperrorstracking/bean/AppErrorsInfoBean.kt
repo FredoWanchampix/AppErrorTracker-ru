@@ -34,6 +34,7 @@ import com.fankes.apperrorstracking.utils.factory.appVersionNameOf
 import com.fankes.apperrorstracking.utils.factory.difference
 import com.fankes.apperrorstracking.utils.factory.toUtcTime
 import com.google.gson.annotations.SerializedName
+import com.highcapable.betterandroid.system.extension.utils.AndroidVersion
 import java.io.Serializable
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -237,8 +238,8 @@ data class AppErrorsInfoBean(
           [Device Brand]: ${Build.BRAND.by(sDeviceBrand)}
           [Device Model]: ${Build.MODEL.by(sDeviceModel)}
           [Display]: ${Build.DISPLAY.by(sDisplay)}
-          [Android Version]: ${Build.VERSION.RELEASE}
-          [Android API Level]: ${Build.VERSION.SDK_INT}
+          [Android Version]: ${AndroidVersion.name}
+          [Android API Level]: ${AndroidVersion.code}
           [System Locale]: ${Locale.getDefault()}
           [Process ID]: $pid
           [User ID]: $userId

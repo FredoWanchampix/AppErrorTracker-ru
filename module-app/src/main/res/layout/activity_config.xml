@@ -123,14 +123,11 @@
             android:textSize="17sp"
             android:visibility="gone" />
 
-        <ListView
+        <androidx.recyclerview.widget.RecyclerView
             android:id="@+id/list_view"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:divider="@color/trans"
-            android:dividerHeight="10dp"
             android:fadingEdgeLength="10dp"
-            android:listSelector="@color/trans"
             android:paddingLeft="15dp"
             android:paddingRight="15dp"
             android:paddingBottom="5dp"

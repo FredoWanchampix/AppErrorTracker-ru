@@ -21,7 +21,6 @@
  */
 package com.fankes.apperrorstracking.utils.tool
 
-import android.app.Activity
 import android.content.Context
 import android.icu.text.SimpleDateFormat
 import android.icu.util.Calendar
@@ -29,6 +28,7 @@ import android.icu.util.TimeZone
 import com.fankes.apperrorstracking.R
 import com.fankes.apperrorstracking.utils.factory.openBrowser
 import com.fankes.apperrorstracking.utils.factory.showDialog
+import com.highcapable.betterandroid.ui.extension.component.hostActivity
 import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.OkHttpClient
@@ -79,7 +79,7 @@ object GithubReleaseTool {
                             confirmButton(context.getString(R.string.update_now)) { context.openBrowser(htmlUrl) }
                             cancelButton()
                         }
-                        if (name != version) (context as? Activity?)?.runOnUiThread {
+                        if (name != version) context.hostActivity?.runOnUiThread {
                             showUpdate()
                             result(name) { showUpdate() }
                         }

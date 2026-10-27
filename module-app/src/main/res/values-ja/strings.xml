@@ -178,6 +178,7 @@
   <string name="about_afdian">Afdian</string>
   <string name="about_afdian_desc">Afdian で支援する</string>
   <string name="about_group_built_with">使用しているプロジェクト</string>
+  <string name="about_betterandroid_desc">Android のためのより便利なツール拡張を作成します</string>
   <string name="about_yukihook_desc">モダンな Hook API と Xposed モジュールのソリューション</string>
   <string name="about_kavaref_desc">Kotlin で実装されたモダンな Java リフレクション</string>
   <string name="about_copyright">無断転載・改変・複製を禁じます</string>

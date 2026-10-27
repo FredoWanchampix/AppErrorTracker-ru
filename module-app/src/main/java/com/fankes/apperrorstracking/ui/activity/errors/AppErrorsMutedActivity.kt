@@ -31,9 +31,9 @@ import com.fankes.apperrorstracking.databinding.AdapterAppErrorsMutedBinding
 import com.fankes.apperrorstracking.ui.activity.base.BaseActivity
 import com.fankes.apperrorstracking.utils.factory.appIconOf
 import com.fankes.apperrorstracking.utils.factory.appNameOf
-import com.fankes.apperrorstracking.utils.factory.bindAdapter
 import com.fankes.apperrorstracking.utils.factory.showDialog
 import com.fankes.apperrorstracking.utils.tool.FrameworkTool
+import com.highcapable.betterandroid.ui.component.adapter.factory.bindAdapter
 
 class AppErrorsMutedActivity : BaseActivity<ActivityAppErrorsMutedBinding>() {
 
@@ -54,20 +54,21 @@ class AppErrorsMutedActivity : BaseActivity<ActivityAppErrorsMutedBinding>() {
             }
         }
         // 设置列表元素和 Adapter
-        binding.listView.bindAdapter {
-            onBindDatas { listData }
-            onBindViews<AdapterAppErrorsMutedBinding> { binding, position ->
-                listData[position].also { bean ->
-                    binding.appIcon.setImageDrawable(appIconOf(bean.packageName))
-                    binding.appNameText.text = appNameOf(bean.packageName).ifBlank { bean.packageName }
-                    binding.muteTypeText.text = when (bean.type) {
-                        MutedErrorsAppBean.MuteType.UNTIL_UNLOCKS -> getString(R.string.mute_if_unlock)
-                        MutedErrorsAppBean.MuteType.UNTIL_REBOOTS -> getString(R.string.mute_if_restart)
-                    }
-                    binding.unmuteButton.setOnClickListener { FrameworkTool.unmuteErrorsApp(context, bean) { refreshData() } }
+        binding.listView.bindAdapter<MutedErrorsAppBean> {
+            onBindDiffer(
+                areItemsTheSame = { oldItem, newItem -> oldItem.packageName == newItem.packageName },
+                areContentsTheSame = { oldItem, newItem -> oldItem == newItem }
+            )
+            onBindItemView<AdapterAppErrorsMutedBinding> { binding, bean, _ ->
+                binding.appIcon.setImageDrawable(appIconOf(bean.packageName))
+                binding.appNameText.text = appNameOf(bean.packageName).ifBlank { bean.packageName }
+                binding.muteTypeText.text = when (bean.type) {
+                    MutedErrorsAppBean.MuteType.UNTIL_UNLOCKS -> getString(R.string.mute_if_unlock)
+                    MutedErrorsAppBean.MuteType.UNTIL_REBOOTS -> getString(R.string.mute_if_restart)
                 }
+                binding.unmuteButton.setOnClickListener { FrameworkTool.unmuteErrorsApp(this@AppErrorsMutedActivity, bean) { refreshData() } }
             }
-        }.apply { onChanged = { notifyDataSetChanged() } }
+        }.apply { onChanged = { submitList(listData.map { it.copy() }) } }
     }
 
     /** 更新列表数据 */

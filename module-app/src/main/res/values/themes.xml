@@ -1,6 +1,6 @@
 <resources>
     <!-- Base application theme. -->
-    <style name="Theme.AppErrorsTracking" parent="Theme.Material3.DayNight">
+    <style name="Theme.AppErrorsTracking" parent="Theme.Material3.DayNight.NoActionBar">
         <!-- Primary brand color. -->
         <item name="colorPrimary">@color/colorPrimaryAccent</item>
         <item name="colorPrimaryVariant">@color/colorPrimaryAccent</item>
@@ -28,7 +28,7 @@
     </style>
 
     <!-- Translucent application theme. -->
-    <style name="Theme.AppErrorsTracking.Translucent" parent="Theme.MaterialComponents.DayNight">
+    <style name="Theme.AppErrorsTracking.Translucent" parent="Theme.MaterialComponents.DayNight.NoActionBar">
         <item name="android:background">@android:color/transparent</item>
         <item name="android:windowBackground">@android:color/transparent</item>
         <item name="android:windowContentOverlay">@android:color/transparent</item>
@@ -39,7 +39,7 @@
     </style>
 
     <!-- Translucent Material 3 dynamic colors application theme. -->
-    <style name="Theme.AppErrorsTracking.Translucent.Material3" parent="Theme.Material3.DynamicColors.DayNight">
+    <style name="Theme.AppErrorsTracking.Translucent.Material3" parent="Theme.Material3.DynamicColors.DayNight.NoActionBar">
         <item name="android:background">@android:color/transparent</item>
         <item name="android:windowBackground">@android:color/transparent</item>
         <item name="android:windowContentOverlay">@android:color/transparent</item>
