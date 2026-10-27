@@ -246,6 +246,8 @@ data class AppErrorReportBean(
 
     /**
      * 获取运行环境信息
+     *
+     * 不显示应用包名时，异常堆栈中匹配到的包名也会被隐去
      * @param sDeviceBrand
      * @param sDeviceModel
      * @param sDisplay
@@ -275,7 +277,7 @@ data class AppErrorReportBean(
           [Error Type]: ${if (isNativeCrash) "Native" else "JVM"}
           [Crash Time]: $utcTime
           [Stack Trace]:
-        """.trimIndent() + "\n$stackTrace"
+        """.trimIndent() + "\n${if (sPackageName || packageName.isBlank()) stackTrace else stackTrace.replace(packageName, "***")}"
 
     /**
      * 判断字符串是否需要显示
