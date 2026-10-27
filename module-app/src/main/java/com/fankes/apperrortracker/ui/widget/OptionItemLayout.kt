@@ -36,7 +36,7 @@ import com.highcapable.betterandroid.ui.extension.view.textColor
 /**
  * 可整体点击选中的选项条目，左侧始终显示对钩，选中时对钩变白并显示背景色
  *
- * 选项之间的单选关系由使用者自行维护
+ * 设置 multiple 后为多选条目，点击时自行切换选中状态，否则选项之间的单选关系由使用者自行维护
  */
 class OptionItemLayout(context: Context, attrs: AttributeSet?) : LinearLayout(context, attrs), DisplayDensity {
 
@@ -72,10 +72,16 @@ class OptionItemLayout(context: Context, attrs: AttributeSet?) : LinearLayout(co
         isClickable = true
         addView(checkIcon, LayoutParams(20.dp, 20.dp).apply { marginEnd = 10.dp })
         addView(textView, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
-        context.obtainStyledAttributes(attrs, intArrayOf(android.R.attr.text)).also {
-            text = it.getText(0)
+        context.obtainStyledAttributes(attrs, R.styleable.OptionItemLayout).also {
+            text = it.getText(R.styleable.OptionItemLayout_android_text)
+            isChecked = it.getBoolean(R.styleable.OptionItemLayout_android_checked, false)
+            if (it.getBoolean(R.styleable.OptionItemLayout_multiple, false)) setOnClickListener { isChecked = isChecked.not() }
             it.recycle()
         }
-        isChecked = false
+    }
+
+    override fun setEnabled(enabled: Boolean) {
+        super.setEnabled(enabled)
+        alpha = if (enabled) 1f else 0.5f
     }
 }
