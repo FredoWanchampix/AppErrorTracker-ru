@@ -23,7 +23,7 @@ package com.fankes.apperrortracker.data
 
 import android.content.Context
 import android.provider.Settings
-import com.fankes.apperrortracker.bean.AppErrorsInfoBean
+import com.fankes.apperrortracker.bean.AppErrorReportBean
 import com.fankes.apperrortracker.utils.factory.appCpuAbiOf
 import com.fankes.apperrortracker.utils.factory.appVersionCodeOf
 import com.fankes.apperrortracker.utils.factory.appVersionNameOf
@@ -34,13 +34,16 @@ import java.io.File
 import java.util.concurrent.CopyOnWriteArrayList
 
 /**
- *  [AppErrorsInfoBean] 存储控制类
+ *  [AppErrorReportBean] 存储控制类
  */
 @Suppress("StaticFieldLeak")
 object AppErrorsRecordData {
 
     /** 异常记录数据文件目录路径 */
-    private const val FOLDER_PATH = "/data/misc/app_errors_records/"
+    private const val FOLDER_PATH = "/data/system/app_error_tracker/error_reports/"
+
+    /** 旧版异常记录数据文件目录路径 */
+    private const val OLD_FOLDER_PATH = "/data/misc/app_errors_records/"
 
     /** 当前实例 */
     private var context: Context? = null
@@ -49,16 +52,16 @@ object AppErrorsRecordData {
      * 获取当前异常记录数据目录
      * @return [File]
      */
-    private val errorsInfoDataFolder by lazy { File(FOLDER_PATH) }
+    private val errorReportsDataFolder by lazy { File(FOLDER_PATH) }
 
     /**
      * 获取当前全部异常记录数据文件
      * @return [List]<[File]>
      */
-    private val errorsInfoDataFiles get() = errorsInfoDataFolder.listFiles()?.sortedByDescending { it.lastModified() } ?: emptyList()
+    private val errorReportsDataFiles get() = errorReportsDataFolder.listFiles()?.sortedByDescending { it.lastModified() } ?: emptyList()
 
     /** 已记录的全部 APP 异常信息数组 */
-    var allData = CopyOnWriteArrayList<AppErrorsInfoBean>()
+    var allData = CopyOnWriteArrayList<AppErrorReportBean>()
 
     /**
      * 初始化存储控制类
@@ -66,33 +69,48 @@ object AppErrorsRecordData {
      */
     fun init(context: Context) {
         this.context = context
+        migrateOldDataDirectory()
         initializeDataDirectory()
         allData = readAllDataFromFiles()
+    }
+
+    /** 将旧版异常记录数据目录迁移到新目录 - 新目录已存在时不处理 */
+    private fun migrateOldDataDirectory() {
+        val oldFolder = File(OLD_FOLDER_PATH)
+        if (oldFolder.isDirectory.not() || errorReportsDataFolder.exists()) return
+        runCatching {
+            errorReportsDataFolder.parentFile?.mkdirs()
+            if (oldFolder.renameTo(errorReportsDataFolder).not()) {
+                oldFolder.copyRecursively(errorReportsDataFolder)
+                oldFolder.deleteRecursively()
+            }
+            YLog.info("Migrated error reports from \"$OLD_FOLDER_PATH\" to \"$FOLDER_PATH\"")
+        }.onFailure { YLog.error("Can't migrate error reports from \"$OLD_FOLDER_PATH\" to \"$FOLDER_PATH\"", it) }
     }
 
     /** 初始化异常记录数据目录 */
     private fun initializeDataDirectory() {
         runCatching {
-            errorsInfoDataFolder.also { if (it.exists().not() || it.isFile) it.apply { delete(); mkdirs() } }
+            errorReportsDataFolder.also { if (it.exists().not() || it.isFile) it.apply { delete(); mkdirs() } }
         }.onFailure {
-            YLog.error("Can't create directory \"$FOLDER_PATH\", there will be problems with the app errors records function", it)
+            YLog.error("Can't create directory \"$FOLDER_PATH\", there will be problems with the error reports function", it)
         }
     }
 
     /**
      * 获取旧版异常记录数据并自动转换到新版
-     * @return [ArrayList]<[AppErrorsInfoBean]> or null
+     * @return [ArrayList]<[AppErrorReportBean]> or null
      */
     private fun copyOldDataFromResolverString() = context?.let {
         val keyName = "app_errors_data"
         runCatching {
             Settings.Secure.getString(it.contentResolver, keyName)
-                ?.toEntityOrNull<CopyOnWriteArrayList<AppErrorsInfoBean>>()
+                ?.toEntityOrNull<CopyOnWriteArrayList<AppErrorReportBean>>()
                 ?.onEach { e ->
                     e.cpuAbi = it.appCpuAbiOf(e.packageName)
                     e.versionName = it.appVersionNameOf(e.packageName).ifBlank { "unknown" }
                     e.versionCode = it.appVersionCodeOf(e.packageName)
-                    e.toJsonOrNull()?.also { json -> File(errorsInfoDataFolder.absolutePath, e.jsonFileName).writeText(json) }
+                    e.toJsonOrNull()?.also { json -> File(errorReportsDataFolder.absolutePath, e.jsonFileName).writeText(json) }
                 }.let { result ->
                     if (result != null) {
                         Settings.Secure.putString(it.contentResolver, keyName, "")
@@ -104,34 +122,34 @@ object AppErrorsRecordData {
 
     /**
      * 从文件获取全部异常记录数据
-     * @return [ArrayList]<[AppErrorsInfoBean]>
+     * @return [ArrayList]<[AppErrorReportBean]>
      */
-    private fun readAllDataFromFiles() = copyOldDataFromResolverString() ?: CopyOnWriteArrayList<AppErrorsInfoBean>().apply {
-        errorsInfoDataFiles.takeIf { it.isNotEmpty() }?.forEach { it.readText().toEntityOrNull<AppErrorsInfoBean>()?.let { e -> add(e) } }
+    private fun readAllDataFromFiles() = copyOldDataFromResolverString() ?: CopyOnWriteArrayList<AppErrorReportBean>().apply {
+        errorReportsDataFiles.takeIf { it.isNotEmpty() }?.forEach { it.readText().toEntityOrNull<AppErrorReportBean>()?.let { e -> add(e) } }
     }
 
     /**
      * 添加新的异常记录数据
-     * @param bean [AppErrorsInfoBean] 实例
+     * @param bean [AppErrorReportBean] 实例
      */
-    fun add(bean: AppErrorsInfoBean) {
+    fun add(bean: AppErrorReportBean) {
         allData.add(0, bean)
-        bean.toJsonOrNull()?.runCatching { File(errorsInfoDataFolder.absolutePath, bean.jsonFileName).writeText(this) }
+        bean.toJsonOrNull()?.runCatching { File(errorReportsDataFolder.absolutePath, bean.jsonFileName).writeText(this) }
     }
 
     /**
      * 移除指定的异常记录数据
-     * @param bean [AppErrorsInfoBean] 实例
+     * @param bean [AppErrorReportBean] 实例
      */
-    fun remove(bean: AppErrorsInfoBean) {
+    fun remove(bean: AppErrorReportBean) {
         allData.remove(bean)
-        runCatching { File(errorsInfoDataFolder.absolutePath, bean.jsonFileName).delete() }
+        runCatching { File(errorReportsDataFolder.absolutePath, bean.jsonFileName).delete() }
     }
 
     /** 清除全部异常记录数据 */
     fun clearAll() {
         allData.clear()
-        runCatching { errorsInfoDataFolder.deleteRecursively() }
+        runCatching { errorReportsDataFolder.deleteRecursively() }
         initializeDataDirectory()
     }
 }

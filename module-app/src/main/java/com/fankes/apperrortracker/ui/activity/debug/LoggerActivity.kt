@@ -24,8 +24,11 @@
 package com.fankes.apperrortracker.ui.activity.debug
 
 import android.content.Intent
+import android.os.Handler
+import android.os.Looper
 import androidx.core.view.isVisible
 import com.fankes.apperrortracker.R
+import com.fankes.apperrortracker.bean.DebugLogBean
 import com.fankes.apperrortracker.databinding.ActivitiyLoggerBinding
 import com.fankes.apperrortracker.databinding.AdapterLoggerBinding
 import com.fankes.apperrortracker.databinding.DiaLoggerFilterBinding
@@ -35,14 +38,10 @@ import com.fankes.apperrortracker.utils.factory.copyToClipboard
 import com.fankes.apperrortracker.utils.factory.showDialog
 import com.fankes.apperrortracker.utils.factory.toUtcTime
 import com.fankes.apperrortracker.utils.factory.toast
+import com.fankes.apperrortracker.utils.tool.FrameworkTool
 import com.highcapable.betterandroid.ui.component.adapter.factory.bindAdapter
 import com.highcapable.betterandroid.ui.component.adapter.recycler.cosmetic.RecyclerCosmetic
 import com.highcapable.betterandroid.ui.component.adapter.recycler.factory.scrollToFirstPosition
-import com.highcapable.yukihookapi.hook.factory.systemDataChannel
-import com.highcapable.yukihookapi.hook.log.YLog
-import com.highcapable.yukihookapi.hook.log.data.YLogData
-import java.io.ByteArrayOutputStream
-import java.io.PrintStream
 import java.text.SimpleDateFormat
 import java.util.Date
 
@@ -52,20 +51,36 @@ class LoggerActivity : BaseActivity<ActivitiyLoggerBinding>() {
 
         /** 请求保存文件回调标识 */
         private const val WRITE_REQUEST_CODE = 0
+
+        /** 自动刷新间隔时间 */
+        private const val AUTO_REFRESH_INTERVAL_MS = 5000L
     }
 
     /** 回调适配器改变 */
-    private var onChanged: (() -> Unit)? = null
+    private var onChanged: ((isScrollToFirst: Boolean) -> Unit)? = null
 
     /** 过滤条件 */
     private var filters = arrayListOf("D", "I", "W", "E")
 
+    /** 当前显示的调试日志数据 */
+    private val listData = mutableListOf<DebugLogBean>()
+
     /** 全部的调试日志数据 */
-    private val listData = mutableListOf<YLogData>()
+    private val allData = mutableListOf<DebugLogBean>()
+
+    private val mainHandler = Handler(Looper.getMainLooper())
+
+    /** 自动刷新任务 */
+    private val autoRefreshTask = object : Runnable {
+        override fun run() {
+            refreshData(isScrollToFirst = false)
+            mainHandler.postDelayed(this, AUTO_REFRESH_INTERVAL_MS)
+        }
+    }
 
     override fun onCreate() {
         binding.titleBackIcon.setOnClickListener { finish() }
-        binding.refreshIcon.setOnClickListener { refreshData() }
+        binding.swipeRefreshLayout.setOnRefreshListener { refreshData() }
         binding.filterIcon.setOnClickListener {
             showDialog<DiaLoggerFilterBinding> {
                 title = getString(R.string.filter_by_condition)
@@ -84,25 +99,38 @@ class LoggerActivity : BaseActivity<ActivitiyLoggerBinding>() {
                 cancelButton()
             }
         }
+        binding.clearAllIcon.setOnClickListener {
+            showDialog {
+                title = getString(R.string.notice)
+                msg = getString(R.string.are_you_sure_clear_logs)
+                confirmButton {
+                    FrameworkTool.clearDebugLogData(context) {
+                        refreshData()
+                        toast(getString(R.string.all_logs_clear_success))
+                    }
+                }
+                cancelButton()
+            }
+        }
         binding.exportAllIcon.setOnClickListener {
             runCatching {
                 startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
                     addCategory(Intent.CATEGORY_OPENABLE)
                     type = "*/application"
-                    putExtra(Intent.EXTRA_TITLE, "app_errors_tracking_${System.currentTimeMillis().toUtcTime()}.log")
+                    putExtra(Intent.EXTRA_TITLE, "app_error_tracker_${System.currentTimeMillis().toUtcTime()}.log")
                 }, WRITE_REQUEST_CODE)
             }.onFailure { toast(msg = "Start Android SAF failed") }
         }
         // 设置列表元素和 Adapter
         binding.listView.apply {
-            bindAdapter<YLogData>(RecyclerCosmetic.fromLinearVertical(context, rowSpacing = 5.dp)) {
+            bindAdapter<DebugLogBean>(RecyclerCosmetic.fromLinearVertical(context, rowSpacing = 5.dp)) {
                 onBindDiffer(
                     areItemsTheSame = { oldItem, newItem ->
                         oldItem.timestamp == newItem.timestamp && oldItem.tag == newItem.tag &&
                             oldItem.packageName == newItem.packageName && oldItem.userId == newItem.userId &&
                             oldItem.priority == newItem.priority && oldItem.msg == newItem.msg
                     },
-                    areContentsTheSame = { oldItem, newItem -> oldItem.throwable?.toStackTrace() == newItem.throwable?.toStackTrace() }
+                    areContentsTheSame = { oldItem, newItem -> oldItem.stackTrace == newItem.stackTrace }
                 )
                 onBindItemView<AdapterLoggerBinding> { binding, bean, _ ->
                     binding.priorityText.apply {
@@ -119,31 +147,38 @@ class LoggerActivity : BaseActivity<ActivitiyLoggerBinding>() {
                     }
                     binding.messageText.text = bean.msg.format()
                     binding.timeText.text = bean.timestamp.format()
-                    binding.throwableText.isVisible = bean.throwable != null
-                    binding.throwableText.text = bean.throwable?.toStackTrace() ?: ""
+                    binding.throwableText.isVisible = bean.stackTrace.isNotBlank()
+                    binding.throwableText.text = bean.stackTrace
                 }
                 setContextPopupMenu(binding.listView, R.menu.menu_logger_action) { itemId, bean ->
                     if (itemId == R.id.logger_copy)
-                        copyToClipboard(bean.let { e -> e.toString() + (e.throwable?.toStackTrace()?.let { t -> "\n$t" } ?: "") })
+                        copyToClipboard(bean.let { e -> e.toString() + (e.stackTrace.takeIf { t -> t.isNotBlank() }?.let { t -> "\n$t" } ?: "") })
                 }
             }.apply {
-                onChanged = {
+                onChanged = { isScrollToFirst ->
                     submitList(listData.toList()) {
-                        if (isDestroyed.not()) binding.listView.scrollToFirstPosition()
+                        if (isScrollToFirst && isDestroyed.not()) binding.listView.scrollToFirstPosition()
                     }
                 }
             }
         }
     }
 
-    /** 更新列表数据 */
-    private fun refreshData() {
-        systemDataChannel().obtainLoggerInMemoryData { logData ->
+    /**
+     * 更新列表数据
+     * @param isScrollToFirst 更新后是否滚动到列表顶部 - 默认是
+     */
+    private fun refreshData(isScrollToFirst: Boolean = true) {
+        FrameworkTool.fetchDebugLogData(context = this) { logData ->
+            if (isDestroyed) return@fetchDebugLogData
+            allData.clear()
+            allData.addAll(logData.reversed())
             listData.clear()
-            logData.takeIf { e -> e.isNotEmpty() }?.reversed()?.filter { filters.any { e -> it.priority == e } }?.forEach { e -> listData.add(e) }
-            onChanged?.invoke()
+            allData.filter { filters.any { e -> it.priority == e } }.forEach { listData.add(it) }
+            onChanged?.invoke(isScrollToFirst)
+            binding.swipeRefreshLayout.isRefreshing = false
+            binding.clearAllIcon.isVisible = allData.isNotEmpty()
             binding.exportAllIcon.isVisible = listData.isNotEmpty()
-            binding.listView.isVisible = listData.isNotEmpty()
             binding.listNoDataView.isVisible = listData.isEmpty()
             binding.listNoDataView.text = if (filters.size < 4)
                 getString(R.string.no_list_result)
@@ -163,17 +198,11 @@ class LoggerActivity : BaseActivity<ActivitiyLoggerBinding>() {
      */
     private fun String.format() = replace("--", "\n--")
 
-    /**
-     * 获取完整的异常堆栈内容
-     * @return [String]
-     */
-    private fun Throwable.toStackTrace() = ByteArrayOutputStream().also { printStackTrace(PrintStream(it)) }.toString().trim()
-
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode == WRITE_REQUEST_CODE && resultCode == RESULT_OK) runCatching {
             data?.data?.let {
-                contentResolver?.openOutputStream(it)?.apply { write(YLog.contents(listData).toByteArray()) }?.close()
+                contentResolver?.openOutputStream(it)?.apply { write(listData.joinToString("") { e -> e.contents() }.toByteArray()) }?.close()
                 toast(getString(R.string.export_all_logs_success))
             } ?: toast(getString(R.string.export_all_logs_fail))
         }.onFailure { toast(getString(R.string.export_all_logs_fail)) }
@@ -181,7 +210,12 @@ class LoggerActivity : BaseActivity<ActivitiyLoggerBinding>() {
 
     override fun onResume() {
         super.onResume()
-        // 执行更新
-        refreshData()
+        // 执行更新并开始定时自动刷新
+        mainHandler.post(autoRefreshTask)
+    }
+
+    override fun onPause() {
+        super.onPause()
+        mainHandler.removeCallbacks(autoRefreshTask)
     }
 }

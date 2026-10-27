@@ -26,7 +26,7 @@ package com.fankes.apperrortracker.ui.activity.errors
 import android.content.Intent
 import androidx.core.view.isVisible
 import com.fankes.apperrortracker.R
-import com.fankes.apperrortracker.bean.AppErrorsInfoBean
+import com.fankes.apperrortracker.bean.AppErrorReportBean
 import com.fankes.apperrortracker.bean.AppFiltersBean
 import com.fankes.apperrortracker.bean.enum.AppFiltersType
 import com.fankes.apperrortracker.databinding.ActivityAppErrorsRecordBinding
@@ -58,7 +58,7 @@ class AppErrorsRecordActivity : BaseActivity<ActivityAppErrorsRecordBinding>() {
     }
 
     /** 保存条目内容和本次刷新的相对时间，供差分比较。 */
-    private data class RecordItem(val errors: AppErrorsInfoBean, val timeText: String)
+    private data class RecordItem(val errors: AppErrorReportBean, val timeText: String)
 
     /** 当前导出文件的路径 */
     private var outPutFilePath = ""
@@ -67,7 +67,7 @@ class AppErrorsRecordActivity : BaseActivity<ActivityAppErrorsRecordBinding>() {
     private var onChanged: (() -> Unit)? = null
 
     /** 全部的 APP 异常信息 */
-    private val listData = ArrayList<AppErrorsInfoBean>()
+    private val listData = ArrayList<AppErrorReportBean>()
 
     override fun onCreate() {
         binding.titleBackIcon.setOnClickListener { onBackPressed() }
@@ -110,7 +110,7 @@ class AppErrorsRecordActivity : BaseActivity<ActivityAppErrorsRecordBinding>() {
                 title = getString(R.string.notice)
                 msg = getString(R.string.are_you_sure_clear_errors)
                 confirmButton {
-                    FrameworkTool.clearAppErrorsInfoData(context) {
+                    FrameworkTool.clearAppErrorReportsData(context) {
                         refreshData()
                         toast(getString(R.string.all_errors_clear_success))
                     }
@@ -154,7 +154,7 @@ class AppErrorsRecordActivity : BaseActivity<ActivityAppErrorsRecordBinding>() {
                             showDialog {
                                 title = getString(R.string.notice)
                                 msg = getString(R.string.are_you_sure_remove_record)
-                                confirmButton { FrameworkTool.removeAppErrorsInfoData(context, bean) { refreshData() } }
+                                confirmButton { FrameworkTool.removeAppErrorReportData(context, bean) { refreshData() } }
                                 cancelButton()
                             }
                     }
@@ -167,7 +167,7 @@ class AppErrorsRecordActivity : BaseActivity<ActivityAppErrorsRecordBinding>() {
 
     /** 更新列表数据 */
     private fun refreshData() {
-        FrameworkTool.fetchAppErrorsInfoData(context = this) {
+        FrameworkTool.fetchAppErrorReportsData(context = this) {
             binding.titleCountText.text = resources.getQuantityString(R.plurals.record_count, it.size, it.size)
             binding.listProgressView.isVisible = false
             binding.appErrorSisIcon.isVisible = it.size >= 5
@@ -198,7 +198,7 @@ class AppErrorsRecordActivity : BaseActivity<ActivityAppErrorsRecordBinding>() {
                     startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
                         addCategory(Intent.CATEGORY_OPENABLE)
                         type = "*/application"
-                        putExtra(Intent.EXTRA_TITLE, "app_errors_info_${System.currentTimeMillis().toUtcTime()}.zip")
+                        putExtra(Intent.EXTRA_TITLE, "app_error_reports_${System.currentTimeMillis().toUtcTime()}.zip")
                     }, WRITE_REQUEST_CODE)
                 }.onFailure { toast(msg = "Start Android SAF failed") }
             }

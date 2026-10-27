@@ -33,18 +33,18 @@ import android.os.Bundle
 import android.os.Message
 import android.os.SystemClock
 import android.util.ArrayMap
-import android.util.Log
 import androidx.core.graphics.drawable.IconCompat
 import androidx.core.graphics.drawable.toBitmap
 import com.fankes.apperrortracker.R
+import com.fankes.apperrortracker.bean.AppErrorReportBean
 import com.fankes.apperrortracker.bean.AppErrorsDisplayBean
-import com.fankes.apperrortracker.bean.AppErrorsInfoBean
 import com.fankes.apperrortracker.bean.AppInfoBean
 import com.fankes.apperrortracker.bean.MutedErrorsAppBean
 import com.fankes.apperrortracker.bean.enum.AppFiltersType
 import com.fankes.apperrortracker.data.AppErrorsConfigData
 import com.fankes.apperrortracker.data.AppErrorsRecordData
 import com.fankes.apperrortracker.data.ConfigData
+import com.fankes.apperrortracker.data.DebugLogRecordData
 import com.fankes.apperrortracker.data.enum.AppErrorsConfigType
 import com.fankes.apperrortracker.ui.activity.errors.AppErrorsDetailActivity
 import com.fankes.apperrortracker.ui.activity.errors.AppErrorsDisplayActivity
@@ -251,6 +251,7 @@ object FrameworkHooker : YukiBaseHooker() {
         }
         // 启动时从本地获取异常记录数据 - 热重载后也会使用已有的 Application 再次回调
         withApplicationReady { AppErrorsRecordData.init(context = it) }
+        DebugLogRecordData.init()
         FrameworkTool.Host.with(instance = this) {
             onRefreshFrameworkPrefsData {
                 // 必要的延迟防止 Sp 存储不刷新
@@ -263,22 +264,24 @@ object FrameworkHooker : YukiBaseHooker() {
                 hostApplication?.openApp(it.first, it.second)
                 YLog.info("Opened \"${it.first}\"${it.second.takeIf { e -> e > 0 }?.let { e -> " --user $e" } ?: ""}")
             }
-            onPushAppErrorInfoData {
+            onPushAppErrorReportData {
                 AppErrorsRecordData.allData.firstOrNull { e -> e.pid == it } ?: run {
                     YLog.warn("Cannot received crash application data --pid $it")
-                    AppErrorsInfoBean()
+                    AppErrorReportBean()
                 }
             }
-            onPushAppErrorsInfoData { AppErrorsRecordData.allData.toArrayList() }
+            onPushAppErrorReportsData { AppErrorsRecordData.allData.toArrayList() }
             onPushAppErrorsCount { AppErrorsRecordData.allData.size }
-            onRemoveAppErrorsInfoData {
-                YLog.info("Removed app errors info data for package \"${it.packageName}\"")
+            onRemoveAppErrorReportData {
+                YLog.info("Removed app error report for package \"${it.packageName}\"")
                 AppErrorsRecordData.remove(it)
             }
-            onClearAppErrorsInfoData {
-                YLog.info("Cleared all app errors info data, size ${AppErrorsRecordData.allData.size}")
+            onClearAppErrorReportsData {
+                YLog.info("Cleared all app error reports, size ${AppErrorsRecordData.allData.size}")
                 AppErrorsRecordData.clearAll()
             }
+            onPushDebugLogData { DebugLogRecordData.readAll() }
+            onClearDebugLogData { DebugLogRecordData.clearAll() }
             onMutedErrorsIfUnlock {
                 mutedErrorsIfUnlockApps.add(it)
                 YLog.info("Muted \"$it\" until unlocks")
@@ -438,8 +441,8 @@ object FrameworkHooker : YukiBaseHooker() {
      * @param context 当前实例
      * @param info 系统错误报告数据实例
      */
-    private fun AppErrorsProcessData.handleAppErrorsInfo(context: Context, info: ApplicationErrorReport.CrashInfo?) {
-        AppErrorsRecordData.add(AppErrorsInfoBean.clone(context, pid, userId, appInfo?.packageName, info))
+    private fun AppErrorsProcessData.handleAppErrorReport(context: Context, info: ApplicationErrorReport.CrashInfo?) {
+        AppErrorsRecordData.add(AppErrorReportBean.clone(context, pid, userId, appInfo?.packageName, info))
         YLog.info("Received crash application data${if (userId != 0) " --user $userId" else ""} --pid $pid")
     }
 
@@ -532,15 +535,13 @@ object FrameworkHooker : YukiBaseHooker() {
                 /** 当前实例 */
                 val context = hostApplication ?: firstFieldOrNull { name = "mContext" }?.of(instance)?.get<Context>() ?: return@after
 
-                Log.d("hello", "handleAppCrashInActivityController-v3: ${arg(1).get<ApplicationErrorReport.CrashInfo?>()}")
-
                 /** 当前进程信息 */
                 val proc = firstArg().get() ?: return@after YLog.warn("Received but got null ProcessRecord")
                 // 创建 APP 进程异常数据类
                 AppErrorsProcessData(proc).apply {
                     // 此时还未结束崩溃进程的 Activity - 在这里记录是否处于前台
                     if (hasVisibleActivities) foregroundCrashPids.add(pid) else foregroundCrashPids.remove(pid)
-                    handleAppErrorsInfo(context, arg(1).get<ApplicationErrorReport.CrashInfo?>())
+                    handleAppErrorReport(context, arg(1).get<ApplicationErrorReport.CrashInfo?>())
                 }
             }
         }

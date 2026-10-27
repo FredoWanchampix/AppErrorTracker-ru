@@ -91,8 +91,8 @@ class AppErrorsDisplayActivity : BaseActivity<ActivityAppErrorsDisplayBinding>()
                 cancel()
             }
             binding.errorDetailItem.setOnClickListener {
-                FrameworkTool.fetchAppErrorInfoData(context, appErrorsDisplay.pid) { appErrorsInfo ->
-                    AppErrorsDetailActivity.start(context, appErrorsInfo)
+                FrameworkTool.fetchAppErrorReportData(context, appErrorsDisplay.pid) { appErrorReport ->
+                    AppErrorsDetailActivity.start(context, appErrorReport)
                     cancel()
                 }
             }

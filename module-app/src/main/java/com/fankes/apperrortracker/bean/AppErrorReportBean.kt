@@ -60,7 +60,7 @@ import java.util.Locale
  * @param stackTrace 异常堆栈
  * @param timestamp 记录时间戳
  */
-data class AppErrorsInfoBean(
+data class AppErrorReportBean(
     @SerializedName("pid")
     var pid: Int = -1,
     @SerializedName("userId")
@@ -106,11 +106,11 @@ data class AppErrorsInfoBean(
          * @param userId APP 用户 ID
          * @param packageName APP 包名
          * @param crashInfo [ApplicationErrorReport.CrashInfo]
-         * @return [AppErrorsInfoBean]
+         * @return [AppErrorReportBean]
          */
         fun clone(context: Context, pid: Int, userId: Int, packageName: String?, crashInfo: ApplicationErrorReport.CrashInfo?) =
             (crashInfo?.exceptionClassName?.lowercase() == "native crash").let { isNativeCrash ->
-                AppErrorsInfoBean(
+                AppErrorReportBean(
                     pid = pid,
                     userId = userId,
                     cpuAbi = packageName?.let { context.appCpuAbiOf(it) } ?: "",
