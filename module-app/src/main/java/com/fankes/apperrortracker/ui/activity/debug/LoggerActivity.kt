@@ -19,14 +19,13 @@
  *
  * This file is created by fankes on 2022/10/4.
  */
-@file:Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
 
 package com.fankes.apperrortracker.ui.activity.debug
 
-import android.content.Intent
 import android.content.res.ColorStateList
 import android.os.Handler
 import android.os.Looper
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.view.isVisible
 import com.fankes.apperrortracker.R
 import com.fankes.apperrortracker.bean.DebugLogBean
@@ -51,9 +50,6 @@ import java.util.Date
 class LoggerActivity : BaseActivity<ActivityLoggerBinding>() {
 
     companion object {
-
-        /** 请求保存文件回调标识 */
-        private const val WRITE_REQUEST_CODE = 0
 
         /** 每次获取的最新日志条数上限 */
         private const val LOG_FETCH_LIMIT = 500
@@ -82,6 +78,14 @@ class LoggerActivity : BaseActivity<ActivityLoggerBinding>() {
 
     /** 全部的调试日志数据 */
     private val allData = mutableListOf<DebugLogBean>()
+
+    /** 选择保存位置后写入调试日志 */
+    private val exportLauncher = registerForActivityResult(ActivityResultContracts.CreateDocument(MimeType.LOG)) { uri ->
+        if (uri != null) runCatching {
+            contentResolver?.openOutputStream(uri)?.apply { write(listData.joinToString("") { e -> e.contents() }.toByteArray()) }?.close()
+            toast(getString(R.string.export_all_logs_success))
+        }.onFailure { toast(getString(R.string.export_all_logs_fail)) }
+    }
 
     private val mainHandler = Handler(Looper.getMainLooper())
 
@@ -130,11 +134,7 @@ class LoggerActivity : BaseActivity<ActivityLoggerBinding>() {
         }
         binding.exportAllIcon.setOnClickListener {
             runCatching {
-                startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
-                    addCategory(Intent.CATEGORY_OPENABLE)
-                    type = MimeType.LOG
-                    putExtra(Intent.EXTRA_TITLE, "app_error_tracker_${System.currentTimeMillis().toFileTime()}.log")
-                }, WRITE_REQUEST_CODE)
+                exportLauncher.launch("app_error_tracker_${System.currentTimeMillis().toFileTime()}.log")
             }.onFailure { toast(msg = "Start Android SAF failed") }
         }
         // 设置列表元素和 Adapter
@@ -224,16 +224,6 @@ class LoggerActivity : BaseActivity<ActivityLoggerBinding>() {
      * @return [String]
      */
     private fun String.format() = replace("--", "\n--")
-
-    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode == WRITE_REQUEST_CODE && resultCode == RESULT_OK) runCatching {
-            data?.data?.let {
-                contentResolver?.openOutputStream(it)?.apply { write(listData.joinToString("") { e -> e.contents() }.toByteArray()) }?.close()
-                toast(getString(R.string.export_all_logs_success))
-            } ?: toast(getString(R.string.export_all_logs_fail))
-        }.onFailure { toast(getString(R.string.export_all_logs_fail)) }
-    }
 
     override fun onResume() {
         super.onResume()

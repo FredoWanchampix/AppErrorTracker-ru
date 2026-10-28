@@ -19,15 +19,14 @@
  *
  * This file is created by fankes on 2022/5/7.
  */
-@file:Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
 
 package com.fankes.apperrortracker.ui.activity.error
 
-import android.annotation.SuppressLint
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.widget.TextView
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.FileProvider
 import androidx.core.view.isGone
 import androidx.core.view.isVisible
@@ -49,6 +48,8 @@ import com.fankes.apperrortracker.utils.tool.FrameworkTool
 import com.fankes.apperrortracker.utils.tool.StackTraceShareHelper
 import com.fankes.apperrortracker.wrapper.BuildConfigWrapper
 import com.highcapable.betterandroid.system.extension.component.getSerializableExtraCompat
+import com.highcapable.betterandroid.ui.extension.component.OnBackPressedCallback
+import com.highcapable.betterandroid.ui.extension.component.trigger
 import com.highcapable.kavaref.extension.classOf
 import com.highcapable.yukihookapi.hook.log.YLog
 import java.io.File
@@ -56,9 +57,6 @@ import java.io.File
 class ErrorReportDetailActivity : BaseActivity<ActivityErrorReportDetailBinding>() {
 
     companion object {
-
-        /** 请求保存文件回调标识 */
-        private const val WRITE_REQUEST_CODE = 0
 
         /** [AppErrorReportBean] 传值 */
         private const val EXTRA_APP_ERROR_REPORT = "app_error_report_extra"
@@ -99,6 +97,14 @@ class ErrorReportDetailActivity : BaseActivity<ActivityErrorReportDetailBinding>
     /** 预导出的异常堆栈 */
     private var stackTrace = ""
 
+    /** 选择保存位置后写入异常报告 */
+    private val exportLauncher = registerForActivityResult(ActivityResultContracts.CreateDocument(MimeType.LOG)) { uri ->
+        if (uri != null) runCatching {
+            contentResolver?.openOutputStream(uri)?.apply { write(stackTrace.toByteArray()) }?.close()
+            toast(getString(R.string.export_error_report_success))
+        }.onFailure { toast(getString(R.string.export_error_report_fail)) }
+    }
+
     /**
      * 如果 [Intent] 中携带的是进程 ID 或文件名，向宿主获取 [AppErrorReportBean] 后再继续
      * @param intent 当前 [Intent]
@@ -123,11 +129,17 @@ class ErrorReportDetailActivity : BaseActivity<ActivityErrorReportDetailBinding>
         }
     }
 
-    override fun onCreate() = resolveExtra(intent) { initialize() }
+    override fun onCreate() {
+        onBackPressedDispatcher.addCallback(this, OnBackPressedCallback {
+            intent?.removeExtra(EXTRA_APP_ERROR_REPORT)
+            trigger(onBackPressedDispatcher)
+        })
+        resolveExtra(intent) { initialize() }
+    }
 
     private fun initialize() {
         if (initUi(intent).not()) return
-        binding.titleBackIcon.setOnClickListener { onBackPressed() }
+        binding.titleBackIcon.setOnClickListener { onBackPressedDispatcher.onBackPressed() }
         binding.autoWrapErrorStackTraceSwitch.bind(ConfigData.ENABLE_AUTO_WRAP_ERROR_STACK_TRACE) {
             onInitialize {
                 binding.errorStackTraceScrollView.isGone = it
@@ -198,13 +210,7 @@ class ErrorReportDetailActivity : BaseActivity<ActivityErrorReportDetailBinding>
         binding.exportIcon.setOnClickListener {
             chooseReport(getString(R.string.export_to_file)) { fileName, content ->
                 stackTrace = content
-                runCatching {
-                    startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
-                        addCategory(Intent.CATEGORY_OPENABLE)
-                        type = MimeType.LOG
-                        putExtra(Intent.EXTRA_TITLE, fileName)
-                    }, WRITE_REQUEST_CODE)
-                }.onFailure { toast(msg = "Start Android SAF failed") }
+                runCatching { exportLauncher.launch(fileName) }.onFailure { toast(msg = "Start Android SAF failed") }
             }
         }
         binding.shareIcon.setOnClickListener {
@@ -253,22 +259,6 @@ class ErrorReportDetailActivity : BaseActivity<ActivityErrorReportDetailBinding>
             binding.appPanelScrollView.scrollTo(0, 0)
             binding.errorStackTraceScrollView.scrollTo(0, 0)
         }
-    }
-
-    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode == WRITE_REQUEST_CODE && resultCode == RESULT_OK) runCatching {
-            data?.data?.let {
-                contentResolver?.openOutputStream(it)?.apply { write(stackTrace.toByteArray()) }?.close()
-                toast(getString(R.string.export_error_report_success))
-            } ?: toast(getString(R.string.export_error_report_fail))
-        }.onFailure { toast(getString(R.string.export_error_report_fail)) }
-    }
-
-    @SuppressLint("GestureBackNavigation")
-    override fun onBackPressed() {
-        intent?.removeExtra(EXTRA_APP_ERROR_REPORT)
-        super.onBackPressed()
     }
 
     override fun onNewIntent(intent: Intent) {

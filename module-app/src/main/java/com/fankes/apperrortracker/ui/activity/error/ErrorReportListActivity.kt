@@ -19,12 +19,12 @@
  *
  * This file is created by fankes on 2022/5/11.
  */
-@file:Suppress("DEPRECATION", "OVERRIDE_DEPRECATION", "SetTextI18n")
+@file:Suppress("SetTextI18n")
 
 package com.fankes.apperrortracker.ui.activity.error
 
-import android.content.Intent
 import android.content.res.ColorStateList
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.view.isVisible
 import com.fankes.apperrortracker.R
 import com.fankes.apperrortracker.bean.AppErrorReportBean
@@ -55,9 +55,6 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportListBinding>() {
 
     companion object {
 
-        /** 请求保存文件回调标识 */
-        private const val WRITE_REQUEST_CODE = 0
-
         /** 导出时每批获取的异常报告数量 */
         private const val EXPORT_BATCH_SIZE = 10
     }
@@ -76,6 +73,15 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportListBinding>() {
 
     /** 当前导出文件的路径 */
     private var outPutFilePath = ""
+
+    /** 选择保存位置后写入导出的压缩包 */
+    private val exportLauncher = registerForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
+        if (uri != null) runCatching {
+            contentResolver?.openOutputStream(uri)?.apply { write(FileInputStream(outPutFilePath).readBytes()) }?.close()
+            clearAllExportTemp()
+            toast(getString(R.string.export_error_reports_success))
+        }.onFailure { toast(getString(R.string.export_error_reports_fail)) }
+    }
 
     /** 回调适配器改变 */
     private var onChanged: ((List<RecordItem>) -> Unit)? = null
@@ -313,13 +319,7 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportListBinding>() {
                     cancel()
                     outPutFilePath = "${cacheDir.absolutePath}/temp_${System.currentTimeMillis()}.zip"
                     ZipFileTool.zipMultiFile(path, outPutFilePath)
-                    runCatching {
-                        startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
-                            addCategory(Intent.CATEGORY_OPENABLE)
-                            type = "application/zip"
-                            putExtra(Intent.EXTRA_TITLE, "app_error_reports_${System.currentTimeMillis().toFileTime()}.zip")
-                        }, WRITE_REQUEST_CODE)
-                    }.onFailure { toast(msg = "Start Android SAF failed") }
+                    runCatching { exportLauncher.launch("app_error_reports_${System.currentTimeMillis().toFileTime()}.zip") }.onFailure { toast(msg = "Start Android SAF failed") }
                 }
             }
         }
@@ -358,17 +358,6 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportListBinding>() {
      */
     private fun String.simpleThwName() =
         let { text -> if (text.contains(".")) text.split(".").let { e -> e[e.lastIndex] } else text }
-
-    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode == WRITE_REQUEST_CODE && resultCode == RESULT_OK) runCatching {
-            data?.data?.let {
-                contentResolver?.openOutputStream(it)?.apply { write(FileInputStream(outPutFilePath).readBytes()) }?.close()
-                clearAllExportTemp()
-                toast(getString(R.string.export_error_reports_success))
-            } ?: toast(getString(R.string.export_error_reports_fail))
-        }.onFailure { toast(getString(R.string.export_error_reports_fail)) }
-    }
 
     override fun onResume() {
         super.onResume()
