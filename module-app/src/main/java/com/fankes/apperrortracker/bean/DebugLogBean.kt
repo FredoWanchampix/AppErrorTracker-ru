@@ -21,12 +21,12 @@
  */
 package com.fankes.apperrortracker.bean
 
-import com.google.gson.annotations.SerializedName
 import com.highcapable.yukihookapi.hook.log.data.YLogData
 import java.io.Serializable
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlinx.serialization.Serializable as KSerializable
 
 /**
  * 调试日志 bean
@@ -38,20 +38,14 @@ import java.util.Locale
  * @param msg 消息内容
  * @param stackTrace 异常堆栈 - 没有时为空
  */
+@KSerializable
 data class DebugLogBean(
-    @SerializedName("timestamp")
     var timestamp: Long,
-    @SerializedName("tag")
     var tag: String,
-    @SerializedName("priority")
     var priority: String,
-    @SerializedName("packageName")
     var packageName: String,
-    @SerializedName("userId")
     var userId: Int,
-    @SerializedName("msg")
     var msg: String,
-    @SerializedName("stackTrace")
     var stackTrace: String
 ) : Serializable {
 

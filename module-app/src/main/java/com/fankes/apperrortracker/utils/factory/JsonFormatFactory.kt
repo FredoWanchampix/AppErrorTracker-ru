@@ -17,44 +17,43 @@
  * and eula along with this software.  If not, see
  * <https://www.gnu.org/licenses/>
  *
- * This file is created by fankes on 2022/10/3.
+ * This file is created by fankes on 2026/10/29.
  */
 package com.fankes.apperrortracker.utils.factory
 
-import com.google.gson.Gson
-import com.google.gson.GsonBuilder
-import com.google.gson.JsonIOException
-import com.google.gson.JsonSyntaxException
-import com.google.gson.reflect.TypeToken
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.json.Json
 
 /**
- * 创建 [Gson] 实例
- * @return [Gson]
+ * 创建 [Json] 实例
+ *
+ * 保留默认值以保证写出的数据结构完整，读取时忽略未知字段
+ * @return [Json]
  */
-val GSON by lazy { GsonBuilder().setLenient().create() ?: error("Gson create failed") }
+val JSON by lazy { Json { isLenient = true; ignoreUnknownKeys = true; encodeDefaults = true } }
 
 /**
  * 实体类转 Json 字符串
  * @return [String]
- * @throws [JsonIOException] 如果不是有效的 Json 数据
+ * @throws [SerializationException] 如果不是有效的 Json 数据
  */
-fun Any?.toJson() = GSON.toJson(this) ?: ""
+inline fun <reified T> T.toJson() = JSON.encodeToString(this)
 
 /**
  * 实体类转 Json 字符串
  * @return [String] or null
  */
-fun Any?.toJsonOrNull() = runCatching { toJson() }.getOrNull()
+inline fun <reified T> T.toJsonOrNull() = runCatching { toJson() }.getOrNull()
 
 /**
  * Json 字符串转实体类
  * @return [T] or null
- * @throws [JsonSyntaxException] 如果 Json 格式不正确
+ * @throws [SerializationException] 如果 Json 格式不正确
  */
-inline fun <reified T> String.toEntity(): T? = takeIf { it.isNotBlank() }.let { GSON.fromJson(this, object : TypeToken<T>() {}.type) }
+inline fun <reified T> String.toEntity() = takeIf { it.isNotBlank() }?.let { JSON.decodeFromString<T>(it) }
 
 /**
  * Json 字符串转实体类
  * @return [T] or null
  */
-inline fun <reified T> String.toEntityOrNull(): T? = runCatching { toEntity<T?>() }.getOrNull()
+inline fun <reified T> String.toEntityOrNull() = runCatching { toEntity<T>() }.getOrNull()

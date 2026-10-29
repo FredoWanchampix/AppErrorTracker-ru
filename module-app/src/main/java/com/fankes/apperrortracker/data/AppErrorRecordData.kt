@@ -105,7 +105,8 @@ object AppErrorRecordData {
         val keyName = "app_errors_data"
         runCatching {
             Settings.Secure.getString(it.contentResolver, keyName)
-                ?.toEntityOrNull<CopyOnWriteArrayList<AppErrorReportBean>>()
+                ?.toEntityOrNull<List<AppErrorReportBean>>()
+                ?.let { list -> CopyOnWriteArrayList(list) }
                 ?.onEach { e ->
                     e.cpuAbi = it.appCpuAbiOf(e.packageName)
                     e.versionName = it.appVersionNameOf(e.packageName).ifBlank { "unknown" }

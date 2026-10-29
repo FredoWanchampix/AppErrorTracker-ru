@@ -34,12 +34,12 @@ import com.fankes.apperrortracker.utils.factory.appVersionNameOf
 import com.fankes.apperrortracker.utils.factory.difference
 import com.fankes.apperrortracker.utils.factory.toFileTime
 import com.fankes.apperrortracker.utils.factory.toUtcTime
-import com.google.gson.annotations.SerializedName
 import com.highcapable.betterandroid.system.extension.utils.AndroidVersion
 import java.io.Serializable
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlinx.serialization.Serializable as KSerializable
 
 /**
  * 应用异常信息 bean
@@ -61,40 +61,24 @@ import java.util.Locale
  * @param stackTrace 异常堆栈
  * @param timestamp 记录时间戳
  */
+@KSerializable
 data class AppErrorReportBean(
-    @SerializedName("pid")
     var pid: Int = -1,
-    @SerializedName("userId")
     var userId: Int = -1,
-    @SerializedName("cpuAbi")
     var cpuAbi: String = "",
-    @SerializedName("packageName")
     var packageName: String = "",
-    @SerializedName("versionName")
     var versionName: String = "",
-    @SerializedName("versionCode")
     var versionCode: Long = -1L,
-    @SerializedName("targetSdk")
     var targetSdk: Int = -1,
-    @SerializedName("minSdk")
     var minSdk: Int = -1,
-    @SerializedName("isNativeCrash")
     var isNativeCrash: Boolean = false,
-    @SerializedName("exceptionClassName")
     var exceptionClassName: String = "",
-    @SerializedName("exceptionMessage")
     var exceptionMessage: String = "",
-    @SerializedName("throwFileName")
     var throwFileName: String = "",
-    @SerializedName("throwClassName")
     var throwClassName: String = "",
-    @SerializedName("throwMethodName")
     var throwMethodName: String = "",
-    @SerializedName("throwLineNumber")
     var throwLineNumber: Int = -1,
-    @SerializedName("stackTrace")
     var stackTrace: String = "",
-    @SerializedName("timestamp")
     var timestamp: Long = -1L
 ) : Serializable {
 

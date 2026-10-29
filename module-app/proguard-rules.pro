@@ -33,12 +33,7 @@
 -renamesourcefileattribute P
 -keepattributes SourceFile,Signature,LineNumberTable
 
-## ---------------Begin: proguard configuration for Gson  ----------
-# Gson uses generic type information stored in a class file when working with fields. Proguard
-# removes such information by default, so configure it to keep all of it.
-
-# Explicitly preserve all serialization members. The Serializable interface
-# is only a marker interface, so it wouldn't save them.
+# Beans passed through Intent extras are java.io.Serializable, preserve their serialization members
 -keepclassmembers class * implements java.io.Serializable {
     static final long serialVersionUID;
     private static final java.io.ObjectStreamField[] serialPersistentFields;
@@ -47,21 +42,6 @@
     java.lang.Object writeReplace();
     java.lang.Object readResolve();
 }
-
-# Gson specific classes
--dontwarn sun.misc.**
--keep class com.google.gson.stream.** { *; }
-
-# Prevent R8 from leaving Data object members always null
--keepclassmembers,allowobfuscation class * {
-  @com.google.gson.annotations.SerializedName <fields>;
-}
-
-# Retain generic signatures of TypeToken and its subclasses with R8 version 3.0 and higher.
--keep,allowobfuscation,allowshrinking class com.google.gson.reflect.TypeToken
--keep,allowobfuscation,allowshrinking class * extends com.google.gson.reflect.TypeToken
-
-## ---------------End: proguard configuration for Gson  ----------
 
 -assumenosideeffects class kotlin.jvm.internal.Intrinsics {
     public static *** throwUninitializedProperty(...);
