@@ -298,8 +298,9 @@ fun Context.openSelfSetting(packageName: String = this.packageName) = runCatchin
  * 启动系统浏览器
  * @param url 网址
  * @param packageName 指定包名 - 可不填
+ * @param name 指定应用名称 - 可不填，启动失败提示中使用，为空时使用包名
  */
-fun Context.openBrowser(url: String, packageName: String = "") = runCatching {
+fun Context.openBrowser(url: String, packageName: String = "", name: String = "") = runCatching {
     startActivity(Intent().apply {
         if (packageName.isNotBlank()) setPackage(packageName)
         action = Intent.ACTION_VIEW
@@ -308,8 +309,8 @@ fun Context.openBrowser(url: String, packageName: String = "") = runCatching {
         flags = Intent.FLAG_ACTIVITY_NEW_TASK
     })
 }.onFailure {
-    if (packageName.isNotBlank()) snake(msg = "Cannot start \"$packageName\"")
-    else snake(msg = "Start system browser failed")
+    if (packageName.isNotBlank()) snake(msg = getString(R.string.launch_failed, name.ifBlank { packageName }))
+    else snake(msg = getString(R.string.launch_browser_failed))
 }
 
 /**

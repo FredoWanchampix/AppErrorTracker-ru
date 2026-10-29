@@ -178,6 +178,9 @@
     <string name="about_qq_channel_desc">在 QQ 頻道中討論</string>
     <string name="about_coolapk">酷安 @星夜不荟</string>
     <string name="about_coolapk_desc">關注我，取得我的更多應用</string>
+    <string name="app_coolapk">酷安</string>
+    <string name="launch_failed">啟動 %1$s 失敗，你可能沒有安裝此應用</string>
+    <string name="launch_browser_failed">啟動系統瀏覽器失敗</string>
     <string name="about_group_donate">捐贈支持</string>
     <string name="about_afdian">愛發電</string>
     <string name="about_afdian_desc">輕觸這裡前往我的愛發電主頁支持我</string>

@@ -188,6 +188,9 @@
     <string name="about_qq_channel_desc">Discuss in the QQ channel</string>
     <string name="about_coolapk">Coolapk @星夜不荟</string>
     <string name="about_coolapk_desc">Follow me for more of my apps</string>
+    <string name="app_coolapk">Coolapk</string>
+    <string name="launch_failed">Failed to open %1$s, you may not have this app installed</string>
+    <string name="launch_browser_failed">Failed to open the system browser</string>
     <string name="about_group_donate">Donate</string>
     <string name="about_afdian">Afdian</string>
     <string name="about_afdian_desc">Support me on Afdian</string>

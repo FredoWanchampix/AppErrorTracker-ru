@@ -178,6 +178,9 @@
     <string name="about_qq_channel_desc">QQ チャンネルで交流</string>
     <string name="about_coolapk">Coolapk @星夜不荟</string>
     <string name="about_coolapk_desc">フォローして他のアプリもチェック</string>
+    <string name="app_coolapk">Coolapk</string>
+    <string name="launch_failed">%1$s を起動できませんでした。このアプリがインストールされていない可能性があります</string>
+    <string name="launch_browser_failed">システムブラウザを起動できませんでした</string>
     <string name="about_group_donate">寄付</string>
     <string name="about_afdian">Afdian</string>
     <string name="about_afdian_desc">Afdian で支援する</string>

@@ -245,7 +245,7 @@ class MainActivity : BaseActivity<ActivityMainBinding>() {
         aboutBinding.linkTelegramGroup.setOnClickListener { openBrowser(url = TELEGRAM_GROUP_URL) }
         aboutBinding.linkQqGroup.setOnClickListener { openBrowser(url = QQ_GROUP_URL) }
         aboutBinding.linkQqChannel.setOnClickListener { openBrowser(url = QQ_CHANNEL_URL) }
-        aboutBinding.linkFollowMe.setOnClickListener { openBrowser(url = COOLAPK_PROFILE_URL, packageName = COOLAPK_PACKAGE_NAME) }
+        aboutBinding.linkFollowMe.setOnClickListener { openBrowser(url = COOLAPK_PROFILE_URL, packageName = COOLAPK_PACKAGE_NAME, name = getString(R.string.app_coolapk)) }
         aboutBinding.linkSupportMe.setOnClickListener { openBrowser(url = AFDIAN_URL) }
         aboutBinding.linkBetterandroid.setOnClickListener { openBrowser(url = BETTERANDROID_URL) }
         aboutBinding.linkYukihook.setOnClickListener { openBrowser(url = YUKIHOOK_URL) }
