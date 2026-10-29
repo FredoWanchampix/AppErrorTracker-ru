@@ -64,8 +64,8 @@
 
         <androidx.constraintlayout.utils.widget.ImageFilterView
             android:id="@+id/global_icon"
-            android:layout_width="23dp"
-            android:layout_height="23dp"
+            android:layout_width="22dp"
+            android:layout_height="22dp"
             android:layout_marginStart="15dp"
             android:background="?android:attr/selectableItemBackgroundBorderless"
             android:src="@drawable/ic_all_apps"
