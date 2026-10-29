@@ -14,7 +14,6 @@
     <string name="aerr_notify_repeated_title">“%1$s” keeps stopping</string>
     <string name="mute_if_unlock_tip">Muted errors for “%1$s” until the device is unlocked again</string>
     <string name="mute_if_restart_tip">Muted errors for “%1$s” until the device restarts</string>
-    <string name="back">Back</string>
     <string name="copy_error_stack">Copy Error Stack</string>
     <string name="export_to_file">Export to File</string>
     <string name="error_info">Error Info</string>

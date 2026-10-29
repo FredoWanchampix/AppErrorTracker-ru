@@ -14,7 +14,6 @@
     <string name="aerr_notify_repeated_title">“%1$s” 屡次停止运行</string>
     <string name="mute_if_unlock_tip">忽略 “%1$s” 的异常直到设备重新解锁</string>
     <string name="mute_if_restart_tip">忽略 “%1$s” 的异常直到设备重新启动</string>
-    <string name="back">返回</string>
     <string name="copy_error_stack">复制异常堆栈</string>
     <string name="export_to_file">导出到文件</string>
     <string name="error_info">异常信息</string>

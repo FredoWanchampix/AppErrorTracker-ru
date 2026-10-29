@@ -15,35 +15,34 @@
         android:layout_height="wrap_content"
         android:elevation="0dp"
         android:gravity="center|start"
-        android:paddingLeft="15dp"
+        android:paddingStart="15dp"
         android:paddingTop="15dp"
-        android:paddingRight="15dp"
+        android:paddingEnd="20dp"
         android:paddingBottom="15dp">
 
         <androidx.constraintlayout.utils.widget.ImageFilterView
             android:id="@+id/title_back_icon"
-            android:layout_width="20dp"
-            android:layout_height="20dp"
-            android:layout_marginStart="10dp"
-            android:layout_marginEnd="20dp"
+            android:layout_width="25dp"
+            android:layout_height="25dp"
+            android:layout_marginStart="5dp"
+            android:layout_marginEnd="15dp"
             android:background="?android:attr/selectableItemBackgroundBorderless"
             android:src="@drawable/ic_back"
             android:tint="@color/colorTextGray"
-            android:tooltipText="@string/back" />
+            android:tooltipText="@string/abc_action_bar_up_description" />
 
         <TextView
             android:id="@+id/detail_title_text"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginEnd="10dp"
             android:layout_weight="1"
             android:ellipsize="end"
             android:maxLines="1"
             android:text="@string/error_report"
             android:textColor="@color/colorTextGray"
-            android:textSize="19sp"
+            android:textSize="18sp"
             android:textStyle="bold"
-            app:autoSizeMaxTextSize="19sp"
+            app:autoSizeMaxTextSize="18sp"
             app:autoSizeMinTextSize="14sp"
             app:autoSizeStepGranularity="1sp"
             app:autoSizeTextType="uniform" />
@@ -52,7 +51,7 @@
             android:id="@+id/print_icon"
             android:layout_width="23dp"
             android:layout_height="23dp"
-            android:layout_marginEnd="15dp"
+            android:layout_marginStart="15dp"
             android:background="?android:attr/selectableItemBackgroundBorderless"
             android:src="@drawable/ic_print"
             android:tint="@color/colorTextGray"
@@ -60,9 +59,9 @@
 
         <androidx.constraintlayout.utils.widget.ImageFilterView
             android:id="@+id/copy_icon"
-            android:layout_width="20dp"
-            android:layout_height="20dp"
-            android:layout_marginEnd="15dp"
+            android:layout_width="22dp"
+            android:layout_height="22dp"
+            android:layout_marginStart="15dp"
             android:background="?android:attr/selectableItemBackgroundBorderless"
             android:src="@drawable/ic_copy"
             android:tint="@color/colorTextGray"
@@ -70,9 +69,9 @@
 
         <androidx.constraintlayout.utils.widget.ImageFilterView
             android:id="@+id/export_icon"
-            android:layout_width="25dp"
-            android:layout_height="25dp"
-            android:layout_marginEnd="10dp"
+            android:layout_width="22dp"
+            android:layout_height="22dp"
+            android:layout_marginStart="15dp"
             android:background="?android:attr/selectableItemBackgroundBorderless"
             android:src="@drawable/ic_export"
             android:tint="@color/colorTextGray"
@@ -80,9 +79,9 @@
 
         <androidx.constraintlayout.utils.widget.ImageFilterView
             android:id="@+id/share_icon"
-            android:layout_width="25dp"
-            android:layout_height="25dp"
-            android:layout_marginEnd="10dp"
+            android:layout_width="23dp"
+            android:layout_height="23dp"
+            android:layout_marginStart="15dp"
             android:background="?android:attr/selectableItemBackgroundBorderless"
             android:src="@drawable/ic_share"
             android:tint="@color/colorTextGray"
@@ -93,7 +92,6 @@
         android:id="@+id/app_panel_scroll_view"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:layout_marginTop="5dp"
         android:layout_marginBottom="10dp"
         android:fadingEdgeLength="10dp"
         android:fillViewport="true"
