@@ -54,16 +54,35 @@ object DebugLogRecordData {
     /** 日志文件目录 */
     private var folder: File? = null
 
+    /** 定时写入日志的线程 */
+    private var flushThread: Thread? = null
+
     /** 初始化存储控制类 */
     fun init() {
         if (folder != null) return
         folder = File(FOLDER_PATH)
-        thread(isDaemon = true, name = "DebugLogRecordData") {
-            while (true) {
-                Thread.sleep(FLUSH_INTERVAL_MS)
+        flushThread = thread(isDaemon = true, name = "DebugLogRecordData") {
+            while (!Thread.currentThread().isInterrupted) {
+                // 被中断时直接退出循环，不能把异常抛出到系统框架
+                try {
+                    Thread.sleep(FLUSH_INTERVAL_MS)
+                } catch (_: InterruptedException) {
+                    break
+                }
                 flush()
             }
         }
+    }
+
+    /**
+     * 停止定时写入线程并写入剩余的日志
+     *
+     * 模块热重载时需要调用，否则线程会一直持有旧的模块实例
+     */
+    fun release() {
+        flushThread?.interrupt()
+        flushThread = null
+        flush()
     }
 
     /** 将内存中的日志写入到当天的文件 */
