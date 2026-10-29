@@ -21,17 +21,14 @@
  */
 package com.fankes.apperrortracker.bean
 
-import android.graphics.drawable.Drawable
 import java.io.Serializable
 
 /**
  * 应用信息 bean
- * @param icon 图标
  * @param name APP 名称
  * @param packageName APP 包名
  */
 data class AppInfoBean(
-    var icon: Drawable? = null,
     var name: String,
     var packageName: String
 ) : Serializable

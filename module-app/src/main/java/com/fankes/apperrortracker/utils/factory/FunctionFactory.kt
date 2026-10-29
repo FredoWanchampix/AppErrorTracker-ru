@@ -59,7 +59,6 @@ import com.highcapable.betterandroid.system.extension.component.versionCodeCompa
 import com.highcapable.betterandroid.ui.component.notification.factory.NotificationChannel
 import com.highcapable.betterandroid.ui.component.notification.factory.createNotification
 import com.highcapable.betterandroid.ui.component.notification.type.NotificationImportance
-import com.highcapable.betterandroid.ui.extension.component.base.getDrawableCompat
 import com.highcapable.betterandroid.ui.extension.view.toast
 import com.highcapable.kavaref.KavaRef.Companion.resolve
 import com.highcapable.kavaref.extension.classOf
@@ -135,10 +134,10 @@ fun Context.appCpuAbiOf(packageName: String = getPackageName()) = packageManager
 /**
  * 得到 APP 图标
  * @param packageName APP 包名 - 默认为当前 APP
- * @return [Drawable] 无发获取时返回 [R.drawable.ic_android]
+ * @return [Drawable] 无法获取时返回系统默认的应用图标
  */
 fun Context.appIconOf(packageName: String = getPackageName()) =
-    packageManager.getPackageInfoOrNull(packageName)?.applicationInfo?.loadIcon(packageManager) ?: resources.getDrawableCompat(R.drawable.ic_android)
+    packageManager.getPackageInfoOrNull(packageName)?.applicationInfo?.loadIcon(packageManager) ?: packageManager.defaultActivityIcon
 
 /**
  * 判断 APP 是否为系统应用

@@ -34,10 +34,9 @@ import com.fankes.apperrortracker.databinding.AdapterAppInfoBinding
 import com.fankes.apperrortracker.databinding.DiaAppConfigBinding
 import com.fankes.apperrortracker.databinding.DiaAppsFilterBinding
 import com.fankes.apperrortracker.ui.activity.base.BaseActivity
-import com.fankes.apperrortracker.utils.factory.appIconOf
 import com.fankes.apperrortracker.utils.factory.isSystemAppOf
-import com.fankes.apperrortracker.utils.factory.newThread
 import com.fankes.apperrortracker.utils.factory.showDialog
+import com.fankes.apperrortracker.utils.tool.AppIconLoader
 import com.fankes.apperrortracker.utils.tool.FrameworkTool
 import com.highcapable.betterandroid.ui.component.adapter.factory.bindAdapter
 import com.highcapable.betterandroid.ui.component.adapter.recycler.factory.scrollToFirstPosition
@@ -69,6 +68,9 @@ class ConfigureActivity : BaseActivity<ActivityConfigBinding>() {
 
     /** 当前显示的 APP 信息 */
     private val listData = ArrayList<AppInfoBean>()
+
+    /** APP 图标加载器 - 图标只在列表项显示时才加载 */
+    private val iconLoader = AppIconLoader(this)
 
     override fun onCreate() {
         onBackPressedDispatcher.addCallback(this, restoreFilterCallback)
@@ -138,7 +140,7 @@ class ConfigureActivity : BaseActivity<ActivityConfigBinding>() {
                 )
                 onBindItemView<AdapterAppInfoBinding> { binding, item, _ ->
                     val bean = item.app
-                    binding.appIcon.setImageDrawable(bean.icon)
+                    iconLoader.load(binding.appIcon, bean.packageName)
                     binding.appNameText.text = bean.name
                     binding.configTypeText.text = when (item.type) {
                         AppErrorConfigType.GLOBAL -> getString(R.string.follow_global_config)
@@ -160,7 +162,7 @@ class ConfigureActivity : BaseActivity<ActivityConfigBinding>() {
                 onChanged = { scrollToTop ->
                     val items = listData.map { bean ->
                         val type = AppErrorConfigType.entries.first { AppErrorConfigData.isAppShowingType(it, bean.packageName) }
-                        AppConfigItem(bean.copy(), type)
+                        AppConfigItem(bean, type)
                     }
                     submitList(items) {
                         if (scrollToTop && isDestroyed.not()) binding.listView.scrollToFirstPosition()
@@ -228,25 +230,19 @@ class ConfigureActivity : BaseActivity<ActivityConfigBinding>() {
         binding.listProgressView.isVisible = true
         binding.titleCountText.text = getString(R.string.loading)
         FrameworkTool.fetchAppListData(context = this, AppFiltersBean(type = AppFiltersType.ALL)) {
-            /** 设置一个临时变量用于更新快照数据 */
-            val tempsData = ArrayList<AppInfoBean>()
-            newThread {
-                runCatching {
-                    it.takeIf { e -> e.isNotEmpty() }?.forEach { e ->
-                        tempsData.add(e)
-                        e.icon = appIconOf(e.packageName)
-                    }
-                }
-                if (isDestroyed.not()) runOnUiThread {
-                    allApps.clear()
-                    allApps.addAll(tempsData)
-                    binding.listProgressView.isVisible = false
-                    binding.globalIcon.isVisible = true
-                    binding.filterIcon.isVisible = true
-                    updateList()
-                } else tempsData.clear()
-            }
+            if (isDestroyed) return@fetchAppListData
+            allApps.clear()
+            allApps.addAll(it)
+            binding.listProgressView.isVisible = false
+            binding.globalIcon.isVisible = true
+            binding.filterIcon.isVisible = true
+            updateList()
         }
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        iconLoader.release()
     }
 
     /** 按过滤条件从快照更新列表 */

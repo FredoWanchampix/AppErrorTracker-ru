@@ -35,13 +35,13 @@ import com.fankes.apperrortracker.databinding.AdapterErrorReportListBinding
 import com.fankes.apperrortracker.databinding.DiaAppsFilterBinding
 import com.fankes.apperrortracker.ui.activity.base.BaseActivity
 import com.fankes.apperrortracker.ui.widget.setContextPopupMenu
-import com.fankes.apperrortracker.utils.factory.appIconOf
 import com.fankes.apperrortracker.utils.factory.appNameOf
 import com.fankes.apperrortracker.utils.factory.isSystemAppOf
 import com.fankes.apperrortracker.utils.factory.openSelfSetting
 import com.fankes.apperrortracker.utils.factory.showDialog
 import com.fankes.apperrortracker.utils.factory.toFileTime
 import com.fankes.apperrortracker.utils.factory.toast
+import com.fankes.apperrortracker.utils.tool.AppIconLoader
 import com.fankes.apperrortracker.utils.tool.FrameworkTool
 import com.fankes.apperrortracker.utils.tool.StackTraceShareHelper
 import com.fankes.apperrortracker.utils.tool.ZipFileTool
@@ -103,6 +103,12 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportListBinding>() {
 
     /** 全部的 APP 异常信息 */
     private val listData = ArrayList<AppErrorReportBean.SummaryBean>()
+
+    /** APP 图标加载器 */
+    private val iconLoader = AppIconLoader(this)
+
+    /** APP 名称缓存 - 避免滑动时重复向系统查询 */
+    private val appNames = HashMap<String, String>()
 
     override fun onCreate() {
         onBackPressedDispatcher.addCallback(this, restoreViewCallback)
@@ -179,8 +185,8 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportListBinding>() {
                 )
                 onBindItemView<AdapterErrorReportListBinding> { binding, item, _ ->
                     val bean = item.errors
-                    binding.appIcon.setImageDrawable(appIconOf(bean.packageName))
-                    binding.appNameText.text = appNameOf(bean.packageName).ifBlank { bean.packageName }
+                    iconLoader.load(binding.appIcon, bean.packageName)
+                    binding.appNameText.text = appNames.getOrPut(bean.packageName) { appNameOf(bean.packageName).ifBlank { bean.packageName } }
                     binding.appUserIdText.isVisible = bean.userId > 0
                     binding.appUserIdText.text = getString(R.string.user_id, bean.userId.toString())
                     binding.errorsTimeText.text = item.timeText
@@ -363,5 +369,10 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportListBinding>() {
         super.onResume()
         // 执行更新
         refreshData()
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        iconLoader.release()
     }
 }
