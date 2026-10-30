@@ -119,7 +119,8 @@ class MainActivity : BaseActivity<ActivityMainBinding>() {
         AppErrorConfigData.refresh()
         refreshTemplateSummary()
         // 推广、恰饭
-        if (available && YukiHook.Status.isModuleActive) ProjectPromote.show(activity = this, ModuleVersion.toString())
+        if (available && YukiHook.Status.isModuleActive && ConfigData.isShowProjectPromotion)
+            ProjectPromote.show(activity = this, ModuleVersion.toString())
         // 显示开发者提示
         if (ConfigData.isShowDeveloperNotice)
             showDialog {
@@ -208,6 +209,7 @@ class MainActivity : BaseActivity<ActivityMainBinding>() {
         configBinding.alwaysShowsReopenAppOptionsSwitch.bind(ConfigData.ENABLE_ALWAYS_SHOWS_REOPEN_APP_OPTIONS)
         configBinding.errorsDialogPreventMisoperationSwitch.bind(ConfigData.ENABLE_PREVENT_MISOPERATION_FOR_DIALOG)
         configBinding.enableMaterial3AppErrorsDialogSwitch.bind(ConfigData.ENABLE_MATERIAL3_STYLE_APP_ERRORS_DIALOG)
+        configBinding.showProjectPromotionSwitch.bind(ConfigData.SHOW_PROJECT_PROMOTION)
     }
 
     /** 初始化按钮的点击事件，它们不依赖模块是否激活 */

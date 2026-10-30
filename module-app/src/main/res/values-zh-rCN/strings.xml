@@ -108,6 +108,9 @@
     <string name="theme_settings">主题设置</string>
     <string name="enable_md3_crash_dialog">启用 Material 3 风格崩溃对话框</string>
     <string name="enable_md3_crash_dialog_tip">此功能在 Android 目标版本为 12 及以上时默认启用，动态主题色功能仅会在 Android 12 及以上版本生效。</string>
+    <string name="project_promotion">推广设置</string>
+    <string name="show_project_promotion_at_launch">启动时展示 “项目推广”</string>
+    <string name="show_project_promotion_at_launch_tip">在模块首次安装以及后续版本更新后，项目推广会在启动时重复展示，你可以在这里选择永久关闭直到卸载重装模块。</string>
     <string name="user_id">用户 %1$s</string>
     <string name="unable_get_app_errors_record_tip">现在无法获取异常记录，你可能需要稍后在异常历史中查看，若问题持续出现，可能是你的系统关闭了错误报告收集功能。</string>
     <string name="debug_logs">调试日志</string>

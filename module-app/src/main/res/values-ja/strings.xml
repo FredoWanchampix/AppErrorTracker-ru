@@ -108,6 +108,9 @@
     <string name="theme_settings">テーマの設定</string>
     <string name="enable_md3_crash_dialog">ダイアログに Material 3 を適用</string>
     <string name="enable_md3_crash_dialog_tip">この機能は、Android のターゲットバージョンが 12 以降の場合にデフォルトで有効化され、テーマのダイナミックカラー機能は Android 12 以降でのみ有効になります。</string>
+    <string name="project_promotion">宣伝の設定</string>
+    <string name="show_project_promotion_at_launch">起動時に「プロジェクトの宣伝」を表示</string>
+    <string name="show_project_promotion_at_launch_tip">モジュールの初回インストール後およびバージョン更新後は、起動時にプロジェクトの宣伝が毎回表示されます。ここで、モジュールをアンインストールして再インストールするまで完全に無効にできます。</string>
     <string name="user_id">ユーザー %1$s</string>
     <string name="unable_get_app_errors_record_tip">現在、エラー記録を取得できません。後でエラー履歴の記録を確認する必要がある場合があります。\n\n問題が解決しない場合は、システムがエラーレポートの収集機能を無効にしている可能性があります。</string>
     <string name="debug_logs">デバッグログ</string>

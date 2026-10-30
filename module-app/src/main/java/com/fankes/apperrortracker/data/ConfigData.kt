@@ -38,6 +38,9 @@ object ConfigData {
     /** 显示开发者提示 */
     val SHOW_DEVELOPER_NOTICE = PreferenceData("_show_developer_notice", true)
 
+    /** 启动时展示项目推广 */
+    val SHOW_PROJECT_PROMOTION = PreferenceData("_show_project_promotion", true)
+
     /** 启用 Material 3 风格的错误对话框 */
     val ENABLE_MATERIAL3_STYLE_APP_ERRORS_DIALOG = PreferenceData("_enable_material3_style_dialog", AndroidVersion.isAtLeast(AndroidVersion.S))
 
@@ -154,6 +157,16 @@ object ConfigData {
         get() = getBoolean(SHOW_DEVELOPER_NOTICE)
         set(value) {
             putBoolean(SHOW_DEVELOPER_NOTICE, value)
+        }
+
+    /**
+     * 是否在启动时展示项目推广
+     * @return [Boolean]
+     */
+    var isShowProjectPromotion
+        get() = getBoolean(SHOW_PROJECT_PROMOTION)
+        set(value) {
+            putBoolean(SHOW_PROJECT_PROMOTION, value)
         }
 
     /**

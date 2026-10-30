@@ -110,6 +110,9 @@
     <string name="theme_settings">Theme Settings</string>
     <string name="enable_md3_crash_dialog">Enable Material 3 style crash dialog</string>
     <string name="enable_md3_crash_dialog_tip">Enabled by default when the target Android version is 12 or above. Dynamic theme colors only take effect on Android 12 or above.</string>
+    <string name="project_promotion">Promotion Settings</string>
+    <string name="show_project_promotion_at_launch">Show “Project Promotion” at launch</string>
+    <string name="show_project_promotion_at_launch_tip">Project promotion is shown at launch every time after the module is first installed and after each version update. You can turn it off permanently here until the module is uninstalled and reinstalled.</string>
     <string name="user_id">User %1$s</string>
     <string name="unable_get_app_errors_record_tip">The error records cannot be obtained right now. You may need to check the error history later.\n\nIf the problem persists, your system may have turned off error report collection.</string>
     <string name="debug_logs">Debug Logs</string>
