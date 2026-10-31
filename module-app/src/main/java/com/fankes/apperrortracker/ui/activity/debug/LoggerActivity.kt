@@ -34,7 +34,7 @@ import com.fankes.apperrortracker.databinding.ActivityLoggerBinding
 import com.fankes.apperrortracker.databinding.AdapterLoggerBinding
 import com.fankes.apperrortracker.databinding.DiaLoggerFilterBinding
 import com.fankes.apperrortracker.ui.activity.base.BaseActivity
-import com.fankes.apperrortracker.ui.widget.setContextPopupMenu
+import com.fankes.apperrortracker.ui.window.ContextPopupMenu
 import com.fankes.apperrortracker.utils.factory.copyToClipboard
 import com.fankes.apperrortracker.utils.factory.showDialog
 import com.fankes.apperrortracker.utils.factory.toFileTime
@@ -166,7 +166,7 @@ class LoggerActivity : BaseActivity<ActivityLoggerBinding>() {
                     binding.throwableText.isVisible = bean.stackTrace.isNotBlank()
                     binding.throwableText.text = bean.stackTrace
                 }
-                setContextPopupMenu(binding.listView, R.menu.menu_logger_action) { itemId, bean ->
+                ContextPopupMenu.create(this, binding.listView, R.menu.menu_logger_action) { itemId, bean ->
                     if (itemId == R.id.logger_copy)
                         copyToClipboard(bean.let { e -> e.toString() + (e.stackTrace.takeIf { t -> t.isNotBlank() }?.let { t -> "\n$t" } ?: "") })
                 }

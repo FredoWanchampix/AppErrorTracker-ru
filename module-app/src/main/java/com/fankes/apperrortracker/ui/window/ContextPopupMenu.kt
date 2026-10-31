@@ -20,7 +20,7 @@
  * This file is created by fankes on 2026/10/26.
  */
 
-package com.fankes.apperrortracker.ui.widget
+package com.fankes.apperrortracker.ui.window
 
 import android.content.Context
 import android.graphics.Rect
@@ -34,6 +34,8 @@ import android.widget.PopupMenu
 import android.widget.PopupWindow
 import android.widget.TextView
 import androidx.annotation.MenuRes
+import androidx.core.view.get
+import androidx.core.view.size
 import androidx.recyclerview.widget.RecyclerView
 import com.fankes.apperrortracker.R
 import com.highcapable.betterandroid.ui.component.adapter.RecyclerAdapterBuilder
@@ -51,13 +53,43 @@ import com.highcapable.betterandroid.ui.extension.component.base.toPx
  */
 class ContextPopupMenu(context: Context, @MenuRes menuRes: Int, onItemSelected: (itemId: Int) -> Unit) : PopupWindow(context) {
 
-    private companion object {
+    companion object {
 
         /** 弹窗距离屏幕边缘的最小间距 */
-        const val SCREEN_MARGIN_DP = 8
+        private const val SCREEN_MARGIN_DP = 8
 
         /** 弹窗最小宽度 */
-        const val MIN_WIDTH_DP = 168
+        private const val MIN_WIDTH_DP = 168
+
+        /**
+         * 为列表创建长按上下文菜单，弹窗出现在手指按下的位置
+         * @param adapter 当前适配器构建器
+         * @param recyclerView 当前列表
+         * @param menuRes 菜单资源 ID
+         * @param onItemSelected 菜单项被点击的回调，参数为菜单项 ID 和当前条目
+         */
+        fun <E> create(
+            adapter: RecyclerAdapterBuilder<E>,
+            recyclerView: RecyclerView,
+            @MenuRes menuRes: Int,
+            onItemSelected: (itemId: Int, entity: E) -> Unit
+        ) {
+            var touchX = 0
+            var touchY = 0
+            recyclerView.addOnItemTouchListener(object : RecyclerView.SimpleOnItemTouchListener() {
+                override fun onInterceptTouchEvent(rv: RecyclerView, event: MotionEvent): Boolean {
+                    if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+                        touchX = event.rawX.toInt()
+                        touchY = event.rawY.toInt()
+                    }
+                    return false
+                }
+            })
+            adapter.onItemViewLongClick { itemView, entity, _ ->
+                ContextPopupMenu(itemView.context, menuRes) { onItemSelected(it, entity) }.show(itemView, touchX, touchY)
+                true
+            }
+        }
     }
 
     init {
@@ -71,9 +103,9 @@ class ContextPopupMenu(context: Context, @MenuRes menuRes: Int, onItemSelected: 
         contentView = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             minimumWidth = MIN_WIDTH_DP.toPx(context)
-            for (index in 0 until menu.size()) menu.getItem(index).takeIf { it.isVisible }?.also { item ->
-                addView(
-                    TextView(context).apply {
+            (0 until menu.size).forEach { index ->
+                menu[index].takeIf { it.isVisible }?.also { item ->
+                    addView(TextView(context).apply {
                         text = item.title
                         textSize = 15f
                         gravity = Gravity.CENTER_VERTICAL or Gravity.START
@@ -85,10 +117,9 @@ class ContextPopupMenu(context: Context, @MenuRes menuRes: Int, onItemSelected: 
                             dismiss()
                             onItemSelected(item.itemId)
                         }
-                    },
-                    LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-                        .apply { if (index > 0) topMargin = 2.toPx(context) }
-                )
+                    }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                        .apply { if (index > 0) topMargin = 2.toPx(context) })
+                }
             }
         }
         width = ViewGroup.LayoutParams.WRAP_CONTENT
@@ -112,33 +143,5 @@ class ContextPopupMenu(context: Context, @MenuRes menuRes: Int, onItemSelected: 
         val left = x.coerceIn(margin, (display.widthPixels - menuWidth - margin).coerceAtLeast(margin))
         val top = (if (y + menuHeight > display.heightPixels - margin) y - menuHeight else y).coerceAtLeast(margin)
         showAtLocation(anchor, Gravity.NO_GRAVITY, left, top)
-    }
-}
-
-/**
- * 设置列表项长按后显示 [ContextPopupMenu]，弹窗出现在手指按下的位置
- * @param recyclerView 当前列表
- * @param menuRes 菜单资源 ID
- * @param onItemSelected 菜单项被点击的回调，参数为菜单项 ID 和当前条目
- */
-fun <E> RecyclerAdapterBuilder<E>.setContextPopupMenu(
-    recyclerView: RecyclerView,
-    @MenuRes menuRes: Int,
-    onItemSelected: (itemId: Int, entity: E) -> Unit
-) {
-    var touchX = 0
-    var touchY = 0
-    recyclerView.addOnItemTouchListener(object : RecyclerView.SimpleOnItemTouchListener() {
-        override fun onInterceptTouchEvent(rv: RecyclerView, event: MotionEvent): Boolean {
-            if (event.actionMasked == MotionEvent.ACTION_DOWN) {
-                touchX = event.rawX.toInt()
-                touchY = event.rawY.toInt()
-            }
-            return false
-        }
-    })
-    onItemViewLongClick { itemView, entity, _ ->
-        ContextPopupMenu(itemView.context, menuRes) { onItemSelected(it, entity) }.show(itemView, touchX, touchY)
-        true
     }
 }

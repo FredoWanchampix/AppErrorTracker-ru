@@ -34,7 +34,7 @@ import com.fankes.apperrortracker.databinding.ActivityErrorReportListBinding
 import com.fankes.apperrortracker.databinding.AdapterErrorReportListBinding
 import com.fankes.apperrortracker.databinding.DiaAppsFilterBinding
 import com.fankes.apperrortracker.ui.activity.base.BaseActivity
-import com.fankes.apperrortracker.ui.widget.setContextPopupMenu
+import com.fankes.apperrortracker.ui.window.ContextPopupMenu
 import com.fankes.apperrortracker.utils.factory.appNameOf
 import com.fankes.apperrortracker.utils.factory.isSystemAppOf
 import com.fankes.apperrortracker.utils.factory.openSelfSetting
@@ -197,7 +197,7 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportListBinding>() {
                     binding.errorMsgText.text = if (item.reports.isNotEmpty()) item.issueSummary() else bean.exceptionMessage
                 }
                 onItemViewClick { _, item, _ -> ErrorReportDetailActivity.start(context, item.errors.fileName) }
-                setContextPopupMenu(binding.listView, R.menu.menu_list_detail_action) { itemId, item ->
+                ContextPopupMenu.create(this, binding.listView, R.menu.menu_list_detail_action) { itemId, item ->
                     val bean = item.errors
                     when (itemId) {
                         R.id.aerrors_view_detail -> ErrorReportDetailActivity.start(context = this@ErrorReportListActivity, bean.fileName)
