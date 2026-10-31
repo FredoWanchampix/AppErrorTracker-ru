@@ -20,39 +20,35 @@
         android:text="@string/when_logger_how_to_show_tip"
         android:textSize="13sp" />
 
-    <com.fankes.apperrortracker.ui.widget.OptionItemLayout
+    <com.fankes.apperrortracker.ui.widget.AppChip
         android:id="@+id/config_check_0"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginBottom="8dp"
         android:checked="true"
-        android:text="DEBUG"
-        app:multiple="true" />
+        android:text="DEBUG" />
 
-    <com.fankes.apperrortracker.ui.widget.OptionItemLayout
+    <com.fankes.apperrortracker.ui.widget.AppChip
         android:id="@+id/config_check_1"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginBottom="8dp"
         android:checked="true"
-        android:text="INFO"
-        app:multiple="true" />
+        android:text="INFO" />
 
-    <com.fankes.apperrortracker.ui.widget.OptionItemLayout
+    <com.fankes.apperrortracker.ui.widget.AppChip
         android:id="@+id/config_check_2"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginBottom="8dp"
         android:checked="true"
-        android:text="WARN"
-        app:multiple="true" />
+        android:text="WARN" />
 
-    <com.fankes.apperrortracker.ui.widget.OptionItemLayout
+    <com.fankes.apperrortracker.ui.widget.AppChip
         android:id="@+id/config_check_3"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginBottom="0dp"
         android:checked="true"
-        android:text="ERROR"
-        app:multiple="true" />
+        android:text="ERROR" />
 </LinearLayout>

@@ -35,7 +35,7 @@
             android:checked="true"
             android:singleLine="true"
             android:text="@string/user_apps"
-            app:buttonTint="@color/colorPrimaryAccent" />
+            app:buttonTint="?attr/colorPrimary" />
 
         <com.google.android.material.radiobutton.MaterialRadioButton
             android:id="@+id/filters_radio_system"
@@ -44,7 +44,7 @@
             android:layout_marginEnd="10dp"
             android:singleLine="true"
             android:text="@string/system_apps"
-            app:buttonTint="@color/colorPrimaryAccent" />
+            app:buttonTint="?attr/colorPrimary" />
 
         <com.google.android.material.radiobutton.MaterialRadioButton
             android:id="@+id/filters_radio_all"
@@ -52,6 +52,6 @@
             android:layout_height="wrap_content"
             android:singleLine="true"
             android:text="@string/all_apps"
-            app:buttonTint="@color/colorPrimaryAccent" />
+            app:buttonTint="?attr/colorPrimary" />
     </RadioGroup>
 </LinearLayout>

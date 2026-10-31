@@ -31,39 +31,35 @@
         android:textSize="13sp"
         android:textStyle="bold" />
 
-    <com.fankes.apperrortracker.ui.widget.OptionItemLayout
+    <com.fankes.apperrortracker.ui.widget.AppChip
         android:id="@+id/config_check_0"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginBottom="8dp"
         android:checked="true"
-        android:text="@string/stack_trace_share_device_brand"
-        app:multiple="true" />
+        android:text="@string/stack_trace_share_device_brand" />
 
-    <com.fankes.apperrortracker.ui.widget.OptionItemLayout
+    <com.fankes.apperrortracker.ui.widget.AppChip
         android:id="@+id/config_check_1"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginBottom="8dp"
         android:checked="true"
-        android:text="@string/stack_trace_share_device_model"
-        app:multiple="true" />
+        android:text="@string/stack_trace_share_device_model" />
 
-    <com.fankes.apperrortracker.ui.widget.OptionItemLayout
+    <com.fankes.apperrortracker.ui.widget.AppChip
         android:id="@+id/config_check_2"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginBottom="8dp"
         android:checked="true"
-        android:text="@string/stack_trace_share_system_build_id"
-        app:multiple="true" />
+        android:text="@string/stack_trace_share_system_build_id" />
 
-    <com.fankes.apperrortracker.ui.widget.OptionItemLayout
+    <com.fankes.apperrortracker.ui.widget.AppChip
         android:id="@+id/config_check_3"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginBottom="0dp"
         android:checked="true"
-        android:text="@string/stack_trace_share_package_name"
-        app:multiple="true" />
+        android:text="@string/stack_trace_share_package_name" />
 </LinearLayout>

@@ -8,7 +8,15 @@
         <!-- Secondary brand color. -->
         <item name="colorSecondary">@color/colorPrimaryAccent</item>
         <item name="colorSecondaryVariant">@color/colorPrimaryAccent</item>
-        <item name="colorOnSecondary">@color/white</item>
+        <item name="colorOnSecondary">@color/colorThemeBackground</item>
+        <item name="colorAccent">@color/colorPrimaryAccent</item>
+        <item name="colorControlHighlight">@color/colorPrimaryTint</item>
+        <item name="colorOnSurface">@color/colorPrimaryAccent</item>
+        <item name="colorSurfaceVariant">@color/colorPrimaryTint</item>
+        <item name="colorOnSurfaceVariant">@color/colorPrimaryTint</item>
+        <item name="colorSecondaryContainer">@color/colorPrimaryTintTertiary</item>
+        <item name="colorOnSecondaryContainer">@color/colorPrimaryAccent</item>
+        <item name="chipStyle">@style/Widget.AppErrorTracker.Chip</item>
         <!-- Status bar color. -->
         <item name="android:statusBarColor">@color/colorThemeBackground</item>
         <item name="android:windowLightStatusBar">true</item>
