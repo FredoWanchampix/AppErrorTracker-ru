@@ -99,9 +99,9 @@ class ConfigureActivity : BaseActivity<ActivityConfigBinding>() {
         binding.filterIcon.setOnClickListener {
             showDialog<DiaAppsFilterBinding> {
                 title = getString(R.string.filter_by_condition)
-                binding.filtersRadioUser.isChecked = appFilters.type == AppFiltersType.USER
-                binding.filtersRadioSystem.isChecked = appFilters.type == AppFiltersType.SYSTEM
-                binding.filtersRadioAll.isChecked = appFilters.type == AppFiltersType.ALL
+                binding.filtersChipUser.isChecked = appFilters.type == AppFiltersType.USER
+                binding.filtersChipSystem.isChecked = appFilters.type == AppFiltersType.SYSTEM
+                binding.filtersChipAll.isChecked = appFilters.type == AppFiltersType.ALL
                 binding.appFiltersEdit.apply {
                     requestFocus()
                     invalidate()
@@ -113,9 +113,9 @@ class ConfigureActivity : BaseActivity<ActivityConfigBinding>() {
                 /** 设置 [AppFiltersBean.type] */
                 fun setAppFiltersType() {
                     appFilters.type = when {
-                        binding.filtersRadioUser.isChecked -> AppFiltersType.USER
-                        binding.filtersRadioSystem.isChecked -> AppFiltersType.SYSTEM
-                        binding.filtersRadioAll.isChecked -> AppFiltersType.ALL
+                        binding.filtersChipUser.isChecked -> AppFiltersType.USER
+                        binding.filtersChipSystem.isChecked -> AppFiltersType.SYSTEM
+                        binding.filtersChipAll.isChecked -> AppFiltersType.ALL
                         else -> error("Invalid app filters type")
                     }
                 }

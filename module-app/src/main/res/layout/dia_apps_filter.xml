@@ -21,37 +21,32 @@
             android:singleLine="true" />
     </com.google.android.material.textfield.TextInputLayout>
 
-    <RadioGroup
+    <com.google.android.material.chip.ChipGroup
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="10dp"
-        android:orientation="horizontal">
+        app:checkedChip="@id/filters_chip_user"
+        app:chipSpacingHorizontal="10dp"
+        app:selectionRequired="true"
+        app:singleLine="true"
+        app:singleSelection="true">
 
-        <com.google.android.material.radiobutton.MaterialRadioButton
-            android:id="@+id/filters_radio_user"
+        <com.fankes.apperrortracker.ui.widget.AppChip
+            android:id="@+id/filters_chip_user"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginEnd="10dp"
-            android:checked="true"
-            android:singleLine="true"
-            android:text="@string/user_apps"
-            app:buttonTint="?attr/colorPrimary" />
+            android:text="@string/user_apps" />
 
-        <com.google.android.material.radiobutton.MaterialRadioButton
-            android:id="@+id/filters_radio_system"
+        <com.fankes.apperrortracker.ui.widget.AppChip
+            android:id="@+id/filters_chip_system"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginEnd="10dp"
-            android:singleLine="true"
-            android:text="@string/system_apps"
-            app:buttonTint="?attr/colorPrimary" />
+            android:text="@string/system_apps" />
 
-        <com.google.android.material.radiobutton.MaterialRadioButton
-            android:id="@+id/filters_radio_all"
+        <com.fankes.apperrortracker.ui.widget.AppChip
+            android:id="@+id/filters_chip_all"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:singleLine="true"
-            android:text="@string/all_apps"
-            app:buttonTint="?attr/colorPrimary" />
-    </RadioGroup>
+            android:text="@string/all_apps" />
+    </com.google.android.material.chip.ChipGroup>
 </LinearLayout>
