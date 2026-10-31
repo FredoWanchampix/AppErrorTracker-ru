@@ -18,6 +18,7 @@
         android:layout_marginBottom="15dp"
         android:lineSpacingExtra="6dp"
         android:text="@string/stack_trace_share_top_tip"
+        android:textColor="@color/colorTextDark"
         android:textSize="13sp" />
 
     <TextView
@@ -28,6 +29,7 @@
         android:layout_marginBottom="10dp"
         android:lineSpacingExtra="6dp"
         android:text="@string/stack_trace_share_bottom_tip"
+        android:textColor="@color/colorTextDark"
         android:textSize="13sp"
         android:textStyle="bold" />
 

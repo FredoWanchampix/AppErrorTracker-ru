@@ -41,8 +41,10 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.progressindicator.CircularProgressIndicator
 import com.google.android.material.shape.MaterialShapeDrawable
 import com.highcapable.betterandroid.ui.extension.binding.ViewBinding
+import com.highcapable.betterandroid.ui.extension.component.base.getColorCompat
 import com.highcapable.betterandroid.ui.extension.component.base.toPx
 import com.highcapable.betterandroid.ui.extension.view.layoutInflater
+import com.highcapable.betterandroid.ui.extension.view.textColor
 import com.highcapable.kavaref.extension.classOf
 import com.highcapable.yukihookapi.YukiHook
 
@@ -154,6 +156,7 @@ class DialogBuilder<VB : ViewBinding>(
                     addView(TextView(context).apply {
                         tag = "progressContent"
                         text = value
+                        textColor = context.getColorCompat(R.color.colorTextDark)
                     })
                     setPadding(20.toPx(context), 20.toPx(context), 20.toPx(context), 20.toPx(context))
                 }

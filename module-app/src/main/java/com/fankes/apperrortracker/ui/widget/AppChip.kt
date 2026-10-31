@@ -37,6 +37,8 @@ class AppChip(context: Context, attrs: AttributeSet? = null) : Chip(context, att
         setEnsureMinTouchTargetSize(false)
         @Suppress("PrivateResource")
         setCheckedIconResource(MaterialR.drawable.ic_m3_chip_check)
+        // Material 替换勾选图标后不会重新应用 checkedIconTint，需给新图标设置文字色
+        checkedIcon?.setTintList(textColors)
         isCheckable = true
         isChipIconVisible = false
         isCloseIconVisible = false

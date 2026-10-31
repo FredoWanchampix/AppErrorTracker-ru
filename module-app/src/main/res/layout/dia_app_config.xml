@@ -15,6 +15,7 @@
         android:layout_marginBottom="10dp"
         android:lineSpacingExtra="6dp"
         android:text="@string/when_errors_how_to_show_tip"
+        android:textColor="@color/colorTextDark"
         android:textSize="13sp" />
 
     <com.fankes.apperrortracker.ui.widget.AppChip
