@@ -80,7 +80,7 @@
     <string name="are_you_sure_unmute_all">你确定要取消全部已忽略的应用吗？</string>
     <string name="apps_config_template">应用配置模板</string>
     <string name="filter_by_condition">按条件过滤</string>
-    <string name="no_list_result">没有结果</string>
+    <string name="no_list_result">没有匹配到任何结果</string>
     <string name="enter_app_name_or_package_name">可输入应用名称、包名</string>
     <string name="clear_filters">清除条件</string>
     <plurals name="result_count">
