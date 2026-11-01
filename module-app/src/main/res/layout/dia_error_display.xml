@@ -15,7 +15,7 @@
         android:paddingLeft="14dp"
         android:paddingRight="14dp"
         android:singleLine="true"
-        android:textColor="@color/colorTextDark"
+        android:textColor="@color/colorDialogBody"
         android:textSize="12sp"
         android:visibility="gone" />
 

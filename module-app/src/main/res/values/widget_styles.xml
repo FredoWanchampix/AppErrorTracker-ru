@@ -16,15 +16,15 @@
     </style>
 
     <style name="MaterialAlertDialog.AppErrorTracker.Body.Text" parent="MaterialAlertDialog.Material3.Body.Text">
-        <item name="android:textColor">@color/colorTextDark</item>
+        <item name="android:textColor">?attr/colorOnSurfaceVariant</item>
     </style>
 
     <style name="ThemeOverlay.AppErrorTracker.MaterialAlertDialog" parent="ThemeOverlay.Material3.MaterialAlertDialog">
         <item name="materialAlertDialogBodyTextStyle">@style/MaterialAlertDialog.AppErrorTracker.Body.Text</item>
         <item name="colorOnSurface">@color/colorTextGray</item>
-        <item name="colorOnSurfaceVariant">@color/colorTextDark</item>
+        <item name="colorOnSurfaceVariant">@color/colorDialogBody</item>
         <item name="android:textColorPrimary">@color/colorTextGray</item>
-        <item name="android:textColorSecondary">@color/colorTextDark</item>
+        <item name="android:textColorSecondary">@color/colorDialogBody</item>
     </style>
     <style name="Widget.AppErrorTracker.CheckBox" parent="Widget.Material3.CompoundButton.CheckBox">
         <item name="android:textColor">@color/colorTextGray</item>
