@@ -128,7 +128,6 @@
         <item quantity="other">批量操作 %1$d 個應用</item>
     </plurals>
     <string name="user_apps">使用者</string>
-    <string name="all_apps">全部</string>
     <string name="system_apps">系統</string>
     <string name="auto_wrap_error_stack_trace_content">堆棧內容自動換行</string>
     <string name="click_to_update">輕按更新 %1$s</string>

@@ -49,14 +49,14 @@ class ConfigureActivity : BaseActivity<ActivityConfigBinding>() {
     private data class AppConfigItem(val app: AppInfoBean, val type: AppErrorConfigType)
 
     /** 过滤条件 */
-    private var appFilters = AppFiltersBean()
+    private var appFilters = AppFiltersBean(type = AppFiltersType.ALL)
 
     /** 当前是否设置了过滤条件 */
-    private val isFiltering get() = appFilters.name.isNotBlank() || appFilters.type != AppFiltersType.USER
+    private val isFiltering get() = appFilters.name.isNotBlank() || appFilters.type != AppFiltersType.ALL
 
     /** 过滤状态下先恢复过滤条件，再次返回才关闭界面 */
     private val restoreFilterCallback = OnBackPressedCallback(false) {
-        appFilters = AppFiltersBean()
+        appFilters = AppFiltersBean(type = AppFiltersType.ALL)
         updateList()
     }
 
@@ -101,7 +101,6 @@ class ConfigureActivity : BaseActivity<ActivityConfigBinding>() {
                 title = getString(R.string.filter_by_condition)
                 binding.filtersChipUser.isChecked = appFilters.type == AppFiltersType.USER
                 binding.filtersChipSystem.isChecked = appFilters.type == AppFiltersType.SYSTEM
-                binding.filtersChipAll.isChecked = appFilters.type == AppFiltersType.ALL
                 binding.appFiltersEdit.apply {
                     requestFocus()
                     invalidate()
@@ -115,8 +114,7 @@ class ConfigureActivity : BaseActivity<ActivityConfigBinding>() {
                     appFilters.type = when {
                         binding.filtersChipUser.isChecked -> AppFiltersType.USER
                         binding.filtersChipSystem.isChecked -> AppFiltersType.SYSTEM
-                        binding.filtersChipAll.isChecked -> AppFiltersType.ALL
-                        else -> error("Invalid app filters type")
+                        else -> AppFiltersType.ALL
                     }
                 }
                 confirmButton {
@@ -127,7 +125,7 @@ class ConfigureActivity : BaseActivity<ActivityConfigBinding>() {
                 cancelButton()
                 if (isFiltering)
                     neutralButton(getString(R.string.clear_filters)) {
-                        appFilters = AppFiltersBean()
+                        appFilters = AppFiltersBean(type = AppFiltersType.ALL)
                         updateList()
                     }
             }

@@ -132,7 +132,6 @@
     </plurals>
     <string name="user_apps">User</string>
     <string name="system_apps">System</string>
-    <string name="all_apps">All</string>
     <string name="auto_wrap_error_stack_trace_content">Auto wrap for stack trace</string>
     <string name="click_to_update">Tap to Update %1$s</string>
     <string name="latest_version">Latest Version %1$s</string>

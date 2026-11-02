@@ -129,7 +129,6 @@
     </plurals>
     <string name="user_apps">ユーザー</string>
     <string name="system_apps">システム</string>
-    <string name="all_apps">すべて</string>
     <string name="auto_wrap_error_stack_trace_content">スタックトレースを自動で折り返す</string>
     <string name="click_to_update">タップして更新 %1$s</string>
     <string name="latest_version">最新バージョン %1$s</string>

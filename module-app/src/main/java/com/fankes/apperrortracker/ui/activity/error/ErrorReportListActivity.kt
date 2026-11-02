@@ -119,7 +119,6 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportListBinding>() {
                 title = getString(R.string.filter_by_condition)
                 binding.filtersChipUser.isChecked = appFilters.type == AppFiltersType.USER
                 binding.filtersChipSystem.isChecked = appFilters.type == AppFiltersType.SYSTEM
-                binding.filtersChipAll.isChecked = appFilters.type == AppFiltersType.ALL
                 binding.appFiltersEdit.apply {
                     requestFocus()
                     invalidate()
@@ -133,8 +132,7 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportListBinding>() {
                     appFilters.type = when {
                         binding.filtersChipUser.isChecked -> AppFiltersType.USER
                         binding.filtersChipSystem.isChecked -> AppFiltersType.SYSTEM
-                        binding.filtersChipAll.isChecked -> AppFiltersType.ALL
-                        else -> error("Invalid app filters type")
+                        else -> AppFiltersType.ALL
                     }
                 }
                 confirmButton {

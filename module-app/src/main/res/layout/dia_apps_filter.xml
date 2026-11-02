@@ -27,7 +27,7 @@
         android:layout_marginTop="10dp"
         app:checkedChip="@id/filters_chip_user"
         app:chipSpacingHorizontal="10dp"
-        app:selectionRequired="true"
+        app:selectionRequired="false"
         app:singleLine="true"
         app:singleSelection="true">
 
@@ -42,11 +42,5 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="@string/system_apps" />
-
-        <com.fankes.apperrortracker.ui.widget.AppChip
-            android:id="@+id/filters_chip_all"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="@string/all_apps" />
     </com.google.android.material.chip.ChipGroup>
 </LinearLayout>
