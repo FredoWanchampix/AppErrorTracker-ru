@@ -12,6 +12,8 @@
     <string name="aerr_repeated_title">%1$s 屢次停止運作</string>
     <string name="aerr_notify_title">「%1$s」已停止運作</string>
     <string name="aerr_notify_repeated_title">「%1$s」屢次停止運作</string>
+    <string name="app_self_crash_title">異常追蹤已崩潰</string>
+    <string name="app_self_crash_content">異常追蹤自身發生錯誤，請查看日誌並回報給開發者。</string>
     <string name="mute_if_unlock_tip">忽略「%1$s」的異常直到裝置重新解鎖</string>
     <string name="mute_if_restart_tip">忽略「%1$s」的異常直到裝置重新啟動</string>
     <string name="copy_error_stack">複製異常堆疊</string>

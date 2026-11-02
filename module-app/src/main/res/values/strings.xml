@@ -12,6 +12,8 @@
     <string name="aerr_repeated_title">%1$s keeps stopping</string>
     <string name="aerr_notify_title">“%1$s” has stopped</string>
     <string name="aerr_notify_repeated_title">“%1$s” keeps stopping</string>
+    <string name="app_self_crash_title">App Error Tracker has crashed</string>
+    <string name="app_self_crash_content">App Error Tracker encountered an error. Please check the logs and report it to the developer.</string>
     <string name="mute_if_unlock_tip">Muted errors for “%1$s” until the device is unlocked again</string>
     <string name="mute_if_restart_tip">Muted errors for “%1$s” until the device restarts</string>
     <string name="copy_error_stack">Copy Error Stack</string>

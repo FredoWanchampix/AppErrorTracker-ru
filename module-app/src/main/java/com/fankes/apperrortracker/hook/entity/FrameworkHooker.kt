@@ -25,6 +25,7 @@ package com.fankes.apperrortracker.hook.entity
 
 import android.app.ApplicationErrorReport
 import android.app.Dialog
+import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ApplicationInfo
@@ -32,6 +33,7 @@ import android.content.pm.PackageInfo
 import android.os.Bundle
 import android.os.Message
 import android.os.SystemClock
+import android.os.UserHandle
 import android.util.ArrayMap
 import androidx.core.graphics.drawable.IconCompat
 import androidx.core.graphics.drawable.toBitmap
@@ -57,8 +59,12 @@ import com.fankes.apperrortracker.utils.factory.toArrayList
 import com.fankes.apperrortracker.utils.factory.toast
 import com.fankes.apperrortracker.utils.tool.FrameworkTool
 import com.fankes.apperrortracker.wrapper.BuildConfigWrapper
+import com.highcapable.betterandroid.system.extension.component.clipboardManager
+import com.highcapable.betterandroid.system.extension.component.copy
 import com.highcapable.betterandroid.system.extension.component.getInstalledPackagesOrNull
 import com.highcapable.betterandroid.system.extension.utils.AndroidVersion
+import com.highcapable.betterandroid.ui.component.notification.factory.NotificationAction
+import com.highcapable.betterandroid.ui.component.notification.factory.notificationManager
 import com.highcapable.betterandroid.ui.extension.component.base.getDrawableCompat
 import com.highcapable.kavaref.KavaRef.Companion.resolve
 import com.highcapable.kavaref.extension.VariousClass
@@ -70,6 +76,16 @@ import com.highcapable.yukihookapi.hook.log.YLog
 import java.util.Collections
 
 object FrameworkHooker : YukiBaseHooker() {
+
+    private const val APP_ERROR_TRACKER_CHANNEL_ID = "APP_ERROR_TRACKER"
+    private const val APP_ERROR_TRACKER_NOTIFY_ID = 1000
+
+    /** 复制模块自身异常堆栈的广播动作 */
+    private const val ACTION_COPY_SELF_CRASH = "${BuildConfigWrapper.APPLICATION_ID}.action.COPY_SELF_CRASH"
+
+    /** 最近一次模块自身崩溃的用户和堆栈 */
+    @Volatile
+    private var selfCrash: Pair<Int, String>? = null
 
     private val AppErrorsClass by lazyClass("com.android.server.am.AppErrors")
     private val AppErrorDialogClass by lazyClass("com.android.server.am.AppErrorDialog")
@@ -244,6 +260,18 @@ object FrameworkHooker : YukiBaseHooker() {
     /** 注册生命周期 */
     private fun registerLifecycle() {
         registerAppLifecycle {
+            registerReceiver(ACTION_COPY_SELF_CRASH, exported = false) { context, _ ->
+                val (userId, stackTrace) = selfCrash ?: return@registerReceiver
+                // createContextAsUser 为隐藏 API，反射调用以访问崩溃进程所属用户的剪贴板
+                val user = UserHandle::class.resolve().firstMethod { name = "of" }.invoke<UserHandle>(userId)
+                val userContext = Context::class.resolve().firstMethod {
+                    name = "createContextAsUser"
+                    parameters(UserHandle::class, Int::class)
+                }.of(context).invoke<Context>(user, 0) ?: return@registerReceiver
+                userContext.clipboardManager.copy(stackTrace, module.resources.getString(R.string.copy_error_stack))
+                context.notificationManager.cancel(APP_ERROR_TRACKER_NOTIFY_ID)
+                context.toast(module.resources.getString(R.string.copied))
+            }
             // 解锁后清空已记录的忽略错误 APP
             registerReceiver(Intent.ACTION_USER_PRESENT) { _, _ -> mutedErrorsIfUnlockApps.clear() }
             // 刷新模块 Resources 缓存
@@ -358,6 +386,9 @@ object FrameworkHooker : YukiBaseHooker() {
         /** 崩溃时是否处于前台 - 无论是否开启都要移除记录 */
         val isForeground = foregroundCrashPids.remove(pid)
 
+        // 模块自身崩溃由 handleAppErrorReport 统一处理（通知 + 日志），这里不展示任何 UI
+        if (packageName == BuildConfigWrapper.APPLICATION_ID) return
+
         /** 当前 APP 名称 */
         val appName = appInfo?.let { context.appNameOf(it.packageName).ifBlank { it.packageName } } ?: packageName
 
@@ -415,10 +446,6 @@ object FrameworkHooker : YukiBaseHooker() {
         // 判断是否为主进程
         if (isMainProcess.not() && ConfigData.isEnableOnlyShowErrorsInMain) return
         when {
-            packageName == BuildConfigWrapper.APPLICATION_ID -> {
-                context.toast(msg = "AppErrorTracker has crashed, please see the log in console")
-                YLog.error("AppErrorTracker has crashed itself, please see the Android Runtime Exception in console")
-            }
             AppErrorConfigData.isAppShowingType(AppErrorConfigType.GLOBAL, packageName) -> when {
                 AppErrorConfigData.isAppShowingType(AppErrorConfigType.DIALOG) -> showAppErrorsWithDialog()
                 AppErrorConfigData.isAppShowingType(AppErrorConfigType.NOTIFY) -> showAppErrorsWithNotify()
@@ -444,6 +471,38 @@ object FrameworkHooker : YukiBaseHooker() {
      * @param info 系统错误报告数据实例
      */
     private fun AppErrorProcessData.handleAppErrorReport(context: Context, info: ApplicationErrorReport.CrashInfo?) {
+        // 模块自身崩溃不记录到历史，打印完整堆栈到日志并发送通知
+        if (packageName == BuildConfigWrapper.APPLICATION_ID) {
+            val stackTrace = info?.stackTrace?.trim().orEmpty()
+            YLog.error(
+                ("AppErrorTracker has crashed itself --package \"$packageName\" --process \"$processName\" --user $userId --pid $pid\n" +
+                    stackTrace.ifBlank { "No stack trace available" }).trim()
+            )
+            selfCrash = userId to stackTrace
+            val copyIntent = PendingIntent.getBroadcast(
+                context, APP_ERROR_TRACKER_NOTIFY_ID,
+                Intent(ACTION_COPY_SELF_CRASH).setPackage(context.packageName),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+            )
+            context.pushNotify(
+                channelId = APP_ERROR_TRACKER_CHANNEL_ID,
+                channelName = module.resources.getString(R.string.app_name),
+                title = module.resources.getString(R.string.app_self_crash_title),
+                content = module.resources.getString(R.string.app_self_crash_content),
+                icon = IconCompat.createWithBitmap(module.resources.getDrawableCompat(R.drawable.ic_notify).toBitmap()),
+                color = 0xFFFF6200.toInt(),
+                bigText = stackTrace,
+                notificationId = APP_ERROR_TRACKER_NOTIFY_ID,
+                actions = listOf(
+                    NotificationAction(
+                        IconCompat.createWithBitmap(module.resources.getDrawableCompat(R.drawable.ic_copy).toBitmap()),
+                        module.resources.getString(R.string.copy_error_stack),
+                        copyIntent
+                    )
+                )
+            )
+            return
+        }
         AppErrorRecordData.add(AppErrorReportBean.clone(context, pid, userId, appInfo?.packageName, info))
         YLog.info("Received crash application data${if (userId != 0) " --user $userId" else ""} --pid $pid")
     }

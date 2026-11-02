@@ -12,6 +12,8 @@
     <string name="aerr_repeated_title">%1$s が繰り返し停止しています</string>
     <string name="aerr_notify_title">「%1$s」が停止しました</string>
     <string name="aerr_notify_repeated_title">「%1$s」が繰り返し停止しています</string>
+    <string name="app_self_crash_title">エラー追跡がクラッシュしました</string>
+    <string name="app_self_crash_content">エラー追跡自体でエラーが発生しました。ログを確認し、開発者に報告してください。</string>
     <string name="mute_if_unlock_tip">デバイスのロックが解除されるまで「%1$s」のエラーをミュートにします</string>
     <string name="mute_if_restart_tip">デバイスが再起動されるまで「%1$s」のエラーをミュートにします</string>
     <string name="copy_error_stack">エラースタックをコピー</string>

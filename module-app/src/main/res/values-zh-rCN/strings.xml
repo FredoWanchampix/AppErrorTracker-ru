@@ -12,6 +12,8 @@
     <string name="aerr_repeated_title">%1$s 屡次停止运行</string>
     <string name="aerr_notify_title">“%1$s” 已停止运行</string>
     <string name="aerr_notify_repeated_title">“%1$s” 屡次停止运行</string>
+    <string name="app_self_crash_title">异常跟踪已崩溃</string>
+    <string name="app_self_crash_content">异常跟踪自身发生错误，请查看日志并反馈给开发者。</string>
     <string name="mute_if_unlock_tip">忽略 “%1$s” 的异常直到设备重新解锁</string>
     <string name="mute_if_restart_tip">忽略 “%1$s” 的异常直到设备重新启动</string>
     <string name="copy_error_stack">复制异常堆栈</string>

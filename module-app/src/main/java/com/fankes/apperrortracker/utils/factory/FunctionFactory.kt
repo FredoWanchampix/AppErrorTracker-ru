@@ -42,6 +42,7 @@ import android.os.UserHandle
 import android.provider.Settings
 import android.view.View
 import android.widget.Toast
+import androidx.core.app.NotificationCompat
 import androidx.core.graphics.drawable.IconCompat
 import androidx.core.net.toUri
 import com.fankes.apperrortracker.R
@@ -230,10 +231,25 @@ fun Context.snake(msg: String, actionText: String = "", callback: () -> Unit = {
  * @param icon 图标
  * @param largeIcon 大图标
  * @param color 颜色
- * @param intent [Intent]
+ * @param intent 点击事件 - 默认无
+ * @param bigText 展开内容 - 默认不设置
+ * @param notificationId 通知 Id - 默认随机生成
+ * @param actions 通知操作按钮 - 默认无
  */
 @SuppressLint("MissingPermission")
-fun Context.pushNotify(channelId: String, channelName: String, title: String, content: String, icon: IconCompat, largeIcon: Bitmap?, color: Int, intent: Intent) {
+fun Context.pushNotify(
+    channelId: String,
+    channelName: String,
+    title: String,
+    content: String,
+    icon: IconCompat,
+    largeIcon: Bitmap? = null,
+    color: Int,
+    intent: Intent? = null,
+    bigText: String? = null,
+    notificationId: Int = (0..999).random(),
+    actions: List<NotificationCompat.Action> = emptyList()
+) {
     // 此方法运行在 system_server 中，系统进程无需申请通知权限
     createNotification(
         channel = NotificationChannel(channelId, importance = NotificationImportance.HIGH) {
@@ -246,8 +262,10 @@ fun Context.pushNotify(channelId: String, channelName: String, title: String, co
         contentText = content
         smallIcon = icon
         largeIconBitmap = largeIcon
-        contentIntent = PendingIntent.getActivity(this@pushNotify, (0..999).random(), intent, PendingIntent.FLAG_IMMUTABLE)
-    }.post((0..999).random())
+        intent?.let { contentIntent = PendingIntent.getActivity(this@pushNotify, (0..999).random(), it, PendingIntent.FLAG_IMMUTABLE) }
+        bigText?.let { style = NotificationCompat.BigTextStyle().bigText(it) }
+        actions.forEach { addAction(it) }
+    }.post(notificationId)
 }
 
 /**
