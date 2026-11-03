@@ -7,6 +7,9 @@
     <string name="error_report">错误报告</string>
     <string name="mute_if_unlock">忽略 (直到设备重新解锁)</string>
     <string name="mute_if_restart">忽略 (直到设备重新启动)</string>
+    <string name="notify_reopen">重新打开</string>
+    <string name="notify_mute_until_unlock">忽略至解锁</string>
+    <string name="notify_mute_until_restart">忽略至重启</string>
     <string name="close_app">关闭应用</string>
     <string name="aerr_title">%1$s 已停止运行</string>
     <string name="aerr_repeated_title">%1$s 屡次停止运行</string>
@@ -101,7 +104,7 @@
         <item quantity="other">你确定要一次性应用设置给 %1$d 个应用吗？</item>
     </plurals>
     <string name="crash_dialog_always_show_reopen">始终显示 “重新打开应用” 选项</string>
-    <string name="crash_dialog_always_show_reopen_tip">启用后，在使用对话框显示应用异常时，非首次异常时也将显示 “重新打开应用” 选项，若当前异常非主进程或应用无法打开则依然不会显示此选项。</string>
+    <string name="crash_dialog_always_show_reopen_tip">启用后，在使用对话框或通知显示应用异常时，非首次异常时也将显示 “重新打开应用” 选项，若当前异常非主进程或应用无法打开则依然不会显示此选项。</string>
     <string name="crash_dialog_prevent_accidental_taps">防止误触崩溃对话框</string>
     <string name="crash_dialog_prevent_accidental_taps_tip">启用后，崩溃对话框弹出 1 秒内将不会响应点击事件。</string>
     <string name="developer_notice_tip">此模块专为 Android 开发者而打造。\n\n在无法连接电脑、不能进行 ADB 调试的时候，可通过此模块快速捕获任意已安装应用的任意异常，以便快速定位问题。\n\n应用发生崩溃的错误日志对开发者来说是无价的财富，若你不是开发者，你依然可以安装此模块，以便为开发者提供更多异常信息，快速解决问题。</string>

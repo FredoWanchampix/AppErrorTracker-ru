@@ -235,6 +235,7 @@ fun Context.snake(msg: String, actionText: String = "", callback: () -> Unit = {
  * @param bigText 展开内容 - 默认不设置
  * @param notificationId 通知 Id - 默认随机生成
  * @param actions 通知操作按钮 - 默认无
+ * @param notificationTag 通知标签 - 默认空
  */
 @SuppressLint("MissingPermission")
 fun Context.pushNotify(
@@ -248,7 +249,8 @@ fun Context.pushNotify(
     intent: Intent? = null,
     bigText: String? = null,
     notificationId: Int = (0..999).random(),
-    actions: List<NotificationCompat.Action> = emptyList()
+    actions: List<NotificationCompat.Action> = emptyList(),
+    notificationTag: String = ""
 ) {
     // 此方法运行在 system_server 中，系统进程无需申请通知权限
     createNotification(
@@ -265,7 +267,7 @@ fun Context.pushNotify(
         intent?.let { contentIntent = PendingIntent.getActivity(this@pushNotify, (0..999).random(), it, PendingIntent.FLAG_IMMUTABLE) }
         bigText?.let { style = NotificationCompat.BigTextStyle().bigText(it) }
         actions.forEach { addAction(it) }
-    }.post(notificationId)
+    }.post(notificationId, notificationTag)
 }
 
 /**

@@ -7,6 +7,9 @@
     <string name="error_report">Error Report</string>
     <string name="mute_if_unlock">Mute Until Device Unlocks</string>
     <string name="mute_if_restart">Mute Until Device Restarts</string>
+    <string name="notify_reopen">Reopen</string>
+    <string name="notify_mute_until_unlock">Mute Until Unlock</string>
+    <string name="notify_mute_until_restart">Mute Until Restart</string>
     <string name="close_app">Close App</string>
     <string name="aerr_title">%1$s has stopped</string>
     <string name="aerr_repeated_title">%1$s keeps stopping</string>
@@ -102,7 +105,7 @@
         <item quantity="other">Are you sure you want to apply settings to %1$d apps at once?</item>
     </plurals>
     <string name="crash_dialog_always_show_reopen">Always show “Open App Again”</string>
-    <string name="crash_dialog_always_show_reopen_tip">After enabling, the crash dialog also shows “Open App Again” when the error is not the first one. It is still hidden if the error is not in the main process or the app cannot be opened.</string>
+    <string name="crash_dialog_always_show_reopen_tip">After enabling, crash dialogs and notifications also show “Open App Again” after repeated crashes. It is still hidden if the error is not in the main process or the app cannot be opened.</string>
     <string name="crash_dialog_prevent_accidental_taps">Prevent accidental dialog taps</string>
     <string name="crash_dialog_prevent_accidental_taps_tip">After enabling, the crash dialog ignores taps for 1 second after it appears.</string>
     <string name="developer_notice_tip">This module is designed for Android developers.\n\nWhen you cannot connect to a computer and cannot use ADB, you can use this module to quickly capture any exception from any installed app and locate the problem fast.\n\nCrash logs are invaluable for developers. If you are not a developer, you can still install this module to give developers more exception information so they can fix problems quickly.</string>

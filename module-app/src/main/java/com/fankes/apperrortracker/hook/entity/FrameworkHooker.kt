@@ -28,6 +28,7 @@ import android.app.Dialog
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageInfo
 import android.os.Bundle
@@ -37,6 +38,7 @@ import android.os.UserHandle
 import android.util.ArrayMap
 import androidx.core.graphics.drawable.IconCompat
 import androidx.core.graphics.drawable.toBitmap
+import androidx.core.net.toUri
 import com.fankes.apperrortracker.R
 import com.fankes.apperrortracker.bean.AppErrorReportBean
 import com.fankes.apperrortracker.bean.AppInfoBean
@@ -82,6 +84,16 @@ object FrameworkHooker : YukiBaseHooker() {
 
     /** 复制模块自身异常堆栈的广播动作 */
     private const val ACTION_COPY_SELF_CRASH = "${BuildConfigWrapper.APPLICATION_ID}.action.COPY_SELF_CRASH"
+
+    /** 普通错误通知的操作 */
+    private const val ACTION_REOPEN_APP = "${BuildConfigWrapper.APPLICATION_ID}.action.REOPEN_APP"
+    private const val ACTION_MUTE_UNTIL_UNLOCK = "${BuildConfigWrapper.APPLICATION_ID}.action.MUTE_UNTIL_UNLOCK"
+    private const val ACTION_MUTE_UNTIL_RESTART = "${BuildConfigWrapper.APPLICATION_ID}.action.MUTE_UNTIL_RESTART"
+
+    /** 通知操作携带的应用、用户和通知标识 */
+    private const val EXTRA_PACKAGE_NAME = "package_name"
+    private const val EXTRA_USER_ID = "user_id"
+    private const val EXTRA_NOTIFICATION_TAG = "notification_tag"
 
     /** 最近一次模块自身崩溃的用户和堆栈 */
     @Volatile
@@ -272,6 +284,33 @@ object FrameworkHooker : YukiBaseHooker() {
                 context.notificationManager.cancel(APP_ERROR_TRACKER_NOTIFY_ID)
                 context.toast(module.resources.getString(R.string.copied))
             }
+            registerReceiver(IntentFilter().apply {
+                addAction(ACTION_REOPEN_APP)
+                addAction(ACTION_MUTE_UNTIL_UNLOCK)
+                addAction(ACTION_MUTE_UNTIL_RESTART)
+                addDataScheme("apperrortracker")
+            }, exported = false) { context, intent ->
+                val packageName = intent.getStringExtra(EXTRA_PACKAGE_NAME) ?: return@registerReceiver
+                val userId = intent.getIntExtra(EXTRA_USER_ID, 0)
+                val notificationTag = intent.getStringExtra(EXTRA_NOTIFICATION_TAG) ?: return@registerReceiver
+                when (intent.action) {
+                    ACTION_REOPEN_APP -> {
+                        context.openApp(packageName, userId)
+                        YLog.info("Opened \"$packageName\" --user $userId")
+                    }
+                    ACTION_MUTE_UNTIL_UNLOCK -> {
+                        mutedErrorsIfUnlockApps.add(packageName)
+                        YLog.info("Muted \"$packageName\" until unlocks")
+                        context.toast(module.resources.getString(R.string.mute_if_unlock_tip, context.appNameOf(packageName).ifBlank { packageName }))
+                    }
+                    ACTION_MUTE_UNTIL_RESTART -> {
+                        mutedErrorsIfRestartApps.add(packageName)
+                        YLog.info("Muted \"$packageName\" until restarts")
+                        context.toast(module.resources.getString(R.string.mute_if_restart_tip, context.appNameOf(packageName).ifBlank { packageName }))
+                    }
+                }
+                context.notificationManager.cancel(notificationTag, 0)
+            }
             // 解锁后清空已记录的忽略错误 APP
             registerReceiver(Intent.ACTION_USER_PRESENT) { _, _ -> mutedErrorsIfUnlockApps.clear() }
             // 刷新模块 Resources 缓存
@@ -405,18 +444,54 @@ object FrameworkHooker : YukiBaseHooker() {
             module.resources.getString(R.string.aerr_notify_repeated_title, appNameWithUserId)
         else module.resources.getString(R.string.aerr_notify_title, appNameWithUserId)
 
+        /** 重新打开选项的显示条件 - 对话框与通知保持一致 */
+        val isShowReopenButton by lazy {
+            isActualApp && (isRepeatingCrash.not() || ConfigData.isEnableAlwaysShowsReopenAppOptions) &&
+                context.isAppCanOpened(packageName) && isMainProcess
+        }
+
         /** 使用通知推送异常信息 */
-        fun showAppErrorsWithNotify() =
+        fun showAppErrorsWithNotify() {
+            val report = AppErrorRecordData.allData.filter {
+                it.pid == pid && it.userId == userId && it.packageName == packageName
+            }.maxByOrNull { it.timestamp } ?: return YLog.warn("Cannot find crash report for notification --pid $pid")
+            val fileName = report.jsonFileName
+            // 同一用户下，一个应用的多个进程共用一条通知
+            val notificationTag = "$userId:$packageName"
+
+            /** 每个操作绑定具体报告，避免 PendingIntent 复用时覆盖其他通知的参数 */
+            fun action(action: String, title: String, icon: Int) = NotificationAction(
+                IconCompat.createWithBitmap(module.resources.getDrawableCompat(icon).toBitmap()), title,
+                PendingIntent.getBroadcast(
+                    context, 0,
+                    Intent(action).setPackage(context.packageName).apply {
+                        data = "apperrortracker://report/$fileName".toUri()
+                        putExtra(EXTRA_PACKAGE_NAME, packageName)
+                        putExtra(EXTRA_USER_ID, userId)
+                        putExtra(EXTRA_NOTIFICATION_TAG, notificationTag)
+                    },
+                    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+                )
+            )
+            val actions = buildList {
+                if (isShowReopenButton) add(action(ACTION_REOPEN_APP, module.resources.getString(R.string.notify_reopen), R.drawable.ic_baseline_refresh))
+                add(action(ACTION_MUTE_UNTIL_UNLOCK, module.resources.getString(R.string.notify_mute_until_unlock), R.drawable.ic_baseline_eject))
+                add(action(ACTION_MUTE_UNTIL_RESTART, module.resources.getString(R.string.notify_mute_until_restart), R.drawable.ic_baseline_eject))
+            }
             context.pushNotify(
-                channelId = "APPS_ERRORS",
+                channelId = APP_ERROR_TRACKER_CHANNEL_ID,
                 channelName = module.resources.getString(R.string.app_name),
                 title = errorNotifyTitle,
                 content = module.resources.getString(R.string.app_errors_tip),
                 icon = IconCompat.createWithBitmap(module.resources.getDrawableCompat(R.drawable.ic_notify).toBitmap()),
                 largeIcon = context.appIconOf(packageName).toBitmap(),
                 color = 0xFFFF6200.toInt(),
-                intent = ErrorReportDetailActivity.intent(pid)
+                intent = ErrorReportDetailActivity.intent(fileName).apply { data = fileName.toUri() },
+                notificationId = 0,
+                actions = actions,
+                notificationTag = notificationTag
             )
+        }
 
         /** 使用 Toast 展示异常信息 */
         fun showAppErrorsWithToast() = context.toast(errorNotifyTitle)
@@ -432,10 +507,7 @@ object FrameworkHooker : YukiBaseHooker() {
                     appName = appName,
                     title = errorTitle,
                     isShowAppInfoButton = isActualApp,
-                    isShowReopenButton = isActualApp &&
-                        (isRepeatingCrash.not() || ConfigData.isEnableAlwaysShowsReopenAppOptions) &&
-                        context.isAppCanOpened(packageName) &&
-                        isMainProcess,
+                    isShowReopenButton = isShowReopenButton,
                     isShowCloseAppButton = isActualApp
                 )
             )

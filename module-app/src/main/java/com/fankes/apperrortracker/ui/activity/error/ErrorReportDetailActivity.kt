@@ -68,13 +68,13 @@ class ErrorReportDetailActivity : BaseActivity<ActivityErrorReportDetailBinding>
         private const val EXTRA_APP_ERROR_FILE_NAME = "app_error_file_name_extra"
 
         /**
-         * 创建通过进程 ID 打开 [ErrorReportDetailActivity] 的 [Intent]
-         * @param pid 异常进程 ID
+         * 创建通过报告文件名打开 [ErrorReportDetailActivity] 的 [Intent]
+         * @param fileName 异常报告文件名
          * @return [Intent]
          */
-        fun intent(pid: Int) = Intent().apply {
+        fun intent(fileName: String) = Intent().apply {
             component = ComponentName(BuildConfigWrapper.APPLICATION_ID, classOf<ErrorReportDetailActivity>().name)
-            putExtra(EXTRA_APP_ERROR_PID, pid)
+            putExtra(EXTRA_APP_ERROR_FILE_NAME, fileName)
         }
 
         /**

@@ -7,6 +7,9 @@
     <string name="error_report">錯誤報告</string>
     <string name="mute_if_unlock">忽略 (直到裝置重新解鎖)</string>
     <string name="mute_if_restart">忽略 (直到裝置重新啟動)</string>
+    <string name="notify_reopen">再次開啟</string>
+    <string name="notify_mute_until_unlock">忽略至解鎖</string>
+    <string name="notify_mute_until_restart">忽略至重新啟動</string>
     <string name="close_app">關閉應用</string>
     <string name="aerr_title">%1$s 已經停止運作</string>
     <string name="aerr_repeated_title">%1$s 不斷停止運作</string>
@@ -100,7 +103,7 @@
         <item quantity="other">你確定要一次性應用設定給 %1$d 個應用嗎？</item>
     </plurals>
     <string name="crash_dialog_always_show_reopen">始終顯示「再次開啟應用」選項</string>
-    <string name="crash_dialog_always_show_reopen_tip">啟用後，在使用對話框顯示應用異常時，非首次異常時也將顯示「再次開啟應用」選項，若當前異常非主進程或應用無法開啟則依然不會顯示此選項。</string>
+    <string name="crash_dialog_always_show_reopen_tip">啟用後，在使用對話框或通知顯示應用異常時，非首次異常時也將顯示「再次開啟應用」選項，若當前異常非主進程或應用無法開啟則依然不會顯示此選項。</string>
     <string name="crash_dialog_prevent_accidental_taps">防止誤觸閃退對話框</string>
     <string name="crash_dialog_prevent_accidental_taps_tip">啟用後，閃退對話框彈出 1 秒內將不會回應輕按事件。</string>
     <string name="developer_notice">使用說明</string>

@@ -7,6 +7,9 @@
     <string name="error_report">エラーレポート</string>
     <string name="mute_if_unlock">デバイスのロックが解除されるまでミュート</string>
     <string name="mute_if_restart">デバイスが再起動するまでミュート</string>
+    <string name="notify_reopen">再起動</string>
+    <string name="notify_mute_until_unlock">ロック解除までミュート</string>
+    <string name="notify_mute_until_restart">再起動までミュート</string>
     <string name="close_app">アプリを閉じる</string>
     <string name="aerr_title">%1$s が停止しました</string>
     <string name="aerr_repeated_title">%1$s が繰り返し停止しています</string>
@@ -100,7 +103,7 @@
         <item quantity="other">%1$d 個のアプリに設定を一度に適用してもよろしいですか？</item>
     </plurals>
     <string name="crash_dialog_always_show_reopen">「アプリを再起動」を常に表示</string>
-    <string name="crash_dialog_always_show_reopen_tip">有効化すると、クラッシュ ダイアログでアプリのエラーを表示する場合、エラーが初めてではないときも「アプリを再起動」が表示されます。現在のエラーがメインプロセスのものではない場合、またはアプリを開けない場合、このオプションは表示されません。</string>
+    <string name="crash_dialog_always_show_reopen_tip">有効化すると、クラッシュのダイアログや通知で、繰り返しクラッシュした場合も「アプリを再起動」が表示されます。現在のエラーがメインプロセスのものではない場合、またはアプリを開けない場合、このオプションは表示されません。</string>
     <string name="crash_dialog_prevent_accidental_taps">クラッシュ ダイアログの誤操作を防止</string>
     <string name="crash_dialog_prevent_accidental_taps_tip">有効化すると、クラッシュ ダイアログがポップアップ表示された後の 1 秒以内は、クリックイベントに応答しなくなります。</string>
     <string name="developer_notice_tip">このモジュールは、Android 開発者のために特別に設計されています。\n\nコンピューターが接続できず、ADB が実行できない可能性がある場合にこのモジュールを使用する事でインストールされているアプリの例外を素早くキャプチャし、問題を素早く特定する事ができます。\n\nアプリがクラッシュしたときのエラーログは、開発者にとって貴重な財産です。開発者でなくても、このモジュールをインストールする事で開発者に問題を素早く解決させるための例外情報を提供する事ができます。</string>
