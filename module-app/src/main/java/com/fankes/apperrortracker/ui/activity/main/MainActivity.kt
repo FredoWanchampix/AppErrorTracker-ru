@@ -55,6 +55,7 @@ import com.fankes.apperrortracker.utils.factory.showDialog
 import com.fankes.apperrortracker.utils.factory.toast
 import com.fankes.apperrortracker.utils.tool.FrameworkTool
 import com.fankes.apperrortracker.utils.tool.GithubReleaseTool
+import com.fankes.apperrortracker.wrapper.BuildConfigWrapper
 import com.fankes.projectpromote.ProjectPromote
 import com.highcapable.betterandroid.system.extension.utils.AndroidVersion
 import com.highcapable.betterandroid.ui.component.adapter.factory.bindAdapter
@@ -177,6 +178,8 @@ class MainActivity : BaseActivity<ActivityMainBinding>() {
 
     /** 初始化主页的版本信息 */
     private fun initHomeInfo() {
+        // 仅 Legacy 版本显示缎带
+        homeBinding.mainTextLegacy.isVisible = BuildConfigWrapper.isLegacy
         // 检查更新
         GithubReleaseTool.checkingForUpdate(context = this, ModuleVersion.NAME) { version, function ->
             homeBinding.mainTextReleaseVersion.apply {
