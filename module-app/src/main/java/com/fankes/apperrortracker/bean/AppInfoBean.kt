@@ -27,8 +27,14 @@ import java.io.Serializable
  * 应用信息 bean
  * @param name APP 名称
  * @param packageName APP 包名
+ * @param userId 所属用户 ID
+ * @param isInstalled 当前是否已安装
+ * @param isSystemApp 是否系统应用
  */
 data class AppInfoBean(
     var name: String,
-    var packageName: String
+    var packageName: String,
+    var userId: Int = 0,
+    var isInstalled: Boolean = false,
+    var isSystemApp: Boolean = false
 ) : Serializable

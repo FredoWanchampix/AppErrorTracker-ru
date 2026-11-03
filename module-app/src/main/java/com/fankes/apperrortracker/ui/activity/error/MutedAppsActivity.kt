@@ -25,17 +25,33 @@ package com.fankes.apperrortracker.ui.activity.error
 
 import androidx.core.view.isVisible
 import com.fankes.apperrortracker.R
+import com.fankes.apperrortracker.bean.AppInfoBean
 import com.fankes.apperrortracker.bean.MutedAppBean
 import com.fankes.apperrortracker.databinding.ActivityMutedAppsBinding
 import com.fankes.apperrortracker.databinding.AdapterMutedAppsBinding
 import com.fankes.apperrortracker.ui.activity.base.BaseActivity
-import com.fankes.apperrortracker.utils.factory.appIconOf
-import com.fankes.apperrortracker.utils.factory.appNameOf
+import com.fankes.apperrortracker.utils.factory.currentUserId
 import com.fankes.apperrortracker.utils.factory.showDialog
+import com.fankes.apperrortracker.utils.tool.AppIconLoader
 import com.fankes.apperrortracker.utils.tool.FrameworkTool
 import com.highcapable.betterandroid.ui.component.adapter.factory.bindAdapter
 
 class MutedAppsActivity : BaseActivity<ActivityMutedAppsBinding>() {
+
+    /** 保存忽略配置和 APP 名称快照，供差分比较。 */
+    private data class MutedAppItem(val app: MutedAppBean, val name: String)
+
+    /** 忽略配置没有用户字段，使用当前进程所属用户。 */
+    private val userId = currentUserId
+
+    /** 宿主返回的 APP 信息快照 */
+    private val appInfos = HashMap<String, AppInfoBean>()
+
+    /** APP 图标加载器 */
+    private val iconLoader = AppIconLoader(this)
+
+    /** 当前列表刷新请求，忽略较早返回的数据 */
+    private var refreshRequestId = 0
 
     /** 回调适配器改变 */
     private var onChanged: (() -> Unit)? = null
@@ -54,33 +70,58 @@ class MutedAppsActivity : BaseActivity<ActivityMutedAppsBinding>() {
             }
         }
         // 设置列表元素和 Adapter
-        binding.listView.bindAdapter<MutedAppBean> {
+        binding.listView.bindAdapter<MutedAppItem> {
             onBindDiffer(
-                areItemsTheSame = { oldItem, newItem -> oldItem.packageName == newItem.packageName },
+                areItemsTheSame = { oldItem, newItem -> oldItem.app.packageName == newItem.app.packageName },
                 areContentsTheSame = { oldItem, newItem -> oldItem == newItem }
             )
-            onBindItemView<AdapterMutedAppsBinding> { binding, bean, _ ->
-                binding.appIcon.setImageDrawable(appIconOf(bean.packageName))
-                binding.appNameText.text = appNameOf(bean.packageName).ifBlank { bean.packageName }
+            onBindItemView<AdapterMutedAppsBinding> { binding, item, _ ->
+                val bean = item.app
+                iconLoader.load(binding.appIcon, bean.packageName, userId)
+                binding.appNameText.text = item.name
                 binding.muteTypeText.text = when (bean.type) {
                     MutedAppBean.MuteType.UNTIL_UNLOCKS -> getString(R.string.mute_if_unlock)
                     MutedAppBean.MuteType.UNTIL_REBOOTS -> getString(R.string.mute_if_restart)
                 }
                 binding.unmuteButton.setOnClickListener { FrameworkTool.unmuteErrorApp(this@MutedAppsActivity, bean) { refreshData() } }
             }
-        }.apply { onChanged = { submitList(listData.map { it.copy() }) } }
+        }.apply {
+            onChanged = {
+                submitList(listData.map { bean ->
+                    val name = appInfos[bean.packageName]?.name?.ifBlank { bean.packageName } ?: bean.packageName
+                    MutedAppItem(bean.copy(), name)
+                })
+            }
+        }
     }
 
     /** 更新列表数据 */
     private fun refreshData() {
-        FrameworkTool.fetchMutedErrorAppsData(context = this) {
-            listData.clear()
-            it.takeIf { e -> e.isNotEmpty() }?.forEach { e -> listData.add(e) }
-            onChanged?.invoke()
-            binding.unmuteAllIcon.isVisible = listData.isNotEmpty()
-            binding.listView.isVisible = listData.isNotEmpty()
-            binding.listNoDataView.isVisible = listData.isEmpty()
+        val requestId = ++refreshRequestId
+        FrameworkTool.fetchMutedErrorAppsData(context = this) { apps ->
+            if (isDestroyed || requestId != refreshRequestId) return@fetchMutedErrorAppsData
+            /** 元数据返回后再提交列表，空响应保留已有快照。 */
+            fun submitApps() {
+                listData.clear()
+                listData.addAll(apps)
+                onChanged?.invoke()
+                binding.unmuteAllIcon.isVisible = listData.isNotEmpty()
+                binding.listView.isVisible = listData.isNotEmpty()
+                binding.listNoDataView.isVisible = listData.isEmpty()
+            }
+            val packages = apps.map { it.packageName to userId }.distinct()
+            if (packages.isEmpty()) submitApps()
+            else FrameworkTool.fetchAppInfos(this, packages) { infos ->
+                if (isDestroyed || requestId != refreshRequestId) return@fetchAppInfos
+                infos.filter { it.userId == userId }.forEach { appInfos[it.packageName] = it }
+                submitApps()
+            }
         }
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        iconLoader.release()
     }
 
     override fun onResume() {

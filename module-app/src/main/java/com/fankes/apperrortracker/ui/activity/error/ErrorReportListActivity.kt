@@ -29,14 +29,13 @@ import androidx.core.view.isVisible
 import com.fankes.apperrortracker.R
 import com.fankes.apperrortracker.bean.AppErrorReportBean
 import com.fankes.apperrortracker.bean.AppFiltersBean
+import com.fankes.apperrortracker.bean.AppInfoBean
 import com.fankes.apperrortracker.bean.enum.AppFiltersType
 import com.fankes.apperrortracker.databinding.ActivityErrorReportListBinding
 import com.fankes.apperrortracker.databinding.AdapterErrorReportListBinding
 import com.fankes.apperrortracker.databinding.DiaAppsFilterBinding
 import com.fankes.apperrortracker.ui.activity.base.BaseActivity
 import com.fankes.apperrortracker.ui.window.ContextPopupMenu
-import com.fankes.apperrortracker.utils.factory.appNameOf
-import com.fankes.apperrortracker.utils.factory.isSystemAppOf
 import com.fankes.apperrortracker.utils.factory.openSelfSetting
 import com.fankes.apperrortracker.utils.factory.showDialog
 import com.fankes.apperrortracker.utils.factory.toFileTime
@@ -62,11 +61,13 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportListBinding>() {
     /**
      * 保存条目内容和本次刷新的相对时间，供差分比较。
      * @param errors 异常报告 - 按问题聚合时为该问题最近的一条
+     * @param appName APP 名称快照
      * @param timeText 相对时间
      * @param reports 按问题聚合时该问题的全部报告 - 未聚合时为空
      */
     private data class RecordItem(
         val errors: AppErrorReportBean.SummaryBean,
+        val appName: String,
         val timeText: String,
         val reports: List<AppErrorReportBean.SummaryBean> = emptyList()
     )
@@ -107,8 +108,11 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportListBinding>() {
     /** APP 图标加载器 */
     private val iconLoader = AppIconLoader(this)
 
-    /** APP 名称缓存 - 避免滑动时重复向系统查询 */
-    private val appNames = HashMap<String, String>()
+    /** 宿主返回的 APP 信息快照 - 按包名和用户区分 */
+    private val appInfos = HashMap<Pair<String, Int>, AppInfoBean>()
+
+    /** 当前列表刷新请求，忽略较早返回的数据 */
+    private var refreshRequestId = 0
 
     override fun onCreate() {
         onBackPressedDispatcher.addCallback(this, restoreViewCallback)
@@ -183,8 +187,8 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportListBinding>() {
                 )
                 onBindItemView<AdapterErrorReportListBinding> { binding, item, _ ->
                     val bean = item.errors
-                    iconLoader.load(binding.appIcon, bean.packageName)
-                    binding.appNameText.text = appNames.getOrPut(bean.packageName) { appNameOf(bean.packageName).ifBlank { bean.packageName } }
+                    iconLoader.load(binding.appIcon, bean.packageName, bean.userId)
+                    binding.appNameText.text = item.appName
                     binding.appUserIdText.isVisible = bean.userId > 0
                     binding.appUserIdText.text = getString(R.string.user_id, bean.userId.toString())
                     binding.errorsTimeText.text = item.timeText
@@ -195,11 +199,19 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportListBinding>() {
                     binding.errorMsgText.text = if (item.reports.isNotEmpty()) item.issueSummary() else bean.exceptionMessage
                 }
                 onItemViewClick { _, item, _ -> ErrorReportDetailActivity.start(context, item.errors.fileName) }
-                ContextPopupMenu.create(this, binding.listView, R.menu.menu_list_detail_action) { itemId, item ->
+                ContextPopupMenu.create(this, binding.listView, R.menu.menu_list_detail_action, onPrepare = { menu, item ->
+                    menu.findItem(R.id.aerrors_app_info).isVisible = appInfos[item.errors.packageName to item.errors.userId]?.isInstalled == true
+                }) { itemId, item ->
                     val bean = item.errors
                     when (itemId) {
                         R.id.aerrors_view_detail -> ErrorReportDetailActivity.start(context = this@ErrorReportListActivity, bean.fileName)
-                        R.id.aerrors_app_info -> openSelfSetting(bean.packageName)
+                        R.id.aerrors_app_info -> FrameworkTool.fetchAppInfos(this@ErrorReportListActivity, listOf(bean.packageName to bean.userId)) { infos ->
+                            if (isDestroyed) return@fetchAppInfos
+                            val info = infos.firstOrNull { it.packageName == bean.packageName && it.userId == bean.userId } ?: return@fetchAppInfos
+                            appInfos[info.packageName to info.userId] = info
+                            updateList()
+                            if (info.isInstalled) openSelfSetting(bean.packageName)
+                        }
                         R.id.aerrors_remove_record ->
                             showDialog {
                                 title = getString(R.string.notice)
@@ -219,12 +231,24 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportListBinding>() {
 
     /** 更新列表数据 */
     private fun refreshData() {
-        FrameworkTool.fetchAppErrorReportsData(context = this) {
-            binding.listProgressView.isVisible = false
-            binding.filterIcon.isVisible = it.isNotEmpty()
-            listData.clear()
-            it.takeIf { e -> e.isNotEmpty() }?.forEach { e -> listData.add(e) }
-            updateList()
+        val requestId = ++refreshRequestId
+        FrameworkTool.fetchAppErrorReportsData(context = this) { reports ->
+            if (isDestroyed || requestId != refreshRequestId) return@fetchAppErrorReportsData
+            /** 元数据返回后再提交列表，空响应保留已有快照。 */
+            fun submitReports() {
+                binding.listProgressView.isVisible = false
+                binding.filterIcon.isVisible = reports.isNotEmpty()
+                listData.clear()
+                listData.addAll(reports)
+                updateList()
+            }
+            val apps = reports.map { it.packageName to it.userId }.distinct()
+            if (apps.isEmpty()) submitReports()
+            else FrameworkTool.fetchAppInfos(this, apps) { infos ->
+                if (isDestroyed || requestId != refreshRequestId) return@fetchAppInfos
+                infos.forEach { appInfos[it.packageName to it.userId] = it }
+                submitReports()
+            }
         }
     }
 
@@ -244,17 +268,21 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportListBinding>() {
      */
     private fun filteredData(): List<AppErrorReportBean.SummaryBean> {
         if (isFiltering.not()) return listData
-        val packages = listData.map { it.packageName }.distinct().filter { packageName ->
-            val isNameMatched = appFilters.name.isBlank() || packageName.contains(appFilters.name, ignoreCase = true) ||
-                appNameOf(packageName).contains(appFilters.name, ignoreCase = true)
+        return listData.filter { report ->
+            val info = appInfos[report.packageName to report.userId]
+            val isNameMatched = appFilters.name.isBlank() || report.packageName.contains(appFilters.name, ignoreCase = true) ||
+                info?.name?.contains(appFilters.name, ignoreCase = true) == true
             isNameMatched && when (appFilters.type) {
-                AppFiltersType.USER -> isSystemAppOf(packageName).not()
-                AppFiltersType.SYSTEM -> isSystemAppOf(packageName)
+                AppFiltersType.USER -> info?.isSystemApp == false
+                AppFiltersType.SYSTEM -> info?.isSystemApp == true
                 AppFiltersType.ALL -> true
             }
-        }.toSet()
-        return listData.filter { it.packageName in packages }
+        }
     }
+
+    /** 从宿主快照获取报告所属应用的名称。 */
+    private fun appNameOfReport(report: AppErrorReportBean.SummaryBean) =
+        appInfos[report.packageName to report.userId]?.name?.ifBlank { report.packageName } ?: report.packageName
 
     /** 按当前显示模式和过滤条件更新列表和标题数量 */
     private fun updateList() {
@@ -262,9 +290,9 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportListBinding>() {
         val items = if (isGroupMode)
             data.groupBy { it.fingerprint }.values.map { reports ->
                 val sorted = reports.sortedByDescending { it.timestamp }
-                RecordItem(sorted.first().copy(), sorted.first().crossTime(this), sorted)
+                RecordItem(sorted.first().copy(), appNameOfReport(sorted.first()), sorted.first().crossTime(this), sorted)
             }.sortedByDescending { it.errors.timestamp }
-        else data.map { RecordItem(it.copy(), it.crossTime(this)) }
+        else data.map { RecordItem(it.copy(), appNameOfReport(it), it.crossTime(this)) }
         binding.titleCountText.text = when {
             isGroupMode -> resources.getQuantityString(R.plurals.issue_count, items.size, items.size)
             isFiltering -> resources.getQuantityString(R.plurals.result_count, items.size, items.size)

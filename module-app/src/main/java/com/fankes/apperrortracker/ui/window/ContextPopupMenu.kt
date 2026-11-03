@@ -25,6 +25,7 @@ package com.fankes.apperrortracker.ui.window
 import android.content.Context
 import android.graphics.Rect
 import android.view.Gravity
+import android.view.Menu
 import android.view.MenuInflater
 import android.view.MotionEvent
 import android.view.View
@@ -49,9 +50,15 @@ import com.highcapable.betterandroid.ui.extension.component.base.toPx
  * 用于替代系统的长按上下文菜单，菜单项从 [menuRes] 读取
  * @param context 当前实例
  * @param menuRes 菜单资源 ID
+ * @param onPrepare 显示前调整菜单项
  * @param onItemSelected 菜单项被点击的回调，参数为菜单项 ID
  */
-class ContextPopupMenu(context: Context, @MenuRes menuRes: Int, onItemSelected: (itemId: Int) -> Unit) : PopupWindow(context) {
+class ContextPopupMenu(
+    context: Context,
+    @MenuRes menuRes: Int,
+    onPrepare: (Menu) -> Unit = {},
+    onItemSelected: (itemId: Int) -> Unit
+) : PopupWindow(context) {
 
     companion object {
 
@@ -66,12 +73,14 @@ class ContextPopupMenu(context: Context, @MenuRes menuRes: Int, onItemSelected: 
          * @param adapter 当前适配器构建器
          * @param recyclerView 当前列表
          * @param menuRes 菜单资源 ID
+         * @param onPrepare 显示前调整菜单项，参数为菜单和当前条目
          * @param onItemSelected 菜单项被点击的回调，参数为菜单项 ID 和当前条目
          */
         fun <E> create(
             adapter: RecyclerAdapterBuilder<E>,
             recyclerView: RecyclerView,
             @MenuRes menuRes: Int,
+            onPrepare: (menu: Menu, entity: E) -> Unit = { _, _ -> },
             onItemSelected: (itemId: Int, entity: E) -> Unit
         ) {
             var touchX = 0
@@ -86,7 +95,7 @@ class ContextPopupMenu(context: Context, @MenuRes menuRes: Int, onItemSelected: 
                 }
             })
             adapter.onItemViewLongClick { itemView, entity, _ ->
-                ContextPopupMenu(itemView.context, menuRes) { onItemSelected(it, entity) }.show(itemView, touchX, touchY)
+                ContextPopupMenu(itemView.context, menuRes, onPrepare = { onPrepare(it, entity) }) { onItemSelected(it, entity) }.show(itemView, touchX, touchY)
                 true
             }
         }
@@ -99,7 +108,10 @@ class ContextPopupMenu(context: Context, @MenuRes menuRes: Int, onItemSelected: 
         // 不是下拉弹窗时系统默认没有动画，需要手动指定
         animationStyle = R.style.Animation_AppErrorTracker_PopupMenu
         setBackgroundDrawable(context.getDrawableCompat(R.drawable.popup_menu_background))
-        val menu = PopupMenu(context, View(context)).menu.also { MenuInflater(context).inflate(menuRes, it) }
+        val menu = PopupMenu(context, View(context)).menu.also {
+            MenuInflater(context).inflate(menuRes, it)
+            onPrepare(it)
+        }
         contentView = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             minimumWidth = MIN_WIDTH_DP.toPx(context)

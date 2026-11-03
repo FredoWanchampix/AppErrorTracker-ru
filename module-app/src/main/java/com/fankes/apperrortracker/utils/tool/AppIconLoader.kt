@@ -23,15 +23,20 @@ package com.fankes.apperrortracker.utils.tool
 
 import android.content.Context
 import android.graphics.drawable.Drawable
+import android.os.Handler
+import android.os.Looper
 import android.util.LruCache
 import android.widget.ImageView
-import com.fankes.apperrortracker.utils.factory.appIconOf
+import androidx.core.graphics.drawable.toDrawable
+import com.fankes.apperrortracker.utils.factory.currentUserId
+import com.highcapable.betterandroid.ui.extension.graphics.decodeToBitmapOrNull
+import java.lang.ref.WeakReference
 import java.util.concurrent.Executors
 
 /**
  * APP 图标异步加载器
  *
- * 加载图标需要访问系统的包管理服务，在列表绑定时同步加载会造成滑动卡顿，这里放到后台线程加载并缓存
+ * 图标由系统框架按需读取，模块只负责解码、缓存和绑定，不查询其他应用的包信息
  * @param context 当前实例
  */
 class AppIconLoader(private val context: Context) {
@@ -40,34 +45,70 @@ class AppIconLoader(private val context: Context) {
 
         /** 缓存的最大数量 */
         private const val CACHE_SIZE = 200
+
+        /** 同时加载的最大数量 */
+        private const val MAX_LOADING = 2
     }
 
-    /** 图标缓存 - 只在主线程读写 */
-    private val cache = LruCache<String, Drawable>(CACHE_SIZE)
-
-    /** 加载图标的线程池 */
-    private val executor = Executors.newFixedThreadPool(2)
+    private val cache = LruCache<Pair<String, Int>, Drawable>(CACHE_SIZE)
+    private val pending = mutableMapOf<Pair<String, Int>, MutableList<WeakReference<ImageView>>>()
+    private val queue = ArrayDeque<Pair<String, Int>>()
+    private val executor = Executors.newFixedThreadPool(MAX_LOADING)
+    private val handler = Handler(Looper.getMainLooper())
+    private var loading = 0
+    private var released = false
 
     /**
-     * 为控件设置 APP 图标
-     *
-     * 缓存中没有时先清空图标，加载完成后再设置
+     * 为控件设置 APP 图标，相同应用的并发请求共用一次加载
      * @param imageView 图标控件
      * @param packageName APP 包名
+     * @param userId 用户 ID - 默认当前模块所属用户
      */
-    fun load(imageView: ImageView, packageName: String) {
-        imageView.tag = packageName
-        val cached = cache[packageName]
-        imageView.setImageDrawable(cached)
-        if (cached == null) executor.execute {
-            val icon = context.appIconOf(packageName)
-            imageView.post {
-                cache.put(packageName, icon)
-                if (imageView.tag == packageName) imageView.setImageDrawable(icon)
+    fun load(imageView: ImageView, packageName: String, userId: Int = currentUserId) {
+        if (released) return
+        val key = packageName to userId
+        imageView.tag = key
+        val cached = cache[key]
+        imageView.setImageDrawable(cached ?: context.packageManager.defaultActivityIcon)
+        if (cached != null) return
+        pending[key]?.let {
+            it.add(WeakReference(imageView))
+            return
+        }
+        pending[key] = mutableListOf(WeakReference(imageView))
+        queue.addLast(key)
+        loadNext()
+    }
+
+    private fun loadNext() {
+        while (!released && loading < MAX_LOADING && queue.isNotEmpty()) {
+            val key = queue.removeFirst()
+            loading++
+            FrameworkTool.fetchAppIcon(context, key.first, key.second) { bytes ->
+                if (released) return@fetchAppIcon
+                executor.execute {
+                    val icon = if (bytes == null || bytes.isEmpty()) null
+                    else bytes.decodeToBitmapOrNull(0, bytes.size)?.toDrawable(context.resources)
+                    handler.post {
+                        if (released) return@post
+                        loading--
+                        if (icon != null) cache.put(key, icon)
+                        pending.remove(key)?.forEach { reference ->
+                            reference.get()?.takeIf { it.tag == key }?.setImageDrawable(icon ?: context.packageManager.defaultActivityIcon)
+                        }
+                        loadNext()
+                    }
+                }
             }
         }
     }
 
-    /** 停止后台加载，在界面销毁时调用 */
-    fun release() = executor.shutdownNow()
+    /** 停止后台解码并释放等待中的控件，在界面销毁时调用 */
+    fun release() {
+        released = true
+        queue.clear()
+        pending.clear()
+        cache.evictAll()
+        executor.shutdownNow()
+    }
 }

@@ -28,8 +28,10 @@ import java.io.Serializable
  * 应用过滤条件 bean
  * @param name 名称或包名
  * @param type 过滤条件类型
+ * @param userId 查询的用户 ID
  */
 data class AppFiltersBean(
     var name: String = "",
-    var type: AppFiltersType = AppFiltersType.USER
+    var type: AppFiltersType = AppFiltersType.USER,
+    var userId: Int = 0
 ) : Serializable

@@ -37,13 +37,12 @@ import com.fankes.apperrortracker.data.ConfigData
 import com.fankes.apperrortracker.data.factory.bind
 import com.fankes.apperrortracker.databinding.ActivityErrorReportDetailBinding
 import com.fankes.apperrortracker.ui.activity.base.BaseActivity
-import com.fankes.apperrortracker.utils.factory.appIconOf
-import com.fankes.apperrortracker.utils.factory.appNameOf
 import com.fankes.apperrortracker.utils.factory.copyToClipboard
 import com.fankes.apperrortracker.utils.factory.navigate
 import com.fankes.apperrortracker.utils.factory.openSelfSetting
 import com.fankes.apperrortracker.utils.factory.showDialog
 import com.fankes.apperrortracker.utils.factory.toast
+import com.fankes.apperrortracker.utils.tool.AppIconLoader
 import com.fankes.apperrortracker.utils.tool.FrameworkTool
 import com.fankes.apperrortracker.utils.tool.StackTraceShareHelper
 import com.fankes.apperrortracker.wrapper.BuildConfigWrapper
@@ -94,6 +93,21 @@ class ErrorReportDetailActivity : BaseActivity<ActivityErrorReportDetailBinding>
             context.navigate<ErrorReportDetailActivity> { putExtra(EXTRA_APP_ERROR_FILE_NAME, fileName) }
     }
 
+    /** 当前报告所属应用 - 按包名和用户区分 */
+    private var reportApp: Pair<String, Int>? = null
+
+    /** 宿主返回的 APP 名称，标题滚动时直接使用 */
+    private var reportAppName = ""
+
+    /** 当前报告请求，忽略旧 Intent 的延迟回复 */
+    private var reportRequestId = 0
+
+    /** 当前 APP 信息请求，忽略较早返回的元数据 */
+    private var appInfoRequestId = 0
+
+    /** APP 图标加载器 */
+    private val iconLoader = AppIconLoader(this)
+
     /** 预导出的异常堆栈 */
     private var stackTrace = ""
 
@@ -111,15 +125,18 @@ class ErrorReportDetailActivity : BaseActivity<ActivityErrorReportDetailBinding>
      * @param onReady 数据就绪回调
      */
     private fun resolveExtra(intent: Intent?, onReady: () -> Unit) {
+        val requestId = ++reportRequestId
         val pid = intent?.getIntExtra(EXTRA_APP_ERROR_PID, -1) ?: -1
         val fileName = intent?.getStringExtra(EXTRA_APP_ERROR_FILE_NAME)
         when {
             pid >= 0 -> FrameworkTool.fetchAppErrorReportData(this, pid) {
+                if (isDestroyed || requestId != reportRequestId) return@fetchAppErrorReportData
                 intent?.removeExtra(EXTRA_APP_ERROR_PID)
                 intent?.putExtra(EXTRA_APP_ERROR_REPORT, it)
                 onReady()
             }
             fileName != null -> FrameworkTool.fetchAppErrorReportsDetail(this, listOf(fileName)) {
+                if (isDestroyed || requestId != reportRequestId) return@fetchAppErrorReportsDetail
                 intent.removeExtra(EXTRA_APP_ERROR_FILE_NAME)
                 // 记录在打开前已被移除时得到空的异常信息，界面会提示无法获取
                 intent.putExtra(EXTRA_APP_ERROR_REPORT, it.firstOrNull() ?: AppErrorReportBean())
@@ -184,7 +201,13 @@ class ErrorReportDetailActivity : BaseActivity<ActivityErrorReportDetailBinding>
             }
             return false
         }
-        binding.appInfoItem.setOnClickListener { openSelfSetting(appErrorReport.packageName) }
+        val app = appErrorReport.packageName to appErrorReport.userId
+        if (reportApp != app) {
+            reportAppName = appErrorReport.packageName
+            binding.appInfoItem.setOnClickListener(null)
+            binding.appInfoItem.isClickable = false
+        }
+        reportApp = app
         binding.printIcon.setOnClickListener {
             YLog.error(msg = appErrorReport.stackTrace)
             toast(getString(R.string.print_to_logcat_success))
@@ -226,8 +249,9 @@ class ErrorReportDetailActivity : BaseActivity<ActivityErrorReportDetailBinding>
                 }.onFailure { toast(msg = "Create temp file failed") }
             }
         }
-        binding.appIcon.setImageDrawable(appIconOf(appErrorReport.packageName))
-        binding.appNameText.text = appNameOf(appErrorReport.packageName).ifBlank { appErrorReport.packageName }
+        iconLoader.load(binding.appIcon, appErrorReport.packageName, appErrorReport.userId)
+        binding.appNameText.text = reportAppName
+        updateAppInfoItem()
         binding.appVersionText.text = appErrorReport.versionBrand
         binding.appUserIdText.isVisible = appErrorReport.userId > 0
         binding.appUserIdText.text = getString(R.string.user_id, appErrorReport.userId.toString())
@@ -247,7 +271,7 @@ class ErrorReportDetailActivity : BaseActivity<ActivityErrorReportDetailBinding>
         binding.errorStackTraceFixedText.text = appErrorReport.stackTrace
         binding.appPanelScrollView.setOnScrollChangeListener { _, _, y, _, _ ->
             binding.detailTitleText.text = if (y >= 30.dp)
-                appNameOf(appErrorReport.packageName).ifBlank { appErrorReport.packageName }
+                reportAppName
             else getString(R.string.error_report)
         }
         return true
@@ -261,8 +285,43 @@ class ErrorReportDetailActivity : BaseActivity<ActivityErrorReportDetailBinding>
         }
     }
 
+    /** 从宿主刷新名称和安装状态，点击时再次确认后打开应用信息。 */
+    private fun updateAppInfoItem(openSettings: Boolean = false) {
+        val app = reportApp ?: return
+        val requestId = ++appInfoRequestId
+        FrameworkTool.fetchAppInfos(this, listOf(app)) { infos ->
+            if (isDestroyed || requestId != appInfoRequestId || reportApp != app) return@fetchAppInfos
+            // 空响应可能是通信超时，保留已有名称和安装状态。
+            val info = infos.firstOrNull { it.packageName == app.first && it.userId == app.second } ?: return@fetchAppInfos
+            reportAppName = info.name.ifBlank { app.first }
+            binding.appNameText.text = reportAppName
+            binding.detailTitleText.text = if (binding.appPanelScrollView.scrollY >= 30.dp) reportAppName else getString(R.string.error_report)
+            binding.appInfoItem.setOnClickListener(null)
+            binding.appInfoItem.isClickable = false
+            if (info.isInstalled) {
+                binding.appInfoItem.setOnClickListener { updateAppInfoItem(openSettings = true) }
+                if (openSettings) openSelfSetting(app.first)
+            }
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        updateAppInfoItem()
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        iconLoader.release()
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        setIntent(intent)
+        appInfoRequestId++
+        reportApp = null
+        binding.appInfoItem.setOnClickListener(null)
+        binding.appInfoItem.isClickable = false
         resolveExtra(intent) { if (initUi(intent)) binding.appPanelScrollView.scrollTo(0, 0) }
     }
 }

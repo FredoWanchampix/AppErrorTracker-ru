@@ -30,7 +30,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.ApplicationInfo
-import android.content.pm.PackageInfo
+import android.graphics.Bitmap
 import android.os.Bundle
 import android.os.Message
 import android.os.SystemClock
@@ -50,11 +50,14 @@ import com.fankes.apperrortracker.data.AppErrorRecordData
 import com.fankes.apperrortracker.data.ConfigData
 import com.fankes.apperrortracker.data.DebugLogRecordData
 import com.fankes.apperrortracker.data.enum.AppErrorConfigType
+import com.fankes.apperrortracker.hook.entity.FrameworkHooker.AppErrorDialog_DataClass
+import com.fankes.apperrortracker.hook.entity.FrameworkHooker.ProcessRecordClass
 import com.fankes.apperrortracker.ui.activity.error.ErrorDisplayActivity
 import com.fankes.apperrortracker.ui.activity.error.ErrorReportDetailActivity
 import com.fankes.apperrortracker.utils.factory.appIconOf
 import com.fankes.apperrortracker.utils.factory.appNameOf
 import com.fankes.apperrortracker.utils.factory.isAppCanOpened
+import com.fankes.apperrortracker.utils.factory.isSystemAppOf
 import com.fankes.apperrortracker.utils.factory.openApp
 import com.fankes.apperrortracker.utils.factory.pushNotify
 import com.fankes.apperrortracker.utils.factory.toArrayList
@@ -64,6 +67,7 @@ import com.fankes.apperrortracker.wrapper.BuildConfigWrapper
 import com.highcapable.betterandroid.system.extension.component.clipboardManager
 import com.highcapable.betterandroid.system.extension.component.copy
 import com.highcapable.betterandroid.system.extension.component.getInstalledPackagesOrNull
+import com.highcapable.betterandroid.system.extension.component.getPackageInfoOrNull
 import com.highcapable.betterandroid.system.extension.utils.AndroidVersion
 import com.highcapable.betterandroid.ui.component.notification.factory.NotificationAction
 import com.highcapable.betterandroid.ui.component.notification.factory.notificationManager
@@ -75,6 +79,7 @@ import com.highcapable.yukihookapi.extension.kavaref.lazyClass
 import com.highcapable.yukihookapi.extension.kavaref.lazyClassOrNull
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
 import com.highcapable.yukihookapi.hook.log.YLog
+import java.io.ByteArrayOutputStream
 import java.util.Collections
 
 object FrameworkHooker : YukiBaseHooker() {
@@ -385,8 +390,22 @@ object FrameworkHooker : YukiBaseHooker() {
                 mutedErrorsIfUnlockApps.clear()
                 mutedErrorsIfRestartApps.clear()
             }
+            onPushAppInfos { apps ->
+                val context = hostApplication ?: error("Host application is unavailable")
+                val contexts = apps.map { it.second }.distinct().associateWith { context.forUser(it) }
+                ArrayList(apps.map { (packageName, userId) -> contexts.getValue(userId).queryAppInfo(packageName, userId) })
+            }
+            onPushAppIcon { (packageName, userId) ->
+                val context = (hostApplication ?: error("Host application is unavailable")).forUser(userId)
+                val icon = context.appIconOf(packageName, isReturnNullIfNotFound = true) ?: return@onPushAppIcon null
+                ByteArrayOutputStream().use {
+                    // 图标单独按需传输，固定像素尺寸避免原始资源过大
+                    icon.toBitmap(96, 96).compress(Bitmap.CompressFormat.PNG, 100, it)
+                    it.toByteArray()
+                }
+            }
             onPushAppListData { filters ->
-                hostApplication?.let { context ->
+                hostApplication?.forUser(filters.userId)?.let { context ->
                     (context.packageManager.getInstalledPackagesOrNull() ?: emptyList())
                         .filter { it.packageName.let { e -> e != "android" && e != BuildConfigWrapper.APPLICATION_ID } }
                         .let { info ->
@@ -395,26 +414,49 @@ object FrameworkHooker : YukiBaseHooker() {
                                     (if (filters.name.isNotBlank()) info.filter {
                                         it.packageName.contains(filters.name) || context.appNameOf(it.packageName).contains(filters.name)
                                     } else info).let { result ->
-                                        /**
-                                         * 是否为系统应用
-                                         * @return [Boolean]
-                                         */
-                                        fun PackageInfo.isSystemApp() = applicationInfo?.let {
-                                            (it.flags and ApplicationInfo.FLAG_SYSTEM) != 0
-                                        } ?: false
                                         when (filters.type) {
-                                            AppFiltersType.USER -> result.filter { it.isSystemApp().not() }
-                                            AppFiltersType.SYSTEM -> result.filter { it.isSystemApp() }
+                                            AppFiltersType.USER -> result.filter { context.isSystemAppOf(it.packageName, it.applicationInfo).not() }
+                                            AppFiltersType.SYSTEM -> result.filter { context.isSystemAppOf(it.packageName, it.applicationInfo) }
                                             AppFiltersType.ALL -> result
                                         }
-                                    }.sortedByDescending { it.lastUpdateTime }
-                                        .forEach { add(AppInfoBean(name = context.appNameOf(it.packageName), packageName = it.packageName)) }
+                                    }.sortedByDescending { it.lastUpdateTime }.forEach {
+                                        add(AppInfoBean(
+                                            name = context.appNameOf(it.packageName, it.applicationInfo).ifBlank { it.packageName },
+                                            packageName = it.packageName,
+                                            userId = filters.userId,
+                                            isInstalled = true,
+                                            isSystemApp = context.isSystemAppOf(it.packageName, it.applicationInfo)
+                                        ))
+                                    }
                                 else YLog.warn("Fetched installed packages but got empty list")
                             }
                         }
                 } ?: arrayListOf()
             }
         }
+    }
+
+    /** 为指定用户创建包查询上下文 */
+    private fun Context.forUser(userId: Int): Context {
+        // createContextAsUser 为隐藏 API，宿主通过反射查询对应用户的应用
+        val user = UserHandle::class.resolve().firstMethod { name = "of" }.invoke<UserHandle>(userId)
+        return Context::class.resolve().firstMethod {
+            name = "createContextAsUser"
+            parameters(UserHandle::class, Int::class)
+        }.of(this).invoke<Context>(user, 0) ?: error("Cannot create context for user $userId")
+    }
+
+    /** 查询应用当前状态 */
+    private fun Context.queryAppInfo(packageName: String, userId: Int): AppInfoBean {
+        val info = packageManager.getPackageInfoOrNull(packageName)?.applicationInfo
+            ?: return AppInfoBean(name = packageName, packageName = packageName, userId = userId)
+        return AppInfoBean(
+            name = appNameOf(packageName, info).ifBlank { packageName },
+            packageName = packageName,
+            userId = userId,
+            isInstalled = (info.flags and ApplicationInfo.FLAG_INSTALLED) != 0,
+            isSystemApp = isSystemAppOf(packageName, info)
+        )
     }
 
     /**
@@ -484,7 +526,7 @@ object FrameworkHooker : YukiBaseHooker() {
                 title = errorNotifyTitle,
                 content = module.resources.getString(R.string.app_errors_tip),
                 icon = IconCompat.createWithBitmap(module.resources.getDrawableCompat(R.drawable.ic_notify).toBitmap()),
-                largeIcon = context.appIconOf(packageName).toBitmap(),
+                largeIcon = context.appIconOf(packageName)?.toBitmap(),
                 color = 0xFFFF6200.toInt(),
                 intent = ErrorReportDetailActivity.intent(fileName).apply { data = fileName.toUri() },
                 notificationId = 0,

@@ -22,18 +22,25 @@
 package com.fankes.apperrortracker.utils.tool
 
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
 import com.fankes.apperrortracker.R
 import com.fankes.apperrortracker.bean.AppErrorReportBean
 import com.fankes.apperrortracker.bean.AppFiltersBean
 import com.fankes.apperrortracker.bean.AppInfoBean
 import com.fankes.apperrortracker.bean.DebugLogBean
 import com.fankes.apperrortracker.bean.MutedAppBean
+import com.fankes.apperrortracker.utils.factory.currentUserId
 import com.fankes.apperrortracker.utils.factory.execShell
 import com.fankes.apperrortracker.utils.factory.isRootAccess
 import com.fankes.apperrortracker.utils.factory.showDialog
+import com.fankes.apperrortracker.utils.tool.FrameworkTool.fetchAppErrorReportsDetail
 import com.highcapable.yukihookapi.hook.factory.systemDataChannel
+import com.highcapable.yukihookapi.hook.log.YLog
 import com.highcapable.yukihookapi.hook.param.PackageParam
 import com.highcapable.yukihookapi.hook.xposed.channel.data.ChannelData
+import java.util.UUID
+import kotlin.concurrent.thread
 
 /**
  * 系统框架控制工具
@@ -73,6 +80,16 @@ object FrameworkTool {
     private val CALL_UNMUTE_ERRORS_APP_DATA = ChannelData<MutedAppBean>("call_unmute_errors_app_data")
     private val CALL_MUTED_ERRORS_IF_UNLOCK = ChannelData<String>("call_muted_errors_if_unlock")
     private val CALL_MUTED_ERRORS_IF_RESTART = ChannelData<String>("call_muted_errors_if_restart")
+
+    private val CALL_APP_INFOS_GET = ChannelData<Pair<String, ArrayList<Pair<String, Int>>>>("call_app_infos_get")
+    private val CALL_APP_INFOS_RESULT = ChannelData<Pair<String, ArrayList<AppInfoBean>>>("call_app_infos_result")
+    private val CALL_APP_ICON_GET = ChannelData<Pair<String, Pair<String, Int>>>("call_app_icon_get")
+    private val CALL_APP_ICON_RESULT = ChannelData<Pair<String, ByteArray?>>("call_app_icon_result")
+
+    /** 查询回调在主线程管理，通过请求 ID 区分并发请求 */
+    private val queryHandler = Handler(Looper.getMainLooper())
+    private val appInfoCallbacks = mutableMapOf<String, (ArrayList<AppInfoBean>) -> Unit>()
+    private val appIconCallbacks = mutableMapOf<String, (ByteArray?) -> Unit>()
 
     /**
      * 宿主注册监听
@@ -233,7 +250,59 @@ object FrameworkTool {
          * @param result 回调数据
          */
         fun onPushAppListData(result: (AppFiltersBean) -> ArrayList<AppInfoBean>) {
-            instance?.dataChannel?.with { wait(CALL_APP_LIST_DATA_GET) { put(CALL_APP_LIST_DATA_GET_RESULT, result(it)) } }
+            instance?.dataChannel?.with {
+                wait(CALL_APP_LIST_DATA_GET) { filters ->
+                    thread(isDaemon = true, name = "AppListQuery") {
+                        val apps = try {
+                            result(filters)
+                        } catch (e: Exception) {
+                            YLog.error("Cannot query installed apps", e)
+                            arrayListOf<AppInfoBean>()
+                        }
+                        put(CALL_APP_LIST_DATA_GET_RESULT, apps)
+                    }
+                }
+            }
+        }
+
+        /**
+         * 监听按包名和用户查询当前应用信息
+         * @param result 查询结果
+         */
+        fun onPushAppInfos(result: (ArrayList<Pair<String, Int>>) -> ArrayList<AppInfoBean>) {
+            instance?.dataChannel?.with {
+                wait(CALL_APP_INFOS_GET) { (requestId, apps) ->
+                    thread(isDaemon = true, name = "AppInfoQuery") {
+                        val infos = try {
+                            result(apps)
+                        } catch (e: Exception) {
+                            YLog.error("Cannot query app information", e)
+                            arrayListOf<AppInfoBean>()
+                        }
+                        put(CALL_APP_INFOS_RESULT, requestId to infos)
+                    }
+                }
+            }
+        }
+
+        /**
+         * 监听按需获取应用图标，图标在后台读取并转换为 PNG
+         * @param result 查询结果
+         */
+        fun onPushAppIcon(result: (Pair<String, Int>) -> ByteArray?) {
+            instance?.dataChannel?.with {
+                wait(CALL_APP_ICON_GET) { (requestId, app) ->
+                    thread(isDaemon = true, name = "AppIconQuery") {
+                        val bytes = try {
+                            result(app)
+                        } catch (e: Exception) {
+                            YLog.error("Cannot load app icon for ${app.first} --user ${app.second}", e)
+                            null
+                        }
+                        put(CALL_APP_ICON_RESULT, requestId to bytes)
+                    }
+                }
+            }
         }
 
         /**
@@ -484,7 +553,68 @@ object FrameworkTool {
     fun fetchAppListData(context: Context, appFilters: AppFiltersBean, result: (ArrayList<AppInfoBean>) -> Unit) {
         context.systemDataChannel().with {
             wait(CALL_APP_LIST_DATA_GET_RESULT) { result(it) }
-            put(CALL_APP_LIST_DATA_GET, appFilters)
+            put(CALL_APP_LIST_DATA_GET, appFilters.copy(userId = currentUserId))
+        }
+    }
+
+    /**
+     * 从系统框架查询当前应用信息，按批发送且不包含图标
+     * @param context 实例
+     * @param apps 包名和用户 ID
+     * @param result 查询结果 - 超时或失败时为空，不代表应用已卸载
+     */
+    fun fetchAppInfos(context: Context, apps: List<Pair<String, Int>>, result: (ArrayList<AppInfoBean>) -> Unit) {
+        val batches = apps.distinct().chunked(100)
+        val infos = arrayListOf<AppInfoBean>()
+        fun fetchBatch(index: Int) {
+            if (index == batches.size) return result(infos)
+            val requestId = UUID.randomUUID().toString()
+            val timeout = Runnable {
+                appInfoCallbacks.remove(requestId)?.let {
+                    YLog.error("App information query timed out")
+                    it(arrayListOf())
+                }
+            }
+            appInfoCallbacks[requestId] = { batch ->
+                queryHandler.removeCallbacks(timeout)
+                if (batch.isEmpty()) result(arrayListOf())
+                else {
+                    infos.addAll(batch)
+                    fetchBatch(index + 1)
+                }
+            }
+            context.systemDataChannel().with {
+                wait(CALL_APP_INFOS_RESULT) { (id, data) -> queryHandler.post { appInfoCallbacks.remove(id)?.invoke(data) } }
+                queryHandler.postDelayed(timeout, 10000)
+                put(CALL_APP_INFOS_GET, requestId to ArrayList(batches[index]))
+            }
+        }
+        fetchBatch(0)
+    }
+
+    /**
+     * 从系统框架按需获取应用图标
+     * @param context 实例
+     * @param packageName 包名
+     * @param userId 用户 ID
+     * @param result PNG 数据 - 图标不存在、超时或失败时为 null
+     */
+    fun fetchAppIcon(context: Context, packageName: String, userId: Int, result: (ByteArray?) -> Unit) {
+        val requestId = UUID.randomUUID().toString()
+        val timeout = Runnable {
+            appIconCallbacks.remove(requestId)?.let {
+                YLog.error("App icon query timed out for $packageName --user $userId")
+                it(null)
+            }
+        }
+        appIconCallbacks[requestId] = {
+            queryHandler.removeCallbacks(timeout)
+            result(it)
+        }
+        context.systemDataChannel().with {
+            wait(CALL_APP_ICON_RESULT) { (id, data) -> queryHandler.post { appIconCallbacks.remove(id)?.invoke(data) } }
+            queryHandler.postDelayed(timeout, 10000)
+            put(CALL_APP_ICON_GET, requestId to (packageName to userId))
         }
     }
 

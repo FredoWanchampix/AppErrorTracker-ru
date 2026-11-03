@@ -34,7 +34,6 @@ import com.fankes.apperrortracker.databinding.AdapterAppInfoBinding
 import com.fankes.apperrortracker.databinding.DiaAppConfigBinding
 import com.fankes.apperrortracker.databinding.DiaAppsFilterBinding
 import com.fankes.apperrortracker.ui.activity.base.BaseActivity
-import com.fankes.apperrortracker.utils.factory.isSystemAppOf
 import com.fankes.apperrortracker.utils.factory.showDialog
 import com.fankes.apperrortracker.utils.tool.AppIconLoader
 import com.fankes.apperrortracker.utils.tool.FrameworkTool
@@ -138,7 +137,7 @@ class ConfigureActivity : BaseActivity<ActivityConfigBinding>() {
                 )
                 onBindItemView<AdapterAppInfoBinding> { binding, item, _ ->
                     val bean = item.app
-                    iconLoader.load(binding.appIcon, bean.packageName)
+                    iconLoader.load(binding.appIcon, bean.packageName, bean.userId)
                     binding.appNameText.text = bean.name
                     binding.configTypeText.text = when (item.type) {
                         AppErrorConfigType.GLOBAL -> getString(R.string.follow_global_config)
@@ -252,8 +251,8 @@ class ConfigureActivity : BaseActivity<ActivityConfigBinding>() {
             val isNameMatched = appFilters.name.isBlank() || app.packageName.contains(appFilters.name, ignoreCase = true) ||
                 app.name.contains(appFilters.name, ignoreCase = true)
             isNameMatched && when (appFilters.type) {
-                AppFiltersType.USER -> isSystemAppOf(app.packageName).not()
-                AppFiltersType.SYSTEM -> isSystemAppOf(app.packageName)
+                AppFiltersType.USER -> app.isSystemApp.not()
+                AppFiltersType.SYSTEM -> app.isSystemApp
                 AppFiltersType.ALL -> true
             }
         })

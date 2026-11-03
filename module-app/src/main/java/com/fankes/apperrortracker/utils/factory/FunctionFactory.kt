@@ -38,6 +38,7 @@ import android.graphics.drawable.Drawable
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
+import android.os.Process
 import android.os.UserHandle
 import android.provider.Settings
 import android.view.View
@@ -69,6 +70,13 @@ import java.util.Date
 import java.util.Locale
 
 /**
+ * 当前进程所属用户 ID
+ *
+ * `UserHandle.getUserId` 为隐藏 API，按其实现使用每个用户 100000 个 UID 的范围计算
+ */
+val currentUserId get() = Process.myUid() / 100000
+
+/**
  * 系统深色模式是否开启
  * @return [Boolean] 是否开启
  */
@@ -83,10 +91,13 @@ inline val Context.isNotSystemInDarkMode get() = !isSystemInDarkMode
 /**
  * 得到 APP 名称
  * @param packageName APP 包名 - 默认为当前 APP
+ * @param applicationInfo 已查询的应用信息 - 默认按包名查询
  * @return [String] 无法获取时返回 ""
  */
-fun Context.appNameOf(packageName: String = getPackageName()) =
-    packageManager.getPackageInfoOrNull(packageName)?.applicationInfo?.loadLabel(packageManager)?.toString() ?: ""
+fun Context.appNameOf(
+    packageName: String = getPackageName(),
+    applicationInfo: ApplicationInfo? = packageManager.getPackageInfoOrNull(packageName)?.applicationInfo
+) = applicationInfo?.loadLabel(packageManager)?.toString() ?: ""
 
 /**
  * 得到 APP 版本信息与版本号
@@ -134,18 +145,23 @@ fun Context.appCpuAbiOf(packageName: String = getPackageName()) = packageManager
 /**
  * 得到 APP 图标
  * @param packageName APP 包名 - 默认为当前 APP
- * @return [Drawable] 无法获取时返回系统默认的应用图标
+ * @param isReturnNullIfNotFound 无法获取时是否返回 null - 默认否
+ * @return [Drawable] 无法获取时根据开关返回 null 或系统默认的应用图标
  */
-fun Context.appIconOf(packageName: String = getPackageName()) =
-    packageManager.getPackageInfoOrNull(packageName)?.applicationInfo?.loadIcon(packageManager) ?: packageManager.defaultActivityIcon
+fun Context.appIconOf(packageName: String = getPackageName(), isReturnNullIfNotFound: Boolean = false) =
+    packageManager.getPackageInfoOrNull(packageName)?.applicationInfo?.loadIcon(packageManager)
+        ?: (if (isReturnNullIfNotFound) null else packageManager.defaultActivityIcon)
 
 /**
  * 判断 APP 是否为系统应用
  * @param packageName APP 包名
+ * @param applicationInfo 已查询的应用信息 - 默认按包名查询
  * @return [Boolean] 无法获取 (例如已被卸载) 时返回 false
  */
-fun Context.isSystemAppOf(packageName: String) =
-    ((packageManager.getPackageInfoOrNull(packageName)?.applicationInfo?.flags ?: 0) and ApplicationInfo.FLAG_SYSTEM) != 0
+fun Context.isSystemAppOf(
+    packageName: String,
+    applicationInfo: ApplicationInfo? = packageManager.getPackageInfoOrNull(packageName)?.applicationInfo
+) = ((applicationInfo?.flags ?: 0) and ApplicationInfo.FLAG_SYSTEM) != 0
 
 /**
  * [List]<[T]> 转换为 [ArrayList]<[T]>
