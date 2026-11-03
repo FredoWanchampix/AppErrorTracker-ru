@@ -97,6 +97,8 @@ class MainActivity : BaseActivity<ActivityMainBinding>() {
     private val configBinding by lazy { PageConfigBinding.inflate(layoutInflater, binding.mainViewPager, false) }
     private val aboutBinding by lazy { PageAboutBinding.inflate(layoutInflater, binding.mainViewPager, false) }
 
+    override val showSplashScreen = true
+
     override fun onCreate() {
         checkingTopComponentName()
         initPager()
@@ -119,17 +121,20 @@ class MainActivity : BaseActivity<ActivityMainBinding>() {
         AppErrorConfigData.refresh()
         refreshTemplateSummary()
         // 推广、恰饭
-        if (available && YukiHook.Status.isModuleActive && ConfigData.isShowProjectPromotion)
+        if (available && YukiHook.Status.isModuleActive && ConfigData.isShowProjectPromotion) afterStartup {
             ProjectPromote.show(activity = this, ModuleVersion.toString())
+        }
         // 显示开发者提示
-        if (ConfigData.isShowDeveloperNotice)
+        if (ConfigData.isShowDeveloperNotice) afterStartup {
             showDialog {
                 title = getString(R.string.developer_notice)
                 msg = getString(R.string.developer_notice_tip)
                 confirmButton(getString(R.string.got_it)) { ConfigData.isShowDeveloperNotice = false }
                 noCancelable()
             }
+        }
         checkModuleStatus()
+        callStartupReady()
     }
 
     /** 初始化底栏和页面 (主页 | 配置 | 关于) */

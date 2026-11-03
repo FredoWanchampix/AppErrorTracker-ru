@@ -36,6 +36,12 @@
         <!-- Customize your theme here. -->
     </style>
 
+    <style name="Theme.AppErrorTracker.Starting" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/colorThemeBackground</item>
+        <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_launcher</item>
+        <item name="postSplashScreenTheme">@style/Theme.AppErrorTracker</item>
+    </style>
+
     <style name="Widget.AppErrorTracker.NavIndicator" parent="Widget.Material3.BottomNavigationView.ActiveIndicator">
         <item name="android:color">@color/colorNavIndicator</item>
     </style>
