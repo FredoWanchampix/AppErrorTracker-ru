@@ -131,7 +131,8 @@ class MainActivity : BaseActivity<ActivityMainBinding>() {
                 title = getString(R.string.developer_notice)
                 msg = getString(R.string.developer_notice_tip)
                 confirmButton(getString(R.string.got_it)) { ConfigData.isShowDeveloperNotice = false }
-                noCancelable()
+                onCancel { ConfigData.isShowDeveloperNotice = false }
+                noCancelableOnTouchOutside()
             }
         }
         checkModuleStatus()
@@ -198,7 +199,6 @@ class MainActivity : BaseActivity<ActivityMainBinding>() {
                         title = getString(R.string.ci_notice_dialog_title)
                         msg = getString(R.string.ci_notice_dialog_content, ModuleVersion.GITHUB_COMMIT_ID)
                         confirmButton(getString(R.string.got_it))
-                        noCancelable()
                     }
                 }
             }

@@ -174,7 +174,7 @@ class ConfigureActivity : BaseActivity<ActivityConfigBinding>() {
                 msg = getString(R.string.module_not_fully_activated_tip)
                 confirmButton { FrameworkTool.restartSystem(context) }
                 cancelButton()
-                noCancelable()
+                noCancelableOnTouchOutside()
             }
         // 获取已安装应用快照
         fetchData()
