@@ -132,14 +132,14 @@ class ErrorReportDetailActivity : BaseActivity<ActivityErrorReportDetailBinding>
             pid >= 0 -> FrameworkTool.fetchAppErrorReportData(this, pid) {
                 if (isDestroyed || requestId != reportRequestId) return@fetchAppErrorReportData
                 intent?.removeExtra(EXTRA_APP_ERROR_PID)
-                intent?.putExtra(EXTRA_APP_ERROR_REPORT, it)
+                intent?.putExtra(EXTRA_APP_ERROR_REPORT, it ?: AppErrorReportBean())
                 onReady()
             }
             fileName != null -> FrameworkTool.fetchAppErrorReportsDetail(this, listOf(fileName)) {
                 if (isDestroyed || requestId != reportRequestId) return@fetchAppErrorReportsDetail
                 intent.removeExtra(EXTRA_APP_ERROR_FILE_NAME)
                 // 记录在打开前已被移除时得到空的异常信息，界面会提示无法获取
-                intent.putExtra(EXTRA_APP_ERROR_REPORT, it.firstOrNull() ?: AppErrorReportBean())
+                intent.putExtra(EXTRA_APP_ERROR_REPORT, it?.firstOrNull() ?: AppErrorReportBean())
                 onReady()
             }
             else -> onReady()

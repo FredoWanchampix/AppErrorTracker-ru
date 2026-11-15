@@ -65,7 +65,7 @@ class MutedAppsActivity : BaseActivity<ActivityMutedAppsBinding>() {
             showDialog {
                 title = getString(R.string.notice)
                 msg = getString(R.string.are_you_sure_unmute_all)
-                confirmButton { FrameworkTool.unmuteAllErrorApps(context) { refreshData() } }
+                confirmButton { FrameworkTool.unmuteAllErrorApps(context) { if (it) refreshData() } }
                 cancelButton()
             }
         }
@@ -83,7 +83,7 @@ class MutedAppsActivity : BaseActivity<ActivityMutedAppsBinding>() {
                     MutedAppBean.MuteType.UNTIL_UNLOCKS -> getString(R.string.mute_if_unlock)
                     MutedAppBean.MuteType.UNTIL_REBOOTS -> getString(R.string.mute_if_restart)
                 }
-                binding.unmuteButton.setOnClickListener { FrameworkTool.unmuteErrorApp(this@MutedAppsActivity, bean) { refreshData() } }
+                binding.unmuteButton.setOnClickListener { FrameworkTool.unmuteErrorApp(this@MutedAppsActivity, bean) { if (it) refreshData() } }
             }
         }.apply {
             onChanged = {
@@ -100,6 +100,7 @@ class MutedAppsActivity : BaseActivity<ActivityMutedAppsBinding>() {
         val requestId = ++refreshRequestId
         FrameworkTool.fetchMutedErrorAppsData(context = this) { apps ->
             if (isDestroyed || requestId != refreshRequestId) return@fetchMutedErrorAppsData
+            if (apps == null) return@fetchMutedErrorAppsData
             /** 元数据返回后再提交列表，空响应保留已有快照。 */
             fun submitApps() {
                 listData.clear()

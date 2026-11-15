@@ -163,8 +163,8 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportListBinding>() {
                         refreshData()
                         toast(getString(R.string.error_reports_clear_success))
                     }
-                    if (isFiltering) FrameworkTool.removeAppErrorReportsData(context, reports.map { it.fileName }) { onCleared() }
-                    else FrameworkTool.clearAppErrorReportsData(context) { onCleared() }
+                    if (isFiltering) FrameworkTool.removeAppErrorReportsData(context, reports.map { it.fileName }) { if (it) onCleared() }
+                    else FrameworkTool.clearAppErrorReportsData(context) { if (it) onCleared() }
                 }
                 cancelButton()
             }
@@ -218,7 +218,7 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportListBinding>() {
                                 msg = if (item.reports.isNotEmpty())
                                     getString(R.string.are_you_sure_remove_issue, item.reports.size)
                                 else getString(R.string.are_you_sure_remove_record)
-                                confirmButton { FrameworkTool.removeAppErrorReportsData(context, item.reports.ifEmpty { listOf(bean) }.map { it.fileName }) { refreshData() } }
+                                confirmButton { FrameworkTool.removeAppErrorReportsData(context, item.reports.ifEmpty { listOf(bean) }.map { it.fileName }) { if (it) refreshData() } }
                                 cancelButton()
                             }
                     }
@@ -234,6 +234,11 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportListBinding>() {
         val requestId = ++refreshRequestId
         FrameworkTool.fetchAppErrorReportsData(context = this) { reports ->
             if (isDestroyed || requestId != refreshRequestId) return@fetchAppErrorReportsData
+            if (reports == null) {
+                binding.listProgressView.isVisible = false
+                updateList()
+                return@fetchAppErrorReportsData
+            }
             /** 元数据返回后再提交列表，空响应保留已有快照。 */
             fun submitReports() {
                 binding.listProgressView.isVisible = false
@@ -347,6 +352,10 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportListBinding>() {
                         count++
                     }
                     progressContent = "${getString(R.string.loading)} ($count/${reports.size})"
+                }, onFailure = {
+                    cancel()
+                    clearAllExportTemp()
+                    toast(getString(R.string.export_error_reports_fail))
                 }) {
                     cancel()
                     outPutFilePath = "${cacheDir.absolutePath}/temp_${System.currentTimeMillis()}.zip"
@@ -362,19 +371,23 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportListBinding>() {
      * @param fileNames 异常信息文件名
      * @param isCancelled 是否已取消
      * @param onBatch 每批数据的回调
+     * @param onFailure 获取失败的回调
      * @param onFinish 全部获取完成的回调
      */
     private fun fetchReportsInBatches(
         fileNames: List<String>,
         isCancelled: () -> Boolean,
         onBatch: (List<AppErrorReportBean>) -> Unit,
+        onFailure: () -> Unit,
         onFinish: () -> Unit
     ) {
         if (isCancelled()) return
         if (fileNames.isEmpty()) return onFinish()
         FrameworkTool.fetchAppErrorReportsDetail(context = this, fileNames.take(EXPORT_BATCH_SIZE)) {
+            if (isCancelled()) return@fetchAppErrorReportsDetail
+            if (it == null) return@fetchAppErrorReportsDetail onFailure()
             onBatch(it)
-            fetchReportsInBatches(fileNames.drop(EXPORT_BATCH_SIZE), isCancelled, onBatch, onFinish)
+            fetchReportsInBatches(fileNames.drop(EXPORT_BATCH_SIZE), isCancelled, onBatch, onFailure, onFinish)
         }
     }
 

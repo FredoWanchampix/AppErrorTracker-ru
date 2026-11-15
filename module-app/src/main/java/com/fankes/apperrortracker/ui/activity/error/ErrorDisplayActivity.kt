@@ -92,18 +92,21 @@ class ErrorDisplayActivity : BaseActivity<ActivityErrorDisplayBinding>() {
             }
             binding.errorDetailItem.setOnClickListener {
                 FrameworkTool.fetchAppErrorReportData(context, errorDisplay.pid) { appErrorReport ->
+                    if (appErrorReport == null || isDestroyed) return@fetchAppErrorReportData
                     ErrorReportDetailActivity.start(context, appErrorReport)
                     cancel()
                 }
             }
             binding.mutedIfUnlockItem.setOnClickListener {
-                FrameworkTool.mutedErrorsIfUnlock(context, errorDisplay.packageName) {
+                FrameworkTool.mutedErrorsIfUnlock(context, errorDisplay.packageName) { success ->
+                    if (!success || isDestroyed) return@mutedErrorsIfUnlock
                     toast(getString(R.string.mute_if_unlock_tip, errorDisplay.appName))
                     cancel()
                 }
             }
             binding.mutedIfRestartItem.setOnClickListener {
-                FrameworkTool.mutedErrorsIfRestart(context, errorDisplay.packageName) {
+                FrameworkTool.mutedErrorsIfRestart(context, errorDisplay.packageName) { success ->
+                    if (!success || isDestroyed) return@mutedErrorsIfRestart
                     toast(getString(R.string.mute_if_restart_tip, errorDisplay.appName))
                     cancel()
                 }

@@ -228,9 +228,11 @@ class ConfigureActivity : BaseActivity<ActivityConfigBinding>() {
         binding.titleCountText.text = getString(R.string.loading)
         FrameworkTool.fetchAppListData(context = this, AppFiltersBean(type = AppFiltersType.ALL)) {
             if (isDestroyed) return@fetchAppListData
-            allApps.clear()
-            allApps.addAll(it)
             binding.listProgressView.isVisible = false
+            if (it != null) {
+                allApps.clear()
+                allApps.addAll(it)
+            }
             binding.globalIcon.isVisible = true
             binding.filterIcon.isVisible = true
             updateList()

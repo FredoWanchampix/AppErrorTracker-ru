@@ -23,8 +23,6 @@
 package com.fankes.apperrortracker.ui.activity.debug
 
 import android.content.res.ColorStateList
-import android.os.Handler
-import android.os.Looper
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.view.isVisible
 import com.fankes.apperrortracker.R
@@ -44,6 +42,8 @@ import com.highcapable.betterandroid.ui.component.adapter.factory.bindAdapter
 import com.highcapable.betterandroid.ui.component.adapter.recycler.cosmetic.RecyclerCosmetic
 import com.highcapable.betterandroid.ui.component.adapter.recycler.factory.scrollToFirstPosition
 import com.highcapable.betterandroid.ui.extension.component.OnBackPressedCallback
+import com.highcapable.betterandroid.ui.extension.component.repeatWithDelay
+import kotlinx.coroutines.Job
 import java.text.SimpleDateFormat
 import java.util.Date
 
@@ -87,15 +87,8 @@ class LoggerActivity : BaseActivity<ActivityLoggerBinding>() {
         }.onFailure { toast(getString(R.string.export_all_logs_fail)) }
     }
 
-    private val mainHandler = Handler(Looper.getMainLooper())
-
     /** 自动刷新任务 */
-    private val autoRefreshTask = object : Runnable {
-        override fun run() {
-            refreshData(isScrollToFirst = false)
-            mainHandler.postDelayed(this, AUTO_REFRESH_INTERVAL_MS)
-        }
-    }
+    private var autoRefreshJob: Job? = null
 
     override fun onCreate() {
         onBackPressedDispatcher.addCallback(this, restoreFilterCallback)
@@ -124,9 +117,11 @@ class LoggerActivity : BaseActivity<ActivityLoggerBinding>() {
                 title = getString(R.string.notice)
                 msg = getString(R.string.are_you_sure_clear_logs)
                 confirmButton {
-                    FrameworkTool.clearDebugLogData(context) {
-                        refreshData()
-                        toast(getString(R.string.all_logs_clear_success))
+                    FrameworkTool.clearDebugLogData(context) { success ->
+                        if (success) {
+                            refreshData()
+                            toast(getString(R.string.all_logs_clear_success))
+                        }
                     }
                 }
                 cancelButton()
@@ -187,9 +182,10 @@ class LoggerActivity : BaseActivity<ActivityLoggerBinding>() {
     private fun refreshData(isScrollToFirst: Boolean = true) {
         FrameworkTool.fetchDebugLogData(context = this, LOG_FETCH_LIMIT) { logData ->
             if (isDestroyed) return@fetchDebugLogData
+            binding.swipeRefreshLayout.isRefreshing = false
+            if (logData == null) return@fetchDebugLogData
             allData.clear()
             allData.addAll(logData.reversed())
-            binding.swipeRefreshLayout.isRefreshing = false
             updateList(isScrollToFirst)
         }
     }
@@ -228,11 +224,15 @@ class LoggerActivity : BaseActivity<ActivityLoggerBinding>() {
     override fun onResume() {
         super.onResume()
         // 执行更新并开始定时自动刷新
-        mainHandler.post(autoRefreshTask)
+        refreshData(isScrollToFirst = false)
+        autoRefreshJob = repeatWithDelay(times = Int.MAX_VALUE, timeMillis = AUTO_REFRESH_INTERVAL_MS) {
+            refreshData(isScrollToFirst = false)
+        }
     }
 
     override fun onPause() {
         super.onPause()
-        mainHandler.removeCallbacks(autoRefreshTask)
+        autoRefreshJob?.cancel()
+        autoRefreshJob = null
     }
 }

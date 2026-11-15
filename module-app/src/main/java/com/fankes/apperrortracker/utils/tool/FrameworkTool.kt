@@ -22,8 +22,6 @@
 package com.fankes.apperrortracker.utils.tool
 
 import android.content.Context
-import android.os.Handler
-import android.os.Looper
 import com.fankes.apperrortracker.R
 import com.fankes.apperrortracker.bean.AppErrorReportBean
 import com.fankes.apperrortracker.bean.AppFiltersBean
@@ -35,12 +33,20 @@ import com.fankes.apperrortracker.utils.factory.execShell
 import com.fankes.apperrortracker.utils.factory.isRootAccess
 import com.fankes.apperrortracker.utils.factory.showDialog
 import com.fankes.apperrortracker.utils.tool.FrameworkTool.fetchAppErrorReportsDetail
+import com.highcapable.betterandroid.ui.extension.component.launch
+import com.highcapable.betterandroid.ui.extension.component.requireLifecycleOwner
 import com.highcapable.yukihookapi.hook.factory.systemDataChannel
 import com.highcapable.yukihookapi.hook.log.YLog
 import com.highcapable.yukihookapi.hook.param.PackageParam
 import com.highcapable.yukihookapi.hook.xposed.channel.data.ChannelData
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
 import java.util.UUID
 import kotlin.concurrent.thread
+import kotlin.coroutines.resume
+import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * 系统框架控制工具
@@ -86,10 +92,41 @@ object FrameworkTool {
     private val CALL_APP_ICON_GET = ChannelData<Pair<String, Pair<String, Int>>>("call_app_icon_get")
     private val CALL_APP_ICON_RESULT = ChannelData<Pair<String, ByteArray?>>("call_app_icon_result")
 
-    /** 查询回调在主线程管理，通过请求 ID 区分并发请求 */
-    private val queryHandler = Handler(Looper.getMainLooper())
+    private const val REQUEST_TIMEOUT_MS = 10000L
+
+    /** 通过请求 ID 区分并发请求 */
     private val appInfoCallbacks = mutableMapOf<String, (ArrayList<AppInfoBean>) -> Unit>()
     private val appIconCallbacks = mutableMapOf<String, (ByteArray?) -> Unit>()
+
+    private val requestLocks = mutableMapOf<String, Mutex>()
+
+    private fun <T> request(
+        context: Context,
+        name: String,
+        result: (T?) -> Unit,
+        onFinish: () -> Unit = {},
+        isConcurrent: Boolean = false,
+        send: ((T) -> Unit) -> Unit
+    ) {
+        context.requireLifecycleOwner().launch {
+            var receive: ((T) -> Unit)?
+            suspend fun awaitResult() = suspendCancellableCoroutine { continuation ->
+                receive = { if (continuation.isActive) continuation.resume(it) }
+                send { receive?.invoke(it) }
+            }
+            val data = try {
+                withTimeoutOrNull(REQUEST_TIMEOUT_MS.milliseconds) {
+                    if (isConcurrent) awaitResult()
+                    else requestLocks.getOrPut(name) { Mutex() }.withLock { awaitResult() }
+                }
+            } finally {
+                receive = null
+                onFinish()
+            }
+            if (data == null) YLog.error("Framework request timed out: $name")
+            result(data)
+        }
+    }
 
     /**
      * 宿主注册监听
@@ -257,7 +294,7 @@ object FrameworkTool {
                             result(filters)
                         } catch (e: Exception) {
                             YLog.error("Cannot query installed apps", e)
-                            arrayListOf<AppInfoBean>()
+                            arrayListOf()
                         }
                         put(CALL_APP_LIST_DATA_GET_RESULT, apps)
                     }
@@ -277,7 +314,7 @@ object FrameworkTool {
                             result(apps)
                         } catch (e: Exception) {
                             YLog.error("Cannot query app information", e)
-                            arrayListOf<AppInfoBean>()
+                            arrayListOf()
                         }
                         put(CALL_APP_INFOS_RESULT, requestId to infos)
                     }
@@ -369,7 +406,9 @@ object FrameworkTool {
      * @param result 成功后回调
      */
     fun checkingActivated(context: Context, result: (Boolean) -> Unit) =
-        context.systemDataChannel().checkVersionMatch(result = result)
+        request(context, "checkVersionMatch", { result(it == true) }) { receive ->
+            context.systemDataChannel().checkVersionMatch(result = receive)
+        }
 
     /**
      * 通知系统框架刷新存储的数据
@@ -392,12 +431,13 @@ object FrameworkTool {
      * @param pid 当前进程 ID
      * @param result 回调数据
      */
-    fun fetchAppErrorReportData(context: Context, pid: Int, result: (AppErrorReportBean) -> Unit) {
-        context.systemDataChannel().with {
-            wait(CALL_APP_ERROR_REPORT_DATA_GET_RESULT) { result(it) }
-            put(CALL_APP_ERROR_REPORT_DATA_GET, pid)
+    fun fetchAppErrorReportData(context: Context, pid: Int, result: (AppErrorReportBean?) -> Unit) =
+        request(context, CALL_APP_ERROR_REPORT_DATA_GET_RESULT.key, result) { receive ->
+            context.systemDataChannel().with {
+                wait(CALL_APP_ERROR_REPORT_DATA_GET_RESULT, result = receive)
+                put(CALL_APP_ERROR_REPORT_DATA_GET, pid)
+            }
         }
-    }
 
     /**
      * 获取 APP 异常信息摘要数组
@@ -406,12 +446,13 @@ object FrameworkTool {
      * @param context 实例
      * @param result 回调数据
      */
-    fun fetchAppErrorReportsData(context: Context, result: (ArrayList<AppErrorReportBean.SummaryBean>) -> Unit) {
-        context.systemDataChannel().with {
-            wait(CALL_APP_ERROR_REPORTS_DATA_GET_RESULT) { result(it) }
-            put(CALL_APP_ERROR_REPORTS_DATA_GET)
+    fun fetchAppErrorReportsData(context: Context, result: (ArrayList<AppErrorReportBean.SummaryBean>?) -> Unit) =
+        request(context, CALL_APP_ERROR_REPORTS_DATA_GET_RESULT.key, result) { receive ->
+            context.systemDataChannel().with {
+                wait(CALL_APP_ERROR_REPORTS_DATA_GET_RESULT, result = receive)
+                put(CALL_APP_ERROR_REPORTS_DATA_GET)
+            }
         }
-    }
 
     /**
      * 获取指定的 APP 异常信息数组
@@ -421,12 +462,13 @@ object FrameworkTool {
      * @param fileNames 异常信息文件名 - [AppErrorReportBean.SummaryBean.fileName]
      * @param result 回调数据 - 已被移除的异常信息不会包含在内
      */
-    fun fetchAppErrorReportsDetail(context: Context, fileNames: List<String>, result: (ArrayList<AppErrorReportBean>) -> Unit) {
-        context.systemDataChannel().with {
-            wait(CALL_APP_ERROR_REPORTS_DETAIL_GET_RESULT) { result(it) }
-            put(CALL_APP_ERROR_REPORTS_DETAIL_GET, ArrayList(fileNames))
+    fun fetchAppErrorReportsDetail(context: Context, fileNames: List<String>, result: (ArrayList<AppErrorReportBean>?) -> Unit) =
+        request(context, CALL_APP_ERROR_REPORTS_DETAIL_GET_RESULT.key, result) { receive ->
+            context.systemDataChannel().with {
+                wait(CALL_APP_ERROR_REPORTS_DETAIL_GET_RESULT, result = receive)
+                put(CALL_APP_ERROR_REPORTS_DETAIL_GET, ArrayList(fileNames))
+            }
         }
-    }
 
     /**
      * 获取 APP 异常信息数量
@@ -435,12 +477,13 @@ object FrameworkTool {
      * @param context 实例
      * @param result 回调数据
      */
-    fun fetchAppErrorCount(context: Context, result: (Int) -> Unit) {
-        context.systemDataChannel().with {
-            wait(CALL_APP_ERROR_REPORTS_COUNT_GET_RESULT) { result(it) }
-            put(CALL_APP_ERROR_REPORTS_COUNT_GET)
+    fun fetchAppErrorCount(context: Context, result: (Int?) -> Unit) =
+        request(context, CALL_APP_ERROR_REPORTS_COUNT_GET_RESULT.key, result) { receive ->
+            context.systemDataChannel().with {
+                wait(CALL_APP_ERROR_REPORTS_COUNT_GET_RESULT, result = receive)
+                put(CALL_APP_ERROR_REPORTS_COUNT_GET)
+            }
         }
-    }
 
     /**
      * 移除指定 APP 异常信息
@@ -448,101 +491,109 @@ object FrameworkTool {
      * 只传回文件名，避免把整份异常信息再传一遍
      * @param context 实例
      * @param fileNames 指定 APP 异常信息文件名 - [AppErrorReportBean.SummaryBean.fileName]
-     * @param callback 成功后回调
+     * @param callback 是否收到宿主确认，超时为 false
      */
-    fun removeAppErrorReportsData(context: Context, fileNames: List<String>, callback: () -> Unit) {
-        context.systemDataChannel().with {
-            wait(CALL_APP_ERROR_REPORTS_DATA_REMOVE_RESULT) { callback() }
-            put(CALL_APP_ERROR_REPORTS_DATA_REMOVE, ArrayList(fileNames))
+    fun removeAppErrorReportsData(context: Context, fileNames: List<String>, callback: (Boolean) -> Unit) =
+        request(context, CALL_APP_ERROR_REPORTS_DATA_REMOVE_RESULT, { callback(it != null) }) { receive ->
+            context.systemDataChannel().with {
+                wait(CALL_APP_ERROR_REPORTS_DATA_REMOVE_RESULT) { receive(Unit) }
+                put(CALL_APP_ERROR_REPORTS_DATA_REMOVE, ArrayList(fileNames))
+            }
         }
-    }
 
     /**
      * 清空 APP 异常信息数组
      * @param context 实例
-     * @param callback 成功后回调
+     * @param callback 是否收到宿主确认，超时为 false
      */
-    fun clearAppErrorReportsData(context: Context, callback: () -> Unit) {
-        context.systemDataChannel().with {
-            wait(CALL_APP_ERROR_REPORTS_DATA_CLEAR_RESULT) { callback() }
-            put(CALL_APP_ERROR_REPORTS_DATA_CLEAR)
+    fun clearAppErrorReportsData(context: Context, callback: (Boolean) -> Unit) =
+        request(context, CALL_APP_ERROR_REPORTS_DATA_CLEAR_RESULT, { callback(it != null) }) { receive ->
+            context.systemDataChannel().with {
+                wait(CALL_APP_ERROR_REPORTS_DATA_CLEAR_RESULT) { receive(Unit) }
+                put(CALL_APP_ERROR_REPORTS_DATA_CLEAR)
+            }
         }
-    }
 
     /**
      * 忽略 [packageName] 的错误直到设备重新解锁
      * @param context 实例
      * @param packageName APP 包名
-     * @param callback 成功后回调
+     * @param callback 是否收到宿主确认，超时为 false
      */
-    fun mutedErrorsIfUnlock(context: Context, packageName: String, callback: () -> Unit) {
-        context.systemDataChannel().with {
-            wait(CALL_MUTED_ERRORS_IF_UNLOCK_RESULT) { callback() }
-            put(CALL_MUTED_ERRORS_IF_UNLOCK, packageName)
+    fun mutedErrorsIfUnlock(context: Context, packageName: String, callback: (Boolean) -> Unit) =
+        request(context, CALL_MUTED_ERRORS_IF_UNLOCK_RESULT, { callback(it != null) }) { receive ->
+            context.systemDataChannel().with {
+                wait(CALL_MUTED_ERRORS_IF_UNLOCK_RESULT) { receive(Unit) }
+                put(CALL_MUTED_ERRORS_IF_UNLOCK, packageName)
+            }
         }
-    }
 
     /**
      * 忽略 [packageName] 的错误直到设备重新启动
      * @param context 实例
      * @param packageName APP 包名
-     * @param callback 成功后回调
+     * @param callback 是否收到宿主确认，超时为 false
      */
-    fun mutedErrorsIfRestart(context: Context, packageName: String, callback: () -> Unit) {
-        context.systemDataChannel().with {
-            wait(CALL_MUTED_ERRORS_IF_RESTART_RESULT) { callback() }
-            put(CALL_MUTED_ERRORS_IF_RESTART, packageName)
+    fun mutedErrorsIfRestart(context: Context, packageName: String, callback: (Boolean) -> Unit) =
+        request(context, CALL_MUTED_ERRORS_IF_RESTART_RESULT, { callback(it != null) }) { receive ->
+            context.systemDataChannel().with {
+                wait(CALL_MUTED_ERRORS_IF_RESTART_RESULT) { receive(Unit) }
+                put(CALL_MUTED_ERRORS_IF_RESTART, packageName)
+            }
         }
-    }
 
     /**
      * 获取已忽略异常的 APP 信息数组
      * @param context 实例
      * @param result 回调数据
      */
-    fun fetchMutedErrorAppsData(context: Context, result: (ArrayList<MutedAppBean>) -> Unit) {
-        context.systemDataChannel().with {
-            wait(CALL_MUTED_ERRORS_APP_DATA_GET_RESULT) { result(it) }
-            put(CALL_MUTED_ERRORS_APP_DATA_GET)
+    fun fetchMutedErrorAppsData(context: Context, result: (ArrayList<MutedAppBean>?) -> Unit) =
+        request(context, CALL_MUTED_ERRORS_APP_DATA_GET_RESULT.key, result) { receive ->
+            context.systemDataChannel().with {
+                wait(CALL_MUTED_ERRORS_APP_DATA_GET_RESULT, result = receive)
+                put(CALL_MUTED_ERRORS_APP_DATA_GET)
+            }
         }
-    }
 
     /**
      * 取消指定已忽略异常的 APP
      * @param context 实例
      * @param mutedErrorApp 指定已忽略异常的 APP 信息
-     * @param callback 成功后回调
+     * @param callback 是否收到宿主确认，超时为 false
      */
-    fun unmuteErrorApp(context: Context, mutedErrorApp: MutedAppBean, callback: () -> Unit) {
-        context.systemDataChannel().with {
-            wait(CALL_UNMUTE_ERRORS_APP_DATA_RESULT) { callback() }
-            put(CALL_UNMUTE_ERRORS_APP_DATA, mutedErrorApp)
+    fun unmuteErrorApp(context: Context, mutedErrorApp: MutedAppBean, callback: (Boolean) -> Unit) =
+        request(context, CALL_UNMUTE_ERRORS_APP_DATA_RESULT, { callback(it != null) }) { receive ->
+            context.systemDataChannel().with {
+                wait(CALL_UNMUTE_ERRORS_APP_DATA_RESULT) { receive(Unit) }
+                put(CALL_UNMUTE_ERRORS_APP_DATA, mutedErrorApp)
+            }
         }
-    }
 
     /**
      * 获取已忽略异常的 APP 数量
      * @param context 实例
      * @param result 回调数据
      */
-    fun fetchMutedErrorAppsCount(context: Context, result: (Int) -> Unit) {
-        context.systemDataChannel().with {
-            wait(CALL_MUTED_ERRORS_APPS_COUNT_GET_RESULT) { result(it) }
-            put(CALL_MUTED_ERRORS_APPS_COUNT_GET)
+    fun fetchMutedErrorAppsCount(context: Context, result: (Int?) -> Unit) =
+        request(context, CALL_MUTED_ERRORS_APPS_COUNT_GET_RESULT.key, result) { receive ->
+            context.systemDataChannel().with {
+                wait(CALL_MUTED_ERRORS_APPS_COUNT_GET_RESULT, result = receive)
+                put(CALL_MUTED_ERRORS_APPS_COUNT_GET)
+            }
         }
-    }
 
     /**
      * 取消全部已忽略异常的 APP
      * @param context 实例
-     * @param callback 成功后回调
+     * @param callback 是否收到宿主确认，超时为 false
      */
-    fun unmuteAllErrorApps(context: Context, callback: () -> Unit) {
-        context.systemDataChannel().with {
-            wait(CALL_UNMUTE_ALL_ERRORS_APPS_DATA_RESULT) { callback() }
-            put(CALL_UNMUTE_ALL_ERRORS_APPS_DATA)
+    fun unmuteAllErrorApps(context: Context, callback: (Boolean) -> Unit) =
+        request(context, CALL_UNMUTE_ALL_ERRORS_APPS_DATA_RESULT, { callback(it != null) }) { receive ->
+            context.systemDataChannel().with {
+                wait(CALL_UNMUTE_ALL_ERRORS_APPS_DATA_RESULT) { receive(Unit) }
+                put(CALL_UNMUTE_ALL_ERRORS_APPS_DATA)
+            }
         }
-    }
 
     /**
      * 获取已安装 APP 列表数组
@@ -550,12 +601,13 @@ object FrameworkTool {
      * @param appFilters 过滤条件
      * @param result 回调数据
      */
-    fun fetchAppListData(context: Context, appFilters: AppFiltersBean, result: (ArrayList<AppInfoBean>) -> Unit) {
-        context.systemDataChannel().with {
-            wait(CALL_APP_LIST_DATA_GET_RESULT) { result(it) }
-            put(CALL_APP_LIST_DATA_GET, appFilters.copy(userId = currentUserId))
+    fun fetchAppListData(context: Context, appFilters: AppFiltersBean, result: (ArrayList<AppInfoBean>?) -> Unit) =
+        request(context, CALL_APP_LIST_DATA_GET_RESULT.key, result) { receive ->
+            context.systemDataChannel().with {
+                wait(CALL_APP_LIST_DATA_GET_RESULT, result = receive)
+                put(CALL_APP_LIST_DATA_GET, appFilters.copy(userId = currentUserId))
+            }
         }
-    }
 
     /**
      * 从系统框架查询当前应用信息，按批发送且不包含图标
@@ -569,24 +621,18 @@ object FrameworkTool {
         fun fetchBatch(index: Int) {
             if (index == batches.size) return result(infos)
             val requestId = UUID.randomUUID().toString()
-            val timeout = Runnable {
-                appInfoCallbacks.remove(requestId)?.let {
-                    YLog.error("App information query timed out")
-                    it(arrayListOf())
-                }
-            }
-            appInfoCallbacks[requestId] = { batch ->
-                queryHandler.removeCallbacks(timeout)
-                if (batch.isEmpty()) result(arrayListOf())
+            request(context, CALL_APP_INFOS_RESULT.key, { batch ->
+                if (batch.isNullOrEmpty()) result(arrayListOf())
                 else {
                     infos.addAll(batch)
                     fetchBatch(index + 1)
                 }
-            }
-            context.systemDataChannel().with {
-                wait(CALL_APP_INFOS_RESULT) { (id, data) -> queryHandler.post { appInfoCallbacks.remove(id)?.invoke(data) } }
-                queryHandler.postDelayed(timeout, 10000)
-                put(CALL_APP_INFOS_GET, requestId to ArrayList(batches[index]))
+            }, onFinish = { appInfoCallbacks.remove(requestId) }, isConcurrent = true) { receive ->
+                appInfoCallbacks[requestId] = receive
+                context.systemDataChannel().with {
+                    wait(CALL_APP_INFOS_RESULT) { (id, data) -> appInfoCallbacks.remove(id)?.invoke(data) }
+                    put(CALL_APP_INFOS_GET, requestId to ArrayList(batches[index]))
+                }
             }
         }
         fetchBatch(0)
@@ -601,20 +647,13 @@ object FrameworkTool {
      */
     fun fetchAppIcon(context: Context, packageName: String, userId: Int, result: (ByteArray?) -> Unit) {
         val requestId = UUID.randomUUID().toString()
-        val timeout = Runnable {
-            appIconCallbacks.remove(requestId)?.let {
-                YLog.error("App icon query timed out for $packageName --user $userId")
-                it(null)
+        request(context, CALL_APP_ICON_RESULT.key, { result(it?.second) },
+            onFinish = { appIconCallbacks.remove(requestId) }, isConcurrent = true) { receive ->
+            appIconCallbacks[requestId] = { receive(requestId to it) }
+            context.systemDataChannel().with {
+                wait(CALL_APP_ICON_RESULT) { (id, data) -> appIconCallbacks.remove(id)?.invoke(data) }
+                put(CALL_APP_ICON_GET, requestId to (packageName to userId))
             }
-        }
-        appIconCallbacks[requestId] = {
-            queryHandler.removeCallbacks(timeout)
-            result(it)
-        }
-        context.systemDataChannel().with {
-            wait(CALL_APP_ICON_RESULT) { (id, data) -> queryHandler.post { appIconCallbacks.remove(id)?.invoke(data) } }
-            queryHandler.postDelayed(timeout, 10000)
-            put(CALL_APP_ICON_GET, requestId to (packageName to userId))
         }
     }
 
@@ -624,24 +663,26 @@ object FrameworkTool {
      * 只获取最新的指定条数，避免日志较多时通过广播传回的数据占满 Binder 缓冲区
      * @param context 实例
      * @param limit 最大条数
-     * @param result 回调数据 - 按时间从旧到新排序
+     * @param result 回调数据 - 按时间从旧到新排序，10 秒无响应时为 null
      */
-    fun fetchDebugLogData(context: Context, limit: Int, result: (ArrayList<DebugLogBean>) -> Unit) {
-        context.systemDataChannel().with {
-            wait(CALL_DEBUG_LOG_DATA_GET_RESULT) { result(it) }
-            put(CALL_DEBUG_LOG_DATA_GET, limit)
+    fun fetchDebugLogData(context: Context, limit: Int, result: (ArrayList<DebugLogBean>?) -> Unit) =
+        request(context, CALL_DEBUG_LOG_DATA_GET_RESULT.key, result) { receive ->
+            context.systemDataChannel().with {
+                wait(CALL_DEBUG_LOG_DATA_GET_RESULT, result = receive)
+                put(CALL_DEBUG_LOG_DATA_GET, limit)
+            }
         }
-    }
 
     /**
      * 清空调试日志
      * @param context 实例
-     * @param callback 成功后回调
+     * @param callback 是否收到宿主确认，超时为 false
      */
-    fun clearDebugLogData(context: Context, callback: () -> Unit) {
-        context.systemDataChannel().with {
-            wait(CALL_DEBUG_LOG_DATA_CLEAR_RESULT) { callback() }
-            put(CALL_DEBUG_LOG_DATA_CLEAR)
+    fun clearDebugLogData(context: Context, callback: (Boolean) -> Unit) =
+        request(context, CALL_DEBUG_LOG_DATA_CLEAR_RESULT, { callback(it != null) }) { receive ->
+            context.systemDataChannel().with {
+                wait(CALL_DEBUG_LOG_DATA_CLEAR_RESULT) { receive(Unit) }
+                put(CALL_DEBUG_LOG_DATA_CLEAR)
+            }
         }
-    }
 }

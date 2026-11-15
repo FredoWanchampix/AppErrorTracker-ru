@@ -333,9 +333,11 @@ class MainActivity : BaseActivity<ActivityMainBinding>() {
             return
         }
         FrameworkTool.fetchAppErrorCount(context = this) {
+            if (isDestroyed || it == null) return@fetchAppErrorCount
             homeBinding.errorsRecordCountText.text = resources.getQuantityString(R.plurals.main_entry_record_count, it, it)
         }
         FrameworkTool.fetchMutedErrorAppsCount(context = this) {
+            if (isDestroyed || it == null) return@fetchMutedErrorAppsCount
             homeBinding.mutedErrorAppsCountText.text = resources.getQuantityString(R.plurals.main_entry_muted_count, it, it)
         }
     }
