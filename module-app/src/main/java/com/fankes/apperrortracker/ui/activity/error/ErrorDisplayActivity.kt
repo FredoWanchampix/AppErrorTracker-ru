@@ -42,9 +42,6 @@ class ErrorDisplayActivity : BaseActivity<ActivityErrorDisplayBinding>() {
 
     companion object {
 
-        /** 当前实例 - 单例运行 */
-        private var instance: ErrorDisplayActivity? = null
-
         /** [ErrorDisplayBean] 传值 */
         private const val EXTRA_ERROR_DISPLAY = "error_display_extra"
 
@@ -58,8 +55,6 @@ class ErrorDisplayActivity : BaseActivity<ActivityErrorDisplayBinding>() {
     }
 
     override fun onCreate() {
-        instance?.finish()
-        instance = this
         val errorDisplay = runCatching { intent?.getSerializableExtraCompat<ErrorDisplayBean>(EXTRA_ERROR_DISPLAY) }.getOrNull()
             ?: return toastAndFinish(name = "ErrorDisplay")
         // 设置 Material 3 动态颜色主题
@@ -113,10 +108,5 @@ class ErrorDisplayActivity : BaseActivity<ActivityErrorDisplayBinding>() {
             }
             onCancel { finish() }
         }
-    }
-
-    override fun onDestroy() {
-        super.onDestroy()
-        instance = null
     }
 }
