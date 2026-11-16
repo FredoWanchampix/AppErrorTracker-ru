@@ -21,15 +21,15 @@
  */
 package com.fankes.apperrortracker.ui.activity.main
 
+import android.animation.ValueAnimator
+import android.content.Context
 import android.content.res.ColorStateList
-import android.graphics.Rect
-import android.transition.ChangeBounds
-import android.transition.Fade
-import android.transition.TransitionManager
-import android.transition.TransitionSet
 import android.view.View
-import androidx.core.view.children
+import android.view.ViewGroup
+import androidx.core.animation.doOnEnd
+import androidx.core.view.doOnNextLayout
 import androidx.core.view.isVisible
+import androidx.core.view.updateLayoutParams
 import com.fankes.apperrortracker.R
 import com.fankes.apperrortracker.bean.AppFiltersBean
 import com.fankes.apperrortracker.bean.AppInfoBean
@@ -45,17 +45,96 @@ import com.fankes.apperrortracker.ui.window.AppPopupMenu
 import com.fankes.apperrortracker.utils.factory.showDialog
 import com.fankes.apperrortracker.utils.tool.AppIconLoader
 import com.fankes.apperrortracker.utils.tool.FrameworkTool
+import com.highcapable.betterandroid.ui.component.adapter.RecyclerAdapterBuilder
 import com.highcapable.betterandroid.ui.component.adapter.factory.bindAdapter
 import com.highcapable.betterandroid.ui.component.adapter.recycler.factory.scrollToFirstPosition
+import com.highcapable.betterandroid.ui.component.adapter.recycler.layoutmanager.LinearLayoutManager
+import com.highcapable.betterandroid.ui.component.adapter.viewholder.delegate.base.ViewHolderDelegate
 import com.highcapable.betterandroid.ui.extension.component.OnBackPressedCallback
 import com.highcapable.betterandroid.ui.extension.component.base.getColorCompat
-import com.highcapable.betterandroid.ui.extension.view.animate
+import com.highcapable.betterandroid.ui.extension.view.layoutInflater
+import com.highcapable.betterandroid.ui.extension.view.layoutManager
+import com.highcapable.betterandroid.ui.extension.view.tag
 import com.highcapable.betterandroid.ui.extension.view.textToString
+import android.R as Android_R
 
 class ConfigureActivity : BaseActivity<ActivityConfigBinding>() {
 
     /** 保存应用及其显示配置，避免差分时读取已经变化的偏好值 */
     private data class AppConfigItem(val app: AppInfoBean, var type: AppErrorConfigType)
+
+    private inner class ConfigPanel(val binding: AdapterAppInfoBinding) {
+
+        private var animator: ValueAnimator? = null
+        private var expanded = false
+
+        var appKey: Pair<String, Int>? = null
+            private set
+
+        init {
+            binding.root.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+                override fun onViewAttachedToWindow(view: View) = settle(appKey == expandedApp)
+                override fun onViewDetachedFromWindow(view: View) = settle(appKey == expandedApp)
+            })
+        }
+
+        fun bind(key: Pair<String, Int>) {
+            if (appKey == key) return
+            settle(false)
+            appKey = key
+        }
+
+        fun show(isExpanded: Boolean) {
+            if (expanded == isExpanded) return
+            if (binding.root.isAttachedToWindow.not()) {
+                settle(isExpanded)
+                return
+            }
+            cancelAnimation()
+            expanded = isExpanded
+            val content = binding.configContent
+            val startHeight = if (content.isVisible) content.height else 0
+            val startRotation = binding.configArrow.rotation
+            val endRotation = if (isExpanded) 90f else 0f
+            val endHeight = if (isExpanded) {
+                content.measure(
+                    View.MeasureSpec.makeMeasureSpec(binding.root.width, View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+                )
+                content.measuredHeight
+            } else 0
+            content.updateLayoutParams { height = startHeight }
+            content.isVisible = true
+            animator = ValueAnimator.ofFloat(0f, 1f).apply {
+                duration = resources.getInteger(Android_R.integer.config_shortAnimTime).toLong()
+                addUpdateListener { animator ->
+                    val progress = animator.animatedValue as Float
+                    content.updateLayoutParams { height = (startHeight + (endHeight - startHeight) * progress).toInt() }
+                    binding.configArrow.rotation = startRotation + (endRotation - startRotation) * progress
+                    if (isExpanded) this@ConfigureActivity.binding.listView.doOnNextLayout {
+                        if (expanded.not() || binding.root.isAttachedToWindow.not() || appKey != expandedApp) return@doOnNextLayout
+                        val overflow = binding.root.bottom - (it.height - it.paddingBottom)
+                        if (overflow > 0) it.scrollBy(0, overflow)
+                    }
+                }
+                doOnEnd { settle(isExpanded) }
+            }.also { it.start() }
+        }
+
+        private fun settle(isExpanded: Boolean) {
+            cancelAnimation()
+            expanded = isExpanded
+            binding.configContent.isVisible = isExpanded
+            binding.configContent.updateLayoutParams { height = ViewGroup.LayoutParams.WRAP_CONTENT }
+            binding.configArrow.rotation = if (isExpanded) 90f else 0f
+        }
+
+        private fun cancelAnimation() {
+            animator?.removeAllListeners()
+            animator?.cancel()
+            animator = null
+        }
+    }
 
     private val configOptions = listOf(
         R.string.follow_global_config to AppErrorConfigType.GLOBAL,
@@ -79,12 +158,15 @@ class ConfigureActivity : BaseActivity<ActivityConfigBinding>() {
 
     /** 返回时收起屏幕内的展开条目，条目不可见时直接继续返回 */
     private val collapsePanelCallback = OnBackPressedCallback(false) {
-        val isExpandedItemVisible = binding.listView.children.any {
-            AdapterAppInfoBinding.bind(it).configContent.isVisible && it.getLocalVisibleRect(Rect())
-        }
+        val index = configAdapter.differ?.currentList?.indexOfFirst { (it.app.packageName to it.app.userId) == expandedApp } ?: -1
+        val layoutManager = binding.listView.layoutManager<LinearLayoutManager>()
+        val isExpandedItemVisible = index >= 0 && layoutManager != null &&
+            index >= layoutManager.findFirstVisibleItemPosition() && index <= layoutManager.findLastVisibleItemPosition()
         updateExpandedPanel(null)
         if (isExpandedItemVisible.not()) onBackPressedDispatcher.onBackPressed()
     }
+
+    private lateinit var configAdapter: RecyclerAdapterBuilder<AppConfigItem>.Instance
 
     /** 回调适配器改变 */
     private var onChanged: ((scrollToTop: Boolean) -> Unit)? = null
@@ -161,21 +243,25 @@ class ConfigureActivity : BaseActivity<ActivityConfigBinding>() {
             }
         }
         binding.listView.apply {
-            bindAdapter<AppConfigItem> {
+            configAdapter = bindAdapter<AppConfigItem> {
                 onBindDiffer(
                     areItemsTheSame = { oldItem, newItem -> oldItem.app.packageName == newItem.app.packageName },
                     areContentsTheSame = { oldItem, newItem -> oldItem == newItem }
                 )
-                onBindItemView<AdapterAppInfoBinding> { binding, item, _ ->
+                onBindItemView(object : ViewHolderDelegate<ConfigPanel>() {
+                    override fun create(context: Context, parent: ViewGroup?) =
+                        ConfigPanel(AdapterAppInfoBinding.inflate(context.layoutInflater, parent, false))
+
+                    override fun getView(instance: ConfigPanel) = instance.binding.root
+                }) { panel, item, _ ->
+                    val binding = panel.binding
                     val bean = item.app
                     iconLoader.load(binding.appIcon, bean.packageName, bean.userId)
                     binding.appNameText.text = bean.name
                     val appKey = bean.packageName to bean.userId
-                    binding.configContent.isVisible = appKey == expandedApp
-                    binding.configArrow.animate().cancel()
-                    binding.configArrow.rotation = if (appKey == expandedApp) 90f else 0f
+                    panel.bind(appKey)
                     fun bindOptions() {
-                        val content = binding.configContent.tag as? AdapterAppConfigContentBinding
+                        val content = binding.configContent.tag<AdapterAppConfigContentBinding>()
                             ?: AdapterAppConfigContentBinding.inflate(layoutInflater, binding.configContent, true).also {
                                 binding.configContent.tag = it
                             }
@@ -202,10 +288,9 @@ class ConfigureActivity : BaseActivity<ActivityConfigBinding>() {
                     }
                     binding.configTypeText.text = getString(configOptions.first { it.second == item.type }.first)
                     if (appKey == expandedApp) bindOptions()
+                    panel.show(appKey == expandedApp)
                     binding.appHeader.setOnClickListener {
-                        val isExpanded = appKey != expandedApp
-                        if (isExpanded) bindOptions()
-                        updateExpandedPanel(if (isExpanded) appKey else null, if (isExpanded) binding.root else null)
+                        updateExpandedPanel(if (appKey != expandedApp) appKey else null)
                     }
                 }
             }.apply {
@@ -233,25 +318,14 @@ class ConfigureActivity : BaseActivity<ActivityConfigBinding>() {
         fetchData()
     }
 
-    private fun updateExpandedPanel(appKey: Pair<String, Int>?, expandedView: View? = null) {
+    private fun updateExpandedPanel(appKey: Pair<String, Int>?) {
+        val previousApp = expandedApp
         expandedApp = appKey
         collapsePanelCallback.isEnabled = appKey != null
-        val listView = binding.listView
-        val visibleItems = listView.children.map { AdapterAppInfoBinding.bind(it) }.toList()
-        TransitionManager.beginDelayedTransition(listView, TransitionSet().apply {
-            ordering = TransitionSet.ORDERING_TOGETHER
-            addTransition(Fade())
-            addTransition(ChangeBounds().apply {
-                visibleItems.forEach {
-                    excludeTarget(it.configContent, true)
-                    excludeChildren(it.configContent, true)
-                }
-            })
-        })
-        visibleItems.forEach {
-            val shouldExpand = it.root === expandedView
-            it.configContent.isVisible = shouldExpand
-            it.configArrow.animate { rotation(if (shouldExpand) 90f else 0f) }
+        val items = configAdapter.differ?.currentList.orEmpty()
+        listOfNotNull(previousApp, appKey).distinct().forEach { key ->
+            val index = items.indexOfFirst { (it.app.packageName to it.app.userId) == key }
+            if (index >= 0) configAdapter.wrapper.notifyItemChanged(index, key)
         }
     }
 
