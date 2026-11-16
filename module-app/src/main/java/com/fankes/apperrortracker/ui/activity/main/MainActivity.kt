@@ -145,11 +145,11 @@ class MainActivity : BaseActivity<ActivityMainBinding>() {
         binding.mainBottomNav.removeWindowInsetsListener()
         val pages = listOf(homeBinding.root, configBinding.root, aboutBinding.root)
         val navIds = listOf(R.id.nav_home, R.id.nav_config, R.id.nav_about)
-        // ViewPager2 不允许页面的布局动画影响父层级，否则滑动时可能抛出异常。
+        // ViewPager2 不允许页面的布局动画影响父层级，否则滑动时可能抛出异常
         pages.forEach { page ->
             page.walkThroughChildren().filterIsInstance<ViewGroup>().forEach { it.layoutTransition?.setAnimateParentHierarchy(false) }
         }
-        // 每个页面使用独立类型并常驻，保留现有绑定和页面状态。
+        // 每个页面使用独立类型并常驻，保留现有绑定和页面状态
         binding.mainViewPager.offscreenPageLimit = pages.lastIndex
         binding.mainViewPager.bindAdapter<View> {
             onBindData { pages }

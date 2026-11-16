@@ -20,6 +20,7 @@
         <item name="chipStyle">@style/Widget.AppErrorTracker.Chip</item>
         <item name="checkboxStyle">@style/Widget.AppErrorTracker.CheckBox</item>
         <item name="radioButtonStyle">@style/Widget.AppErrorTracker.RadioButton</item>
+        <item name="popupMenuStyle">@style/Widget.AppErrorTracker.PopupMenu</item>
         <item name="android:textColorPrimary">@color/colorTextGray</item>
         <item name="android:textColorSecondary">@color/colorTextDark</item>
         <item name="materialAlertDialogTheme">@style/ThemeOverlay.AppErrorTracker.MaterialAlertDialog</item>
@@ -47,10 +48,23 @@
         <item name="android:color">@color/colorNavIndicator</item>
     </style>
 
-    <!-- Context popup menu animation. -->
+    <style name="Widget.AppErrorTracker.PopupMenu" parent="Widget.AppCompat.PopupMenu">
+        <item name="android:dropDownSelector">@android:color/transparent</item>
+        <item name="android:popupBackground">@drawable/popup_menu_background</item>
+        <item name="android:popupElevation">8dp</item>
+    </style>
+
     <style name="Animation.AppErrorTracker.PopupMenu" parent="">
         <item name="android:windowEnterAnimation">@anim/popup_menu_enter</item>
         <item name="android:windowExitAnimation">@anim/popup_menu_exit</item>
+    </style>
+
+    <style name="Animation.AppErrorTracker.PopupMenu.Right">
+        <item name="android:windowEnterAnimation">@anim/popup_menu_enter_right</item>
+    </style>
+
+    <style name="Animation.AppErrorTracker.PopupMenu.Left">
+        <item name="android:windowEnterAnimation">@anim/popup_menu_enter_left</item>
     </style>
 
     <!-- Translucent application theme. -->

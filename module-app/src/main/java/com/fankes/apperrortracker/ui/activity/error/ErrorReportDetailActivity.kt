@@ -285,13 +285,13 @@ class ErrorReportDetailActivity : BaseActivity<ActivityErrorReportDetailBinding>
         }
     }
 
-    /** 从宿主刷新名称和安装状态，点击时再次确认后打开应用信息。 */
+    /** 从宿主刷新名称和安装状态，点击时再次确认后打开应用信息 */
     private fun updateAppInfoItem(openSettings: Boolean = false) {
         val app = reportApp ?: return
         val requestId = ++appInfoRequestId
         FrameworkTool.fetchAppInfos(this, listOf(app)) { infos ->
             if (isDestroyed || requestId != appInfoRequestId || reportApp != app) return@fetchAppInfos
-            // 空响应可能是通信超时，保留已有名称和安装状态。
+            // 空响应可能是通信超时，保留已有名称和安装状态
             val info = infos.firstOrNull { it.packageName == app.first && it.userId == app.second } ?: return@fetchAppInfos
             reportAppName = info.name.ifBlank { app.first }
             binding.appNameText.text = reportAppName

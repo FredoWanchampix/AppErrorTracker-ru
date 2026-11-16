@@ -50,6 +50,8 @@ class AppIconLoader(private val context: Context) {
         private const val MAX_LOADING = 2
     }
 
+    private val defaultIcon by lazy { context.packageManager.defaultActivityIcon }
+
     private val cache = LruCache<Pair<String, Int>, Drawable>(CACHE_SIZE)
     private val pending = mutableMapOf<Pair<String, Int>, MutableList<WeakReference<ImageView>>>()
     private val queue = ArrayDeque<Pair<String, Int>>()
@@ -69,7 +71,7 @@ class AppIconLoader(private val context: Context) {
         val key = packageName to userId
         imageView.tag = key
         val cached = cache[key]
-        imageView.setImageDrawable(cached ?: context.packageManager.defaultActivityIcon)
+        imageView.setImageDrawable(cached ?: defaultIcon)
         if (cached != null) return
         pending[key]?.let {
             it.add(WeakReference(imageView))
@@ -94,7 +96,7 @@ class AppIconLoader(private val context: Context) {
                         loading--
                         if (icon != null) cache.put(key, icon)
                         pending.remove(key)?.forEach { reference ->
-                            reference.get()?.takeIf { it.tag == key }?.setImageDrawable(icon ?: context.packageManager.defaultActivityIcon)
+                            reference.get()?.takeIf { it.tag == key }?.setImageDrawable(icon ?: defaultIcon)
                         }
                         loadNext()
                     }

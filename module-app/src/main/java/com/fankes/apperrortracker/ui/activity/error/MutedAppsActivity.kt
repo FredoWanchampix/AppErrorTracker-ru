@@ -38,10 +38,10 @@ import com.highcapable.betterandroid.ui.component.adapter.factory.bindAdapter
 
 class MutedAppsActivity : BaseActivity<ActivityMutedAppsBinding>() {
 
-    /** 保存忽略配置和 APP 名称快照，供差分比较。 */
+    /** 保存忽略配置和 APP 名称快照，供差分比较 */
     private data class MutedAppItem(val app: MutedAppBean, val name: String)
 
-    /** 忽略配置没有用户字段，使用当前进程所属用户。 */
+    /** 忽略配置没有用户字段，使用当前进程所属用户 */
     private val userId = currentUserId
 
     /** 宿主返回的 APP 信息快照 */
@@ -101,7 +101,7 @@ class MutedAppsActivity : BaseActivity<ActivityMutedAppsBinding>() {
         FrameworkTool.fetchMutedErrorAppsData(context = this) { apps ->
             if (isDestroyed || requestId != refreshRequestId) return@fetchMutedErrorAppsData
             if (apps == null) return@fetchMutedErrorAppsData
-            /** 元数据返回后再提交列表，空响应保留已有快照。 */
+            /** 元数据返回后再提交列表，空响应保留已有快照 */
             fun submitApps() {
                 listData.clear()
                 listData.addAll(apps)

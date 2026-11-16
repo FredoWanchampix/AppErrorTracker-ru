@@ -35,7 +35,7 @@ import com.fankes.apperrortracker.databinding.ActivityErrorReportListBinding
 import com.fankes.apperrortracker.databinding.AdapterErrorReportListBinding
 import com.fankes.apperrortracker.databinding.DiaAppsFilterBinding
 import com.fankes.apperrortracker.ui.activity.base.BaseActivity
-import com.fankes.apperrortracker.ui.window.ContextPopupMenu
+import com.fankes.apperrortracker.ui.window.AppPopupMenu
 import com.fankes.apperrortracker.utils.factory.openSelfSetting
 import com.fankes.apperrortracker.utils.factory.showDialog
 import com.fankes.apperrortracker.utils.factory.toFileTime
@@ -59,7 +59,7 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportListBinding>() {
     }
 
     /**
-     * 保存条目内容和本次刷新的相对时间，供差分比较。
+     * 保存条目内容和本次刷新的相对时间，供差分比较
      * @param errors 异常报告 - 按问题聚合时为该问题最近的一条
      * @param appName APP 名称快照
      * @param timeText 相对时间
@@ -199,28 +199,33 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportListBinding>() {
                     binding.errorMsgText.text = if (item.reports.isNotEmpty()) item.issueSummary() else bean.exceptionMessage
                 }
                 onItemViewClick { _, item, _ -> ErrorReportDetailActivity.start(context, item.errors.fileName) }
-                ContextPopupMenu.create(this, binding.listView, R.menu.menu_list_detail_action, onPrepare = { menu, item ->
-                    menu.findItem(R.id.aerrors_app_info).isVisible = appInfos[item.errors.packageName to item.errors.userId]?.isInstalled == true
-                }) { itemId, item ->
+                AppPopupMenu.create(this, binding.listView) { item ->
                     val bean = item.errors
-                    when (itemId) {
-                        R.id.aerrors_view_detail -> ErrorReportDetailActivity.start(context = this@ErrorReportListActivity, bean.fileName)
-                        R.id.aerrors_app_info -> FrameworkTool.fetchAppInfos(this@ErrorReportListActivity, listOf(bean.packageName to bean.userId)) { infos ->
-                            if (isDestroyed) return@fetchAppInfos
-                            val info = infos.firstOrNull { it.packageName == bean.packageName && it.userId == bean.userId } ?: return@fetchAppInfos
-                            appInfos[info.packageName to info.userId] = info
-                            updateList()
-                            if (info.isInstalled) openSelfSetting(bean.packageName)
-                        }
-                        R.id.aerrors_remove_record ->
-                            showDialog {
-                                title = getString(R.string.notice)
-                                msg = if (item.reports.isNotEmpty())
-                                    getString(R.string.are_you_sure_remove_issue, item.reports.size)
-                                else getString(R.string.are_you_sure_remove_record)
-                                confirmButton { FrameworkTool.removeAppErrorReportsData(context, item.reports.ifEmpty { listOf(bean) }.map { it.fileName }) { if (it) refreshData() } }
-                                cancelButton()
+                    val actions = listOf(
+                        R.string.view_detail to R.string.view_detail,
+                        R.string.app_info to R.string.app_info,
+                        R.string.remove_record to R.string.remove_record
+                    ).filter { it.second != R.string.app_info || appInfos[bean.packageName to bean.userId]?.isInstalled == true }
+                    AppPopupMenu(context, actions) { action ->
+                        when (action) {
+                            R.string.view_detail -> ErrorReportDetailActivity.start(context = this@ErrorReportListActivity, bean.fileName)
+                            R.string.app_info -> FrameworkTool.fetchAppInfos(this@ErrorReportListActivity, listOf(bean.packageName to bean.userId)) { infos ->
+                                if (isDestroyed) return@fetchAppInfos
+                                val info = infos.firstOrNull { it.packageName == bean.packageName && it.userId == bean.userId } ?: return@fetchAppInfos
+                                appInfos[info.packageName to info.userId] = info
+                                updateList()
+                                if (info.isInstalled) openSelfSetting(bean.packageName)
                             }
+                            R.string.remove_record ->
+                                showDialog {
+                                    title = getString(R.string.notice)
+                                    msg = if (item.reports.isNotEmpty())
+                                        getString(R.string.are_you_sure_remove_issue, item.reports.size)
+                                    else getString(R.string.are_you_sure_remove_record)
+                                    confirmButton { FrameworkTool.removeAppErrorReportsData(context, item.reports.ifEmpty { listOf(bean) }.map { it.fileName }) { if (it) refreshData() } }
+                                    cancelButton()
+                                }
+                        }
                     }
                 }
             }.apply {
@@ -239,7 +244,7 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportListBinding>() {
                 updateList()
                 return@fetchAppErrorReportsData
             }
-            /** 元数据返回后再提交列表，空响应保留已有快照。 */
+            /** 元数据返回后再提交列表，空响应保留已有快照 */
             fun submitReports() {
                 binding.listProgressView.isVisible = false
                 binding.filterIcon.isVisible = reports.isNotEmpty()
@@ -285,7 +290,7 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportListBinding>() {
         }
     }
 
-    /** 从宿主快照获取报告所属应用的名称。 */
+    /** 从宿主快照获取报告所属应用的名称 */
     private fun appNameOfReport(report: AppErrorReportBean.SummaryBean) =
         appInfos[report.packageName to report.userId]?.name?.ifBlank { report.packageName } ?: report.packageName
 

@@ -22,6 +22,13 @@
 package com.fankes.apperrortracker.ui.activity.main
 
 import android.content.res.ColorStateList
+import android.graphics.Rect
+import android.transition.ChangeBounds
+import android.transition.Fade
+import android.transition.TransitionManager
+import android.transition.TransitionSet
+import android.view.View
+import androidx.core.view.children
 import androidx.core.view.isVisible
 import com.fankes.apperrortracker.R
 import com.fankes.apperrortracker.bean.AppFiltersBean
@@ -30,22 +37,33 @@ import com.fankes.apperrortracker.bean.enum.AppFiltersType
 import com.fankes.apperrortracker.data.AppErrorConfigData
 import com.fankes.apperrortracker.data.enum.AppErrorConfigType
 import com.fankes.apperrortracker.databinding.ActivityConfigBinding
+import com.fankes.apperrortracker.databinding.AdapterAppConfigContentBinding
 import com.fankes.apperrortracker.databinding.AdapterAppInfoBinding
-import com.fankes.apperrortracker.databinding.DiaAppConfigBinding
 import com.fankes.apperrortracker.databinding.DiaAppsFilterBinding
 import com.fankes.apperrortracker.ui.activity.base.BaseActivity
+import com.fankes.apperrortracker.ui.window.AppPopupMenu
 import com.fankes.apperrortracker.utils.factory.showDialog
 import com.fankes.apperrortracker.utils.tool.AppIconLoader
 import com.fankes.apperrortracker.utils.tool.FrameworkTool
 import com.highcapable.betterandroid.ui.component.adapter.factory.bindAdapter
 import com.highcapable.betterandroid.ui.component.adapter.recycler.factory.scrollToFirstPosition
 import com.highcapable.betterandroid.ui.extension.component.OnBackPressedCallback
+import com.highcapable.betterandroid.ui.extension.component.base.getColorCompat
+import com.highcapable.betterandroid.ui.extension.view.animate
 import com.highcapable.betterandroid.ui.extension.view.textToString
 
 class ConfigureActivity : BaseActivity<ActivityConfigBinding>() {
 
-    /** 保存应用及其显示配置，避免差分时读取已经变化的偏好值。 */
-    private data class AppConfigItem(val app: AppInfoBean, val type: AppErrorConfigType)
+    /** 保存应用及其显示配置，避免差分时读取已经变化的偏好值 */
+    private data class AppConfigItem(val app: AppInfoBean, var type: AppErrorConfigType)
+
+    private val configOptions = listOf(
+        R.string.follow_global_config to AppErrorConfigType.GLOBAL,
+        R.string.show_errors_dialog to AppErrorConfigType.DIALOG,
+        R.string.show_errors_notify to AppErrorConfigType.NOTIFY,
+        R.string.show_errors_toast to AppErrorConfigType.TOAST,
+        R.string.show_nothing to AppErrorConfigType.NOTHING
+    )
 
     /** 过滤条件 */
     private var appFilters = AppFiltersBean(type = AppFiltersType.ALL)
@@ -59,6 +77,15 @@ class ConfigureActivity : BaseActivity<ActivityConfigBinding>() {
         updateList()
     }
 
+    /** 返回时收起屏幕内的展开条目，条目不可见时直接继续返回 */
+    private val collapsePanelCallback = OnBackPressedCallback(false) {
+        val isExpandedItemVisible = binding.listView.children.any {
+            AdapterAppInfoBinding.bind(it).configContent.isVisible && it.getLocalVisibleRect(Rect())
+        }
+        updateExpandedPanel(null)
+        if (isExpandedItemVisible.not()) onBackPressedDispatcher.onBackPressed()
+    }
+
     /** 回调适配器改变 */
     private var onChanged: ((scrollToTop: Boolean) -> Unit)? = null
 
@@ -68,21 +95,25 @@ class ConfigureActivity : BaseActivity<ActivityConfigBinding>() {
     /** 当前显示的 APP 信息 */
     private val listData = ArrayList<AppInfoBean>()
 
+    /** 当前展开配置面板的应用，按包名和用户记录 */
+    private var expandedApp: Pair<String, Int>? = null
+
     /** APP 图标加载器 - 图标只在列表项显示时才加载 */
     private val iconLoader = AppIconLoader(this)
 
     override fun onCreate() {
         onBackPressedDispatcher.addCallback(this, restoreFilterCallback)
+        onBackPressedDispatcher.addCallback(this, collapsePanelCallback)
         binding.titleBackIcon.setOnClickListener { onBackPressedDispatcher.onBackPressed() }
-        binding.globalIcon.setOnClickListener {
-            showAppConfigDialog(getString(R.string.global_config), isShowGlobalConfig = false) { type ->
+        binding.globalIcon.setOnClickListener { anchor ->
+            showAppConfigMenu(anchor, isShowGlobalConfig = false, verticalOffsetDp = 16) { type ->
                 AppErrorConfigData.putAppShowingType(type)
                 FrameworkTool.refreshFrameworkPrefsData(this@ConfigureActivity)
                 onChanged?.invoke(false)
             }
         }
-        binding.batchIcon.setOnClickListener {
-            showAppConfigDialog(resources.getQuantityString(R.plurals.batch_operations_number, listData.size, listData.size), isNotSetDefaultValue = true) { type ->
+        binding.batchIcon.setOnClickListener { anchor ->
+            showAppConfigMenu(anchor, isNotSetDefaultValue = true, verticalOffsetDp = 16) { type ->
                 showDialog {
                     title = getString(R.string.notice)
                     msg = resources.getQuantityString(R.plurals.are_you_sure_apply_site_apps, listData.size, listData.size)
@@ -139,20 +170,42 @@ class ConfigureActivity : BaseActivity<ActivityConfigBinding>() {
                     val bean = item.app
                     iconLoader.load(binding.appIcon, bean.packageName, bean.userId)
                     binding.appNameText.text = bean.name
-                    binding.configTypeText.text = when (item.type) {
-                        AppErrorConfigType.GLOBAL -> getString(R.string.follow_global_config)
-                        AppErrorConfigType.DIALOG -> getString(R.string.show_errors_dialog)
-                        AppErrorConfigType.NOTIFY -> getString(R.string.show_errors_notify)
-                        AppErrorConfigType.TOAST -> getString(R.string.show_errors_toast)
-                        AppErrorConfigType.NOTHING -> getString(R.string.show_nothing)
+                    val appKey = bean.packageName to bean.userId
+                    binding.configContent.isVisible = appKey == expandedApp
+                    binding.configArrow.animate().cancel()
+                    binding.configArrow.rotation = if (appKey == expandedApp) 90f else 0f
+                    fun bindOptions() {
+                        val content = binding.configContent.tag as? AdapterAppConfigContentBinding
+                            ?: AdapterAppConfigContentBinding.inflate(layoutInflater, binding.configContent, true).also {
+                                binding.configContent.tag = it
+                            }
+                        val options = listOf(content.configGlobal, content.configDialog, content.configNotify, content.configToast, content.configNothing)
+                            .zip(configOptions)
+                        fun updateSelection() {
+                            binding.configTypeText.text = getString(configOptions.first { it.second == item.type }.first)
+                            options.forEach { (option, config) ->
+                                option.optionCheck.isVisible = item.type == config.second
+                                option.root.isSelected = item.type == config.second
+                            }
+                        }
+                        updateSelection()
+                        options.forEach { (option, config) ->
+                            val (label, type) = config
+                            option.optionText.setText(label)
+                            option.root.setOnClickListener {
+                                AppErrorConfigData.putAppShowingType(type, bean.packageName)
+                                FrameworkTool.refreshFrameworkPrefsData(this@ConfigureActivity)
+                                item.type = type
+                                updateSelection()
+                            }
+                        }
                     }
-                }
-                onItemViewClick { _, item, _ ->
-                    val bean = item.app
-                    showAppConfigDialog(bean.name, bean.packageName) { type ->
-                        AppErrorConfigData.putAppShowingType(type, bean.packageName)
-                        FrameworkTool.refreshFrameworkPrefsData(this@ConfigureActivity)
-                        onChanged?.invoke(false)
+                    binding.configTypeText.text = getString(configOptions.first { it.second == item.type }.first)
+                    if (appKey == expandedApp) bindOptions()
+                    binding.appHeader.setOnClickListener {
+                        val isExpanded = appKey != expandedApp
+                        if (isExpanded) bindOptions()
+                        updateExpandedPanel(if (isExpanded) appKey else null, if (isExpanded) binding.root else null)
                     }
                 }
             }.apply {
@@ -180,46 +233,49 @@ class ConfigureActivity : BaseActivity<ActivityConfigBinding>() {
         fetchData()
     }
 
+    private fun updateExpandedPanel(appKey: Pair<String, Int>?, expandedView: View? = null) {
+        expandedApp = appKey
+        collapsePanelCallback.isEnabled = appKey != null
+        val listView = binding.listView
+        val visibleItems = listView.children.map { AdapterAppInfoBinding.bind(it) }.toList()
+        TransitionManager.beginDelayedTransition(listView, TransitionSet().apply {
+            ordering = TransitionSet.ORDERING_TOGETHER
+            addTransition(Fade())
+            addTransition(ChangeBounds().apply {
+                visibleItems.forEach {
+                    excludeTarget(it.configContent, true)
+                    excludeChildren(it.configContent, true)
+                }
+            })
+        })
+        visibleItems.forEach {
+            val shouldExpand = it.root === expandedView
+            it.configContent.isVisible = shouldExpand
+            it.configArrow.animate { rotation(if (shouldExpand) 90f else 0f) }
+        }
+    }
+
     /**
-     * 显示应用配置对话框
-     * @param title 对话框标题
+     * 显示应用配置菜单
+     * @param anchor 锚点视图
      * @param packageName APP 包名 - 默认空 (空时使用全局配置的默认值)
-     * @param isNotSetDefaultValue 是否不设置选项的默认值 - 默认否
+     * @param isNotSetDefaultValue 是否不设置选中项 - 默认否
      * @param isShowGlobalConfig 是否显示跟随全局配置选项 - 默认是
+     * @param verticalOffsetDp 与锚点的垂直间距，单位 dp
      * @param result 回调类型结果
      */
-    private fun showAppConfigDialog(
-        title: String,
+    private fun showAppConfigMenu(
+        anchor: View,
         packageName: String = "",
         isNotSetDefaultValue: Boolean = false,
         isShowGlobalConfig: Boolean = true,
+        verticalOffsetDp: Int = 4,
         result: (AppErrorConfigType) -> Unit
     ) {
-        showDialog<DiaAppConfigBinding> {
-            this.title = title
-            binding.configItem0.isVisible = isShowGlobalConfig
-            if (isNotSetDefaultValue.not()) {
-                if (isShowGlobalConfig) binding.configItem0.isChecked =
-                    AppErrorConfigData.isAppShowingType(AppErrorConfigType.GLOBAL, packageName)
-                binding.configItem1.isChecked = AppErrorConfigData.isAppShowingType(AppErrorConfigType.DIALOG, packageName)
-                binding.configItem2.isChecked = AppErrorConfigData.isAppShowingType(AppErrorConfigType.NOTIFY, packageName)
-                binding.configItem3.isChecked = AppErrorConfigData.isAppShowingType(AppErrorConfigType.TOAST, packageName)
-                binding.configItem4.isChecked = AppErrorConfigData.isAppShowingType(AppErrorConfigType.NOTHING, packageName)
-            }
-            // 点击选项后直接保存并关闭对话框
-            mapOf(
-                binding.configItem0 to AppErrorConfigType.GLOBAL,
-                binding.configItem1 to AppErrorConfigType.DIALOG,
-                binding.configItem2 to AppErrorConfigType.NOTIFY,
-                binding.configItem3 to AppErrorConfigType.TOAST,
-                binding.configItem4 to AppErrorConfigType.NOTHING
-            ).forEach { (radio, type) ->
-                radio.setOnClickListener {
-                    cancel()
-                    result(type)
-                }
-            }
-        }
+        val items = configOptions.filter { isShowGlobalConfig || it.second != AppErrorConfigType.GLOBAL }
+        val selectedItem = if (isNotSetDefaultValue) null
+        else items.first { AppErrorConfigData.isAppShowingType(it.second, packageName) }.second
+        AppPopupMenu(this, items, selectedItem, minWidthDp = 144, onItemSelected = result).show(anchor, verticalOffsetDp = verticalOffsetDp)
     }
 
     /** 获取已安装应用快照 */
@@ -247,7 +303,7 @@ class ConfigureActivity : BaseActivity<ActivityConfigBinding>() {
     /** 按过滤条件从快照更新列表 */
     private fun updateList() {
         restoreFilterCallback.isEnabled = isFiltering
-        binding.filterIcon.imageTintList = ColorStateList.valueOf(getColor(if (isFiltering) R.color.colorGroupActive else R.color.colorTextGray))
+        binding.filterIcon.imageTintList = ColorStateList.valueOf(getColorCompat(if (isFiltering) R.color.colorGroupActive else R.color.colorTextGray))
         listData.clear()
         listData.addAll(allApps.filter { app ->
             val isNameMatched = appFilters.name.isBlank() || app.packageName.contains(appFilters.name, ignoreCase = true) ||

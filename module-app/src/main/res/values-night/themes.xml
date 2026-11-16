@@ -19,6 +19,7 @@
         <item name="chipStyle">@style/Widget.AppErrorTracker.Chip</item>
         <item name="checkboxStyle">@style/Widget.AppErrorTracker.CheckBox</item>
         <item name="radioButtonStyle">@style/Widget.AppErrorTracker.RadioButton</item>
+        <item name="popupMenuStyle">@style/Widget.AppErrorTracker.PopupMenu</item>
         <item name="android:textColorPrimary">@color/colorTextGray</item>
         <item name="android:textColorSecondary">@color/colorTextDark</item>
         <item name="materialAlertDialogTheme">@style/ThemeOverlay.AppErrorTracker.MaterialAlertDialog</item>
