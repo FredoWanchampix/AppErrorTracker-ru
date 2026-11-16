@@ -45,6 +45,7 @@
     <string name="are_you_sure_clear_error_reports">これらのエラーレポートをクリアしてよろしいですか？</string>
     <string name="error_reports_clear_success">エラーレポートをクリアしました</string>
     <string name="are_you_sure_export_error_reports">本当にこれらのエラーレポートをエクスポートしますか？パッケージングの処理には時間がかかるかもしれません。</string>
+    <string name="filter">アプリで絞り込み</string>
     <string name="view_detail">詳細を表示</string>
     <string name="export_error_reports_success">エラーレポートをエクスポートしました</string>
     <string name="export_error_reports_fail">エラーレポートのエクスポートに失敗しました</string>

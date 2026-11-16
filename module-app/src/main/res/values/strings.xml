@@ -45,6 +45,7 @@
     <string name="are_you_sure_clear_error_reports">Are you sure you want to clear these error reports?</string>
     <string name="error_reports_clear_success">Error reports cleared</string>
     <string name="are_you_sure_export_error_reports">Are you sure you want to export these error reports? The packaging process may take a while.</string>
+    <string name="filter">Filter App</string>
     <string name="view_detail">View Detail</string>
     <string name="export_error_reports_success">Error reports exported</string>
     <string name="export_error_reports_fail">Failed to export error reports</string>

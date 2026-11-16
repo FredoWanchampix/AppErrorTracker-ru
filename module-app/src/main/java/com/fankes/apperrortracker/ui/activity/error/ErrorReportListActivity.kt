@@ -211,12 +211,23 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportListBinding>() {
                 AppPopupMenu.create(this, binding.listView) { item ->
                     val bean = item.errors
                     val actions = listOf(
+                        R.string.filter to R.string.filter,
                         R.string.view_detail to R.string.view_detail,
                         R.string.app_info to R.string.app_info,
                         R.string.remove_record to R.string.remove_record
-                    ).filter { it.second != R.string.app_info || appInfos[bean.packageName to bean.userId]?.isInstalled == true }
+                    ).filter {
+                        when (it.second) {
+                            R.string.filter -> appFilters.name.equals(bean.packageName, ignoreCase = true).not()
+                            R.string.app_info -> appInfos[bean.packageName to bean.userId]?.isInstalled == true
+                            else -> true
+                        }
+                    }
                     AppPopupMenu(context, actions) { action ->
                         when (action) {
+                            R.string.filter -> {
+                                appFilters.name = bean.packageName
+                                updateList()
+                            }
                             R.string.view_detail -> ErrorReportDetailActivity.start(context = this@ErrorReportListActivity, bean.fileName)
                             R.string.app_info -> FrameworkTool.fetchAppInfos(this@ErrorReportListActivity, listOf(bean.packageName to bean.userId)) { infos ->
                                 if (isDestroyed) return@fetchAppInfos

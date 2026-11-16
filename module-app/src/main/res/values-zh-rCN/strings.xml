@@ -46,6 +46,7 @@
     <string name="are_you_sure_clear_error_reports">你确定要清空这些错误报告吗？</string>
     <string name="error_reports_clear_success">错误报告已清空</string>
     <string name="are_you_sure_export_error_reports">你确定要导出这些错误报告吗？打包过程可能会花费一点时间。</string>
+    <string name="filter">过滤应用</string>
     <string name="view_detail">查看详情</string>
     <string name="export_error_reports_success">已导出错误报告</string>
     <string name="export_error_reports_fail">导出错误报告失败</string>
