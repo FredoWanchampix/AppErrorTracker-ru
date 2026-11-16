@@ -113,14 +113,6 @@
         android:layout_height="match_parent"
         android:layout_marginTop="10dp">
 
-        <com.google.android.material.progressindicator.CircularProgressIndicator
-            android:id="@+id/list_progress_view"
-            android:layout_width="50dp"
-            android:layout_height="50dp"
-            android:layout_gravity="center"
-            android:indeterminate="true"
-            app:trackCornerRadius="10dp" />
-
         <TextView
             android:id="@+id/list_no_data_view"
             android:layout_width="wrap_content"
@@ -133,15 +125,21 @@
             android:textSize="17sp"
             android:visibility="gone" />
 
-        <androidx.recyclerview.widget.RecyclerView
-            android:id="@+id/list_view"
+        <androidx.swiperefreshlayout.widget.SwipeRefreshLayout
+            android:id="@+id/swipe_refresh_layout"
             android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:fadingEdgeLength="10dp"
-            android:paddingLeft="15dp"
-            android:paddingRight="15dp"
-            android:paddingBottom="5dp"
-            android:requiresFadingEdge="vertical"
-            android:scrollbars="none" />
+            android:layout_height="match_parent">
+
+            <androidx.recyclerview.widget.RecyclerView
+                android:id="@+id/list_view"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:fadingEdgeLength="10dp"
+                android:paddingLeft="15dp"
+                android:paddingRight="15dp"
+                android:paddingBottom="5dp"
+                android:requiresFadingEdge="vertical"
+                android:scrollbars="none" />
+        </androidx.swiperefreshlayout.widget.SwipeRefreshLayout>
     </FrameLayout>
 </LinearLayout>

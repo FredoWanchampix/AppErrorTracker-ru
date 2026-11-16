@@ -171,8 +171,11 @@ class ConfigureActivity : BaseActivity<ActivityConfigBinding>() {
     /** 回调适配器改变 */
     private var onChanged: ((scrollToTop: Boolean) -> Unit)? = null
 
-    /** 已安装的 APP 信息快照 - 进入页面时获取一次，之后的过滤都在快照上进行 */
+    /** 已安装的 APP 信息快照 - 进入页面或下拉刷新时获取，过滤都在快照上进行 */
     private val allApps = ArrayList<AppInfoBean>()
+
+    /** 当前列表刷新请求，忽略较早返回的数据 */
+    private var refreshRequestId = 0
 
     /** 当前显示的 APP 信息 */
     private val listData = ArrayList<AppInfoBean>()
@@ -187,6 +190,7 @@ class ConfigureActivity : BaseActivity<ActivityConfigBinding>() {
         onBackPressedDispatcher.addCallback(this, restoreFilterCallback)
         onBackPressedDispatcher.addCallback(this, collapsePanelCallback)
         binding.titleBackIcon.setOnClickListener { onBackPressedDispatcher.onBackPressed() }
+        binding.swipeRefreshLayout.setOnRefreshListener { fetchData() }
         binding.globalIcon.setOnClickListener { anchor ->
             showAppConfigMenu(anchor, isShowGlobalConfig = false, verticalOffsetDp = 16) { type ->
                 AppErrorConfigData.putAppShowingType(type)
@@ -354,11 +358,11 @@ class ConfigureActivity : BaseActivity<ActivityConfigBinding>() {
 
     /** 获取已安装应用快照 */
     private fun fetchData() {
-        binding.listProgressView.isVisible = true
-        binding.titleCountText.text = getString(R.string.loading)
+        val requestId = ++refreshRequestId
+        binding.swipeRefreshLayout.isRefreshing = true
         FrameworkTool.fetchAppListData(context = this, AppFiltersBean(type = AppFiltersType.ALL)) {
-            if (isDestroyed) return@fetchAppListData
-            binding.listProgressView.isVisible = false
+            if (isDestroyed || requestId != refreshRequestId) return@fetchAppListData
+            binding.swipeRefreshLayout.isRefreshing = false
             if (it != null) {
                 allApps.clear()
                 allApps.addAll(it)

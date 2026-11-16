@@ -61,6 +61,7 @@ class MutedAppsActivity : BaseActivity<ActivityMutedAppsBinding>() {
 
     override fun onCreate() {
         binding.titleBackIcon.setOnClickListener { onBackPressed() }
+        binding.swipeRefreshLayout.setOnRefreshListener { refreshData() }
         binding.unmuteAllIcon.setOnClickListener {
             showDialog {
                 title = getString(R.string.notice)
@@ -98,16 +99,20 @@ class MutedAppsActivity : BaseActivity<ActivityMutedAppsBinding>() {
     /** 更新列表数据 */
     private fun refreshData() {
         val requestId = ++refreshRequestId
+        binding.swipeRefreshLayout.isRefreshing = true
         FrameworkTool.fetchMutedErrorAppsData(context = this) { apps ->
             if (isDestroyed || requestId != refreshRequestId) return@fetchMutedErrorAppsData
-            if (apps == null) return@fetchMutedErrorAppsData
+            if (apps == null) {
+                binding.swipeRefreshLayout.isRefreshing = false
+                return@fetchMutedErrorAppsData
+            }
             /** 元数据返回后再提交列表，空响应保留已有快照 */
             fun submitApps() {
+                binding.swipeRefreshLayout.isRefreshing = false
                 listData.clear()
                 listData.addAll(apps)
                 onChanged?.invoke()
                 binding.unmuteAllIcon.isVisible = listData.isNotEmpty()
-                binding.listView.isVisible = listData.isNotEmpty()
                 binding.listNoDataView.isVisible = listData.isEmpty()
             }
             val packages = apps.map { it.packageName to userId }.distinct()

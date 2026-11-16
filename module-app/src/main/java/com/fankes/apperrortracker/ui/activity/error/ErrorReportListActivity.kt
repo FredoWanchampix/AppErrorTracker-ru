@@ -117,6 +117,7 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportListBinding>() {
     override fun onCreate() {
         onBackPressedDispatcher.addCallback(this, restoreViewCallback)
         binding.titleBackIcon.setOnClickListener { onBackPressedDispatcher.onBackPressed() }
+        binding.swipeRefreshLayout.setOnRefreshListener { refreshData() }
         binding.groupModeIcon.setOnClickListener { setGroupMode(isGroupMode.not()) }
         binding.filterIcon.setOnClickListener {
             showDialog<DiaAppsFilterBinding> {
@@ -237,16 +238,17 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportListBinding>() {
     /** 更新列表数据 */
     private fun refreshData() {
         val requestId = ++refreshRequestId
+        binding.swipeRefreshLayout.isRefreshing = true
         FrameworkTool.fetchAppErrorReportsData(context = this) { reports ->
             if (isDestroyed || requestId != refreshRequestId) return@fetchAppErrorReportsData
             if (reports == null) {
-                binding.listProgressView.isVisible = false
+                binding.swipeRefreshLayout.isRefreshing = false
                 updateList()
                 return@fetchAppErrorReportsData
             }
             /** 元数据返回后再提交列表，空响应保留已有快照 */
             fun submitReports() {
-                binding.listProgressView.isVisible = false
+                binding.swipeRefreshLayout.isRefreshing = false
                 binding.filterIcon.isVisible = reports.isNotEmpty()
                 listData.clear()
                 listData.addAll(reports)
