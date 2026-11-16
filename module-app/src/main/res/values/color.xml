@@ -11,6 +11,7 @@
     <color name="colorTextGray">#FF323B42</color>
     <color name="colorChipContent">@color/colorPrimaryAccent</color>
     <color name="colorCard">#FFFFFFFF</color>
+    <color name="colorSwipeRefreshBackground">@color/colorCard</color>
     <color name="colorCardButton">#FFF2F2F2</color>
     <color name="colorStatusActive">#FF36D167</color>
     <color name="colorStatusActiveContainer">#FFDFFAE4</color>
