@@ -32,6 +32,7 @@ import com.fankes.apperrortracker.databinding.ActivityLoggerBinding
 import com.fankes.apperrortracker.databinding.AdapterLoggerBinding
 import com.fankes.apperrortracker.databinding.DiaLoggerFilterBinding
 import com.fankes.apperrortracker.ui.activity.base.BaseActivity
+import com.fankes.apperrortracker.ui.widget.VerticalFastScroller
 import com.fankes.apperrortracker.ui.window.AppPopupMenu
 import com.fankes.apperrortracker.utils.factory.copyToClipboard
 import com.fankes.apperrortracker.utils.factory.showDialog
@@ -94,6 +95,11 @@ class LoggerActivity : BaseActivity<ActivityLoggerBinding>() {
         onBackPressedDispatcher.addCallback(this, restoreFilterCallback)
         binding.titleBackIcon.setOnClickListener { onBackPressedDispatcher.onBackPressed() }
         binding.swipeRefreshLayout.setOnRefreshListener { refreshData() }
+        VerticalFastScroller(
+            recyclerView = binding.listView,
+            thumbDrawableRes = R.drawable.fast_scroll_vertical_thumb,
+            trackDrawableRes = R.drawable.fast_scroll_vertical_track
+        )
         binding.filterIcon.setOnClickListener {
             showDialog<DiaLoggerFilterBinding> {
                 title = getString(R.string.filter_by_condition)

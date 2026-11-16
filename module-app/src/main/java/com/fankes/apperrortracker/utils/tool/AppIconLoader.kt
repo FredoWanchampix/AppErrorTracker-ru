@@ -28,6 +28,7 @@ import android.os.Looper
 import android.util.LruCache
 import android.widget.ImageView
 import androidx.core.graphics.drawable.toDrawable
+import androidx.recyclerview.widget.RecyclerView
 import com.fankes.apperrortracker.utils.factory.currentUserId
 import com.highcapable.betterandroid.ui.extension.graphics.decodeToBitmapOrNull
 import java.lang.ref.WeakReference
@@ -55,10 +56,14 @@ class AppIconLoader(private val context: Context) {
     private val cache = LruCache<Pair<String, Int>, Drawable>(CACHE_SIZE)
     private val pending = mutableMapOf<Pair<String, Int>, MutableList<WeakReference<ImageView>>>()
     private val queue = ArrayDeque<Pair<String, Int>>()
+    private val deferredIcons = mutableMapOf<Pair<String, Int>, Drawable?>()
     private val executor = Executors.newFixedThreadPool(MAX_LOADING)
     private val handler = Handler(Looper.getMainLooper())
     private var loading = 0
     private var released = false
+    private var paused = false
+    private var scrolling = false
+    private var fastScrolling = false
 
     /**
      * 为控件设置 APP 图标，相同应用的并发请求共用一次加载
@@ -82,9 +87,60 @@ class AppIconLoader(private val context: Context) {
         loadNext()
     }
 
+    /**
+     * 按列表滚动状态暂停加载，停止滚动后恢复
+     * @param recyclerView 目标列表
+     */
+    fun bindScrollState(recyclerView: RecyclerView) {
+        recyclerView.addOnScrollListener(object : RecyclerView.OnScrollListener() {
+            override fun onScrollStateChanged(recyclerView: RecyclerView, newState: Int) {
+                scrolling = newState != RecyclerView.SCROLL_STATE_IDLE
+                setPaused(scrolling || fastScrolling)
+            }
+        })
+    }
+
+    /**
+     * 更新快速滚动条拖动状态，与普通滚动共同控制加载
+     * @param isDragging 是否仍按住滑块
+     */
+    fun setFastScrolling(isDragging: Boolean) {
+        fastScrolling = isDragging
+        setPaused(scrolling || fastScrolling)
+    }
+
+    private fun setPaused(isPaused: Boolean) {
+        if (released || paused == isPaused) return
+        paused = isPaused
+        if (paused) return
+        pending.entries.removeAll { (key, references) ->
+            references.removeAll { reference ->
+                val view = reference.get()
+                view == null || view.tag != key
+            }
+            references.isEmpty()
+        }
+        deferredIcons.forEach { (key, icon) -> bindIcon(key, icon) }
+        deferredIcons.clear()
+        queue.removeAll { it !in pending }
+        loadNext()
+    }
+
+    private fun bindIcon(key: Pair<String, Int>, icon: Drawable?) {
+        pending.remove(key)?.forEach { reference ->
+            reference.get()?.takeIf { it.tag == key }?.setImageDrawable(icon ?: defaultIcon)
+        }
+    }
+
     private fun loadNext() {
-        while (!released && loading < MAX_LOADING && queue.isNotEmpty()) {
+        while (!released && !paused && loading < MAX_LOADING && queue.isNotEmpty()) {
             val key = queue.removeFirst()
+            val references = pending[key] ?: continue
+            references.removeAll { it.get()?.tag != key }
+            if (references.isEmpty()) {
+                pending.remove(key)
+                continue
+            }
             loading++
             FrameworkTool.fetchAppIcon(context, key.first, key.second) { bytes ->
                 if (released) return@fetchAppIcon
@@ -95,9 +151,8 @@ class AppIconLoader(private val context: Context) {
                         if (released) return@post
                         loading--
                         if (icon != null) cache.put(key, icon)
-                        pending.remove(key)?.forEach { reference ->
-                            reference.get()?.takeIf { it.tag == key }?.setImageDrawable(icon ?: defaultIcon)
-                        }
+                        if (paused) deferredIcons[key] = icon
+                        else bindIcon(key, icon)
                         loadNext()
                     }
                 }
@@ -110,6 +165,7 @@ class AppIconLoader(private val context: Context) {
         released = true
         queue.clear()
         pending.clear()
+        deferredIcons.clear()
         cache.evictAll()
         executor.shutdownNow()
     }

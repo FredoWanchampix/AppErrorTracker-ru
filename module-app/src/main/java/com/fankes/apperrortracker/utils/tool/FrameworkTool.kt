@@ -39,6 +39,7 @@ import com.highcapable.yukihookapi.hook.factory.systemDataChannel
 import com.highcapable.yukihookapi.hook.log.YLog
 import com.highcapable.yukihookapi.hook.param.PackageParam
 import com.highcapable.yukihookapi.hook.xposed.channel.data.ChannelData
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -407,14 +408,14 @@ object FrameworkTool {
      */
     fun checkingActivated(context: Context, result: (Boolean) -> Unit) =
         request(context, "checkVersionMatch", { result(it == true) }) { receive ->
-            context.systemDataChannel().checkVersionMatch(result = receive)
+            context.applicationContext.systemDataChannel().checkVersionMatch(result = receive)
         }
 
     /**
      * 通知系统框架刷新存储的数据
      * @param context 实例
      */
-    fun refreshFrameworkPrefsData(context: Context) = context.systemDataChannel().put(CALL_REFRESH_HOST_PREFS_DATA)
+    fun refreshFrameworkPrefsData(context: Context) = context.applicationContext.systemDataChannel().put(CALL_REFRESH_HOST_PREFS_DATA)
 
     /**
      * 使用系统框架打开 [packageName]
@@ -423,7 +424,7 @@ object FrameworkTool {
      * @param userId APP 用户 ID
      */
     fun openAppUsedFramework(context: Context, packageName: String, userId: Int) =
-        context.systemDataChannel().put(CALL_OPEN_SPECIFY_APP, Pair(packageName, userId))
+        context.applicationContext.systemDataChannel().put(CALL_OPEN_SPECIFY_APP, Pair(packageName, userId))
 
     /**
      * 获取指定 APP 异常信息
@@ -433,7 +434,7 @@ object FrameworkTool {
      */
     fun fetchAppErrorReportData(context: Context, pid: Int, result: (AppErrorReportBean?) -> Unit) =
         request(context, CALL_APP_ERROR_REPORT_DATA_GET_RESULT.key, result) { receive ->
-            context.systemDataChannel().with {
+            context.applicationContext.systemDataChannel().with {
                 wait(CALL_APP_ERROR_REPORT_DATA_GET_RESULT, result = receive)
                 put(CALL_APP_ERROR_REPORT_DATA_GET, pid)
             }
@@ -448,7 +449,7 @@ object FrameworkTool {
      */
     fun fetchAppErrorReportsData(context: Context, result: (ArrayList<AppErrorReportBean.SummaryBean>?) -> Unit) =
         request(context, CALL_APP_ERROR_REPORTS_DATA_GET_RESULT.key, result) { receive ->
-            context.systemDataChannel().with {
+            context.applicationContext.systemDataChannel().with {
                 wait(CALL_APP_ERROR_REPORTS_DATA_GET_RESULT, result = receive)
                 put(CALL_APP_ERROR_REPORTS_DATA_GET)
             }
@@ -464,7 +465,7 @@ object FrameworkTool {
      */
     fun fetchAppErrorReportsDetail(context: Context, fileNames: List<String>, result: (ArrayList<AppErrorReportBean>?) -> Unit) =
         request(context, CALL_APP_ERROR_REPORTS_DETAIL_GET_RESULT.key, result) { receive ->
-            context.systemDataChannel().with {
+            context.applicationContext.systemDataChannel().with {
                 wait(CALL_APP_ERROR_REPORTS_DETAIL_GET_RESULT, result = receive)
                 put(CALL_APP_ERROR_REPORTS_DETAIL_GET, ArrayList(fileNames))
             }
@@ -479,7 +480,7 @@ object FrameworkTool {
      */
     fun fetchAppErrorCount(context: Context, result: (Int?) -> Unit) =
         request(context, CALL_APP_ERROR_REPORTS_COUNT_GET_RESULT.key, result) { receive ->
-            context.systemDataChannel().with {
+            context.applicationContext.systemDataChannel().with {
                 wait(CALL_APP_ERROR_REPORTS_COUNT_GET_RESULT, result = receive)
                 put(CALL_APP_ERROR_REPORTS_COUNT_GET)
             }
@@ -495,7 +496,7 @@ object FrameworkTool {
      */
     fun removeAppErrorReportsData(context: Context, fileNames: List<String>, callback: (Boolean) -> Unit) =
         request(context, CALL_APP_ERROR_REPORTS_DATA_REMOVE_RESULT, { callback(it != null) }) { receive ->
-            context.systemDataChannel().with {
+            context.applicationContext.systemDataChannel().with {
                 wait(CALL_APP_ERROR_REPORTS_DATA_REMOVE_RESULT) { receive(Unit) }
                 put(CALL_APP_ERROR_REPORTS_DATA_REMOVE, ArrayList(fileNames))
             }
@@ -508,7 +509,7 @@ object FrameworkTool {
      */
     fun clearAppErrorReportsData(context: Context, callback: (Boolean) -> Unit) =
         request(context, CALL_APP_ERROR_REPORTS_DATA_CLEAR_RESULT, { callback(it != null) }) { receive ->
-            context.systemDataChannel().with {
+            context.applicationContext.systemDataChannel().with {
                 wait(CALL_APP_ERROR_REPORTS_DATA_CLEAR_RESULT) { receive(Unit) }
                 put(CALL_APP_ERROR_REPORTS_DATA_CLEAR)
             }
@@ -522,7 +523,7 @@ object FrameworkTool {
      */
     fun mutedErrorsIfUnlock(context: Context, packageName: String, callback: (Boolean) -> Unit) =
         request(context, CALL_MUTED_ERRORS_IF_UNLOCK_RESULT, { callback(it != null) }) { receive ->
-            context.systemDataChannel().with {
+            context.applicationContext.systemDataChannel().with {
                 wait(CALL_MUTED_ERRORS_IF_UNLOCK_RESULT) { receive(Unit) }
                 put(CALL_MUTED_ERRORS_IF_UNLOCK, packageName)
             }
@@ -536,7 +537,7 @@ object FrameworkTool {
      */
     fun mutedErrorsIfRestart(context: Context, packageName: String, callback: (Boolean) -> Unit) =
         request(context, CALL_MUTED_ERRORS_IF_RESTART_RESULT, { callback(it != null) }) { receive ->
-            context.systemDataChannel().with {
+            context.applicationContext.systemDataChannel().with {
                 wait(CALL_MUTED_ERRORS_IF_RESTART_RESULT) { receive(Unit) }
                 put(CALL_MUTED_ERRORS_IF_RESTART, packageName)
             }
@@ -549,7 +550,7 @@ object FrameworkTool {
      */
     fun fetchMutedErrorAppsData(context: Context, result: (ArrayList<MutedAppBean>?) -> Unit) =
         request(context, CALL_MUTED_ERRORS_APP_DATA_GET_RESULT.key, result) { receive ->
-            context.systemDataChannel().with {
+            context.applicationContext.systemDataChannel().with {
                 wait(CALL_MUTED_ERRORS_APP_DATA_GET_RESULT, result = receive)
                 put(CALL_MUTED_ERRORS_APP_DATA_GET)
             }
@@ -563,7 +564,7 @@ object FrameworkTool {
      */
     fun unmuteErrorApp(context: Context, mutedErrorApp: MutedAppBean, callback: (Boolean) -> Unit) =
         request(context, CALL_UNMUTE_ERRORS_APP_DATA_RESULT, { callback(it != null) }) { receive ->
-            context.systemDataChannel().with {
+            context.applicationContext.systemDataChannel().with {
                 wait(CALL_UNMUTE_ERRORS_APP_DATA_RESULT) { receive(Unit) }
                 put(CALL_UNMUTE_ERRORS_APP_DATA, mutedErrorApp)
             }
@@ -576,7 +577,7 @@ object FrameworkTool {
      */
     fun fetchMutedErrorAppsCount(context: Context, result: (Int?) -> Unit) =
         request(context, CALL_MUTED_ERRORS_APPS_COUNT_GET_RESULT.key, result) { receive ->
-            context.systemDataChannel().with {
+            context.applicationContext.systemDataChannel().with {
                 wait(CALL_MUTED_ERRORS_APPS_COUNT_GET_RESULT, result = receive)
                 put(CALL_MUTED_ERRORS_APPS_COUNT_GET)
             }
@@ -589,7 +590,7 @@ object FrameworkTool {
      */
     fun unmuteAllErrorApps(context: Context, callback: (Boolean) -> Unit) =
         request(context, CALL_UNMUTE_ALL_ERRORS_APPS_DATA_RESULT, { callback(it != null) }) { receive ->
-            context.systemDataChannel().with {
+            context.applicationContext.systemDataChannel().with {
                 wait(CALL_UNMUTE_ALL_ERRORS_APPS_DATA_RESULT) { receive(Unit) }
                 put(CALL_UNMUTE_ALL_ERRORS_APPS_DATA)
             }
@@ -603,7 +604,7 @@ object FrameworkTool {
      */
     fun fetchAppListData(context: Context, appFilters: AppFiltersBean, result: (ArrayList<AppInfoBean>?) -> Unit) =
         request(context, CALL_APP_LIST_DATA_GET_RESULT.key, result) { receive ->
-            context.systemDataChannel().with {
+            context.applicationContext.systemDataChannel().with {
                 wait(CALL_APP_LIST_DATA_GET_RESULT, result = receive)
                 put(CALL_APP_LIST_DATA_GET, appFilters.copy(userId = currentUserId))
             }
@@ -629,7 +630,7 @@ object FrameworkTool {
                 }
             }, onFinish = { appInfoCallbacks.remove(requestId) }, isConcurrent = true) { receive ->
                 appInfoCallbacks[requestId] = receive
-                context.systemDataChannel().with {
+                context.applicationContext.systemDataChannel().with {
                     wait(CALL_APP_INFOS_RESULT) { (id, data) -> appInfoCallbacks.remove(id)?.invoke(data) }
                     put(CALL_APP_INFOS_GET, requestId to ArrayList(batches[index]))
                 }
@@ -650,9 +651,12 @@ object FrameworkTool {
         request(context, CALL_APP_ICON_RESULT.key, { result(it?.second) },
             onFinish = { appIconCallbacks.remove(requestId) }, isConcurrent = true) { receive ->
             appIconCallbacks[requestId] = { receive(requestId to it) }
-            context.systemDataChannel().with {
-                wait(CALL_APP_ICON_RESULT) { (id, data) -> appIconCallbacks.remove(id)?.invoke(data) }
-                put(CALL_APP_ICON_GET, requestId to (packageName to userId))
+            // Application 监听不需要在每次图标回包时同步查询前台任务
+            val channel = context.applicationContext.systemDataChannel()
+            channel.wait(CALL_APP_ICON_RESULT) { (id, data) -> appIconCallbacks.remove(id)?.invoke(data) }
+            // 广播发送包含同步 Binder 调用，不能阻塞滑动和触摸处理
+            context.requireLifecycleOwner().launch(Dispatchers.IO) {
+                channel.put(CALL_APP_ICON_GET, requestId to (packageName to userId))
             }
         }
     }
@@ -667,7 +671,7 @@ object FrameworkTool {
      */
     fun fetchDebugLogData(context: Context, limit: Int, result: (ArrayList<DebugLogBean>?) -> Unit) =
         request(context, CALL_DEBUG_LOG_DATA_GET_RESULT.key, result) { receive ->
-            context.systemDataChannel().with {
+            context.applicationContext.systemDataChannel().with {
                 wait(CALL_DEBUG_LOG_DATA_GET_RESULT, result = receive)
                 put(CALL_DEBUG_LOG_DATA_GET, limit)
             }
@@ -680,7 +684,7 @@ object FrameworkTool {
      */
     fun clearDebugLogData(context: Context, callback: (Boolean) -> Unit) =
         request(context, CALL_DEBUG_LOG_DATA_CLEAR_RESULT, { callback(it != null) }) { receive ->
-            context.systemDataChannel().with {
+            context.applicationContext.systemDataChannel().with {
                 wait(CALL_DEBUG_LOG_DATA_CLEAR_RESULT) { receive(Unit) }
                 put(CALL_DEBUG_LOG_DATA_CLEAR)
             }

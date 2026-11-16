@@ -30,6 +30,7 @@ import com.fankes.apperrortracker.bean.MutedAppBean
 import com.fankes.apperrortracker.databinding.ActivityMutedAppsBinding
 import com.fankes.apperrortracker.databinding.AdapterMutedAppsBinding
 import com.fankes.apperrortracker.ui.activity.base.BaseActivity
+import com.fankes.apperrortracker.ui.widget.VerticalFastScroller
 import com.fankes.apperrortracker.utils.factory.currentUserId
 import com.fankes.apperrortracker.utils.factory.showDialog
 import com.fankes.apperrortracker.utils.tool.AppIconLoader
@@ -62,6 +63,13 @@ class MutedAppsActivity : BaseActivity<ActivityMutedAppsBinding>() {
     override fun onCreate() {
         binding.titleBackIcon.setOnClickListener { onBackPressed() }
         binding.swipeRefreshLayout.setOnRefreshListener { refreshData() }
+        iconLoader.bindScrollState(binding.listView)
+        VerticalFastScroller(
+            recyclerView = binding.listView,
+            thumbDrawableRes = R.drawable.fast_scroll_vertical_thumb,
+            trackDrawableRes = R.drawable.fast_scroll_vertical_track,
+            onDraggingChanged = iconLoader::setFastScrolling
+        )
         binding.unmuteAllIcon.setOnClickListener {
             showDialog {
                 title = getString(R.string.notice)

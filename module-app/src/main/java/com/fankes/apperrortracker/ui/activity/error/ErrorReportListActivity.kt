@@ -35,6 +35,7 @@ import com.fankes.apperrortracker.databinding.ActivityErrorReportListBinding
 import com.fankes.apperrortracker.databinding.AdapterErrorReportListBinding
 import com.fankes.apperrortracker.databinding.DiaAppsFilterBinding
 import com.fankes.apperrortracker.ui.activity.base.BaseActivity
+import com.fankes.apperrortracker.ui.widget.VerticalFastScroller
 import com.fankes.apperrortracker.ui.window.AppPopupMenu
 import com.fankes.apperrortracker.utils.factory.openSelfSetting
 import com.fankes.apperrortracker.utils.factory.showDialog
@@ -118,6 +119,13 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportListBinding>() {
         onBackPressedDispatcher.addCallback(this, restoreViewCallback)
         binding.titleBackIcon.setOnClickListener { onBackPressedDispatcher.onBackPressed() }
         binding.swipeRefreshLayout.setOnRefreshListener { refreshData() }
+        iconLoader.bindScrollState(binding.listView)
+        VerticalFastScroller(
+            recyclerView = binding.listView,
+            thumbDrawableRes = R.drawable.fast_scroll_vertical_thumb,
+            trackDrawableRes = R.drawable.fast_scroll_vertical_track,
+            onDraggingChanged = iconLoader::setFastScrolling
+        )
         binding.groupModeIcon.setOnClickListener { setGroupMode(isGroupMode.not()) }
         binding.filterIcon.setOnClickListener {
             showDialog<DiaAppsFilterBinding> {

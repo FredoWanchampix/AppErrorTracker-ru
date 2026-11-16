@@ -41,6 +41,7 @@ import com.fankes.apperrortracker.databinding.AdapterAppConfigContentBinding
 import com.fankes.apperrortracker.databinding.AdapterAppInfoBinding
 import com.fankes.apperrortracker.databinding.DiaAppsFilterBinding
 import com.fankes.apperrortracker.ui.activity.base.BaseActivity
+import com.fankes.apperrortracker.ui.widget.VerticalFastScroller
 import com.fankes.apperrortracker.ui.window.AppPopupMenu
 import com.fankes.apperrortracker.utils.factory.showDialog
 import com.fankes.apperrortracker.utils.tool.AppIconLoader
@@ -191,6 +192,13 @@ class ConfigureActivity : BaseActivity<ActivityConfigBinding>() {
         onBackPressedDispatcher.addCallback(this, collapsePanelCallback)
         binding.titleBackIcon.setOnClickListener { onBackPressedDispatcher.onBackPressed() }
         binding.swipeRefreshLayout.setOnRefreshListener { fetchData() }
+        iconLoader.bindScrollState(binding.listView)
+        VerticalFastScroller(
+            recyclerView = binding.listView,
+            thumbDrawableRes = R.drawable.fast_scroll_vertical_thumb,
+            trackDrawableRes = R.drawable.fast_scroll_vertical_track,
+            onDraggingChanged = iconLoader::setFastScrolling
+        )
         binding.globalIcon.setOnClickListener { anchor ->
             showAppConfigMenu(anchor, isShowGlobalConfig = false, verticalOffsetDp = 16) { type ->
                 AppErrorConfigData.putAppShowingType(type)
