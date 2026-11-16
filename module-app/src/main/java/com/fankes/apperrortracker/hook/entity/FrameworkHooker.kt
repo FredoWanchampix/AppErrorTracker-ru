@@ -24,14 +24,14 @@
 package com.fankes.apperrortracker.hook.entity
 
 import android.app.ApplicationErrorReport
-import android.app.Dialog
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.ApplicationInfo
 import android.graphics.Bitmap
-import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.os.Message
 import android.os.SystemClock
 import android.os.UserHandle
@@ -50,8 +50,6 @@ import com.fankes.apperrortracker.data.AppErrorRecordData
 import com.fankes.apperrortracker.data.ConfigData
 import com.fankes.apperrortracker.data.DebugLogRecordData
 import com.fankes.apperrortracker.data.enum.AppErrorConfigType
-import com.fankes.apperrortracker.hook.entity.FrameworkHooker.AppErrorDialog_DataClass
-import com.fankes.apperrortracker.hook.entity.FrameworkHooker.ProcessRecordClass
 import com.fankes.apperrortracker.ui.activity.error.ErrorDisplayActivity
 import com.fankes.apperrortracker.ui.activity.error.ErrorReportDetailActivity
 import com.fankes.apperrortracker.utils.factory.appIconOf
@@ -68,7 +66,6 @@ import com.highcapable.betterandroid.system.extension.component.clipboardManager
 import com.highcapable.betterandroid.system.extension.component.copy
 import com.highcapable.betterandroid.system.extension.component.getInstalledPackagesOrNull
 import com.highcapable.betterandroid.system.extension.component.getPackageInfoOrNull
-import com.highcapable.betterandroid.system.extension.utils.AndroidVersion
 import com.highcapable.betterandroid.ui.component.notification.factory.NotificationAction
 import com.highcapable.betterandroid.ui.component.notification.factory.notificationManager
 import com.highcapable.betterandroid.ui.extension.component.base.getDrawableCompat
@@ -81,6 +78,7 @@ import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
 import com.highcapable.yukihookapi.hook.log.YLog
 import java.io.ByteArrayOutputStream
 import java.util.Collections
+import java.util.WeakHashMap
 
 object FrameworkHooker : YukiBaseHooker() {
 
@@ -109,19 +107,13 @@ object FrameworkHooker : YukiBaseHooker() {
     private val AppErrorDialog_DataClass by lazyClass($$"com.android.server.am.AppErrorDialog$Data")
     private val ProcessRecordClass by lazyClass("com.android.server.am.ProcessRecord")
     private val WindowProcessControllerClass by lazyClass("com.android.server.wm.WindowProcessController")
-    private val ActivityManagerServiceClass by lazyClassOrNull("com.android.server.am.ActivityManagerService")
-    private val ActivityTaskManagerService_LocalServiceClass by lazyClassOrNull($$"com.android.server.wm.ActivityTaskManagerService$LocalService")
+    private val ActivityRecordClass by lazyClass("com.android.server.am.ActivityRecord")
+    private val AppErrorResultClass by lazyClass("com.android.server.am.AppErrorResult")
 
     private val PackageListClass by lazyClassOrNull(
         VariousClass(
             $$"com.android.server.am.ProcessRecord$PackageList",
             "com.android.server.am.PackageList"
-        )
-    )
-    private val ErrorDialogControllerClass by lazyClassOrNull(
-        VariousClass(
-            $$"com.android.server.am.ProcessRecord$ErrorDialogController",
-            "com.android.server.am.ErrorDialogController"
         )
     )
 
@@ -131,22 +123,23 @@ object FrameworkHooker : YukiBaseHooker() {
     /** 已忽略错误的 APP 数组 - 直到重新启动 */
     private var mutedErrorsIfRestartApps = mutableSetOf<String>()
 
-    /** 崩溃时处于前台的进程 pid 数组 */
-    private val foregroundCrashPids = Collections.synchronizedSet(mutableSetOf<Int>())
+    /** 系统清理进程前的崩溃快照，未进入展示流程的进程可随系统回收 */
+    private val crashingProcesses = Collections.synchronizedMap(WeakHashMap<Any, AppErrorProcessData>())
+
+    private val mainHandler by lazy { Handler(Looper.getMainLooper()) }
 
     /**
      * APP 进程异常数据定义类
      * @param proc [ProcessRecordClass] 实例
-     * @param resultData [AppErrorDialog_DataClass] 实例 - 默认空
      */
-    private class AppErrorProcessData(proc: Any?, resultData: Any? = null) {
+    private class AppErrorProcessData(proc: Any) {
 
         /**
-         * 获取当前包列表实例
-         * @return [Any] or null
+         * 获取当前包列表数组大小
+         * @return [Int]
          */
-        private val pkgList by lazy {
-            ProcessRecordClass.resolve().optional(silent = true)
+        private val pkgListSize = run {
+            val pkgList = ProcessRecordClass.resolve().optional(silent = true)
                 .firstMethodOrNull {
                     name = "getPkgList"
                     emptyParameters()
@@ -155,28 +148,19 @@ object FrameworkHooker : YukiBaseHooker() {
                     .firstFieldOrNull {
                         name { it.endsWith("pkgList", true) }
                     }?.of(proc)?.get()
-        }
-
-        /**
-         * 获取当前包列表数组大小
-         * @return [Int]
-         */
-        private val pkgListSize by lazy {
-            PackageListClass?.resolve()?.optional(silent = true)
+            if (pkgList is ArrayMap<*, *>) pkgList.size
+            else PackageListClass?.resolve()?.optional(silent = true)
                 ?.firstMethodOrNull {
                     name = "size"
                     emptyParameters()
-                }?.of(pkgList)?.invoke()
-                ?: ProcessRecordClass.resolve().optional(silent = true)
-                    .firstFieldOrNull { name = "pkgList" }
-                    ?.of(proc)?.get<ArrayMap<*, *>>()?.size ?: -1
+                }?.of(pkgList)?.invoke<Int>() ?: -1
         }
 
         /**
          * 获取当前 pid 信息
          * @return [Int]
          */
-        val pid by lazy {
+        val pid = run {
             ProcessRecordClass.resolve().optional()
                 .firstFieldOrNull {
                     name { it == "mPid" || it == "pid" }
@@ -188,7 +172,7 @@ object FrameworkHooker : YukiBaseHooker() {
          * 获取当前用户 ID 信息
          * @return [Int]
          */
-        val userId by lazy {
+        val userId = run {
             ProcessRecordClass.resolve().optional()
                 .firstFieldOrNull {
                     name = "userId"
@@ -201,7 +185,7 @@ object FrameworkHooker : YukiBaseHooker() {
          * 获取当前 APP 信息
          * @return [ApplicationInfo] or null
          */
-        val appInfo by lazy {
+        val appInfo = run {
             ProcessRecordClass.resolve().optional()
                 .firstFieldOrNull {
                     name = "info"
@@ -214,7 +198,7 @@ object FrameworkHooker : YukiBaseHooker() {
          * 获取当前进程名称
          * @return [String]
          */
-        val processName by lazy {
+        val processName = run {
             ProcessRecordClass.resolve().optional()
                 .firstFieldOrNull {
                     name = "processName"
@@ -244,34 +228,32 @@ object FrameworkHooker : YukiBaseHooker() {
         /**
          * 获取当前进程是否有可见的 Activity
          *
-         * 系统处理崩溃时会先结束该进程的 Activity，所以必须在 handleAppCrashInActivityController 中提前记录
+         * 在系统结束 Activity 前保存可见状态
          * @return [Boolean]
          */
-        val hasVisibleActivities by lazy {
-            ProcessRecordClass.resolve().optional()
+        val hasVisibleActivities = run {
+            val controller = ProcessRecordClass.resolve().optional(silent = true)
                 .firstFieldOrNull {
                     name = "mWindowProcessController"
                     superclass()
-                }?.of(proc)?.get()?.let {
-                    WindowProcessControllerClass.resolve().optional()
-                        .firstMethodOrNull {
-                            name = "hasVisibleActivities"
-                            emptyParameters()
-                        }?.of(it)?.invoke<Boolean>()
-                } ?: false
+                }?.of(proc)?.get()
+            if (controller != null)
+                WindowProcessControllerClass.resolve().optional()
+                    .firstMethodOrNull {
+                        name = "hasVisibleActivities"
+                        emptyParameters()
+                    }?.of(controller)?.invoke<Boolean>() == true
+            else ProcessRecordClass.resolve().optional()
+                .firstFieldOrNull { name = "activities" }
+                ?.of(proc)?.get<List<*>>()?.any { activity ->
+                    ActivityRecordClass.resolve().optional()
+                        .firstFieldOrNull { name = "visible" }
+                        ?.of(activity)?.get<Boolean>() == true
+                } == true
         }
 
-        /**
-         * 获取当前进程是否短时内重复崩溃
-         * @return [Boolean]
-         */
-        val isRepeatingCrash by lazy {
-            resultData?.let {
-                AppErrorDialog_DataClass.resolve().optional()
-                    .firstFieldOrNull { name = "repeating" }
-                    ?.of(it)?.get<Boolean>() == true
-            } ?: false
-        }
+        /** 当前进程是否短时内重复崩溃 */
+        var isRepeatingCrash = false
     }
 
     /** 注册生命周期 */
@@ -279,12 +261,7 @@ object FrameworkHooker : YukiBaseHooker() {
         registerAppLifecycle {
             registerReceiver(ACTION_COPY_SELF_CRASH, exported = false) { context, _ ->
                 val (userId, stackTrace) = selfCrash ?: return@registerReceiver
-                // createContextAsUser 为隐藏 API，反射调用以访问崩溃进程所属用户的剪贴板
-                val user = UserHandle::class.resolve().firstMethod { name = "of" }.invoke<UserHandle>(userId)
-                val userContext = Context::class.resolve().firstMethod {
-                    name = "createContextAsUser"
-                    parameters(UserHandle::class, Int::class)
-                }.of(context).invoke<Context>(user, 0) ?: return@registerReceiver
+                val userContext = context.forUser(userId)
                 userContext.clipboardManager.copy(stackTrace, module.resources.getString(R.string.copy_error_stack))
                 context.notificationManager.cancel(APP_ERROR_TRACKER_NOTIFY_ID)
                 context.toast(module.resources.getString(R.string.copied))
@@ -330,7 +307,7 @@ object FrameworkHooker : YukiBaseHooker() {
                 SystemClock.sleep(100)
                 // 刷新存储类
                 AppErrorConfigData.refresh()
-                if (preferences.isAvailable.not()) YLog.warn("Cannot refreshing app errors config data, preferences is not available")
+                if (preferences.isAvailable.not()) YLog.warn("Cannot refreshing config data, preferences is not available")
             }
             onOpenAppUsedFramework {
                 hostApplication?.openApp(it.first, it.second)
@@ -438,12 +415,15 @@ object FrameworkHooker : YukiBaseHooker() {
 
     /** 为指定用户创建包查询上下文 */
     private fun Context.forUser(userId: Int): Context {
-        // createContextAsUser 为隐藏 API，宿主通过反射查询对应用户的应用
-        val user = UserHandle::class.resolve().firstMethod { name = "of" }.invoke<UserHandle>(userId)
-        return Context::class.resolve().firstMethod {
-            name = "createContextAsUser"
-            parameters(UserHandle::class, Int::class)
-        }.of(this).invoke<Context>(user, 0) ?: error("Cannot create context for user $userId")
+        // Android 7–10 没有 createContextAsUser，使用各版本都有的隐藏 API
+        val user = UserHandle::class.resolve().optional().firstMethodOrNull {
+            name = "of"
+            parameters(Int::class)
+        }?.invoke<UserHandle>(userId) ?: error("Cannot create user handle for user $userId")
+        return Context::class.resolve().optional().firstMethodOrNull {
+            name = "createPackageContextAsUser"
+            parameters(String::class, Int::class, UserHandle::class)
+        }?.of(this)?.invoke<Context>(packageName, 0, user) ?: error("Cannot create context for user $userId")
     }
 
     /** 查询应用当前状态 */
@@ -464,9 +444,6 @@ object FrameworkHooker : YukiBaseHooker() {
      * @param context 当前实例
      */
     private fun AppErrorProcessData.handleShowAppErrorUi(context: Context) {
-        /** 崩溃时是否处于前台 - 无论是否开启都要移除记录 */
-        val isForeground = foregroundCrashPids.remove(pid)
-
         // 模块自身崩溃由 handleAppErrorReport 统一处理（通知 + 日志），这里不展示任何 UI
         if (packageName == BuildConfigWrapper.APPLICATION_ID) return
 
@@ -556,7 +533,7 @@ object FrameworkHooker : YukiBaseHooker() {
         // 判断是否为已忽略的 APP
         if (mutedErrorsIfUnlockApps.contains(packageName) || mutedErrorsIfRestartApps.contains(packageName)) return
         // 判断是否为前台进程
-        if (ConfigData.isEnableOnlyShowErrorsInFront && isForeground.not()) return
+        if (ConfigData.isEnableOnlyShowErrorsInFront && hasVisibleActivities.not()) return
         // 判断是否为主进程
         if (isMainProcess.not() && ConfigData.isEnableOnlyShowErrorsInMain) return
         when {
@@ -624,100 +601,56 @@ object FrameworkHooker : YukiBaseHooker() {
     override fun onHook() {
         // 注册生命周期
         registerLifecycle()
-        // 干掉原生错误对话框 - 如果有
-        ErrorDialogControllerClass?.resolve()?.optional(silent = true)?.apply {
-            val hasCrashDialogs = firstMethodOrNull {
-                name = "hasCrashDialogs"
-                emptyParameters()
-            }?.hook()?.intercept(true) != null
-            if (!hasCrashDialogs)
-                firstConstructorOrNull {
-                    parameterCount = 1
-                }?.hook()?.after {
-                    firstFieldOrNull { name = "mCrashDialogs" }?.of(instance)?.set(emptyList<Any>())
-                }
-            firstMethodOrNull {
-                name = "showCrashDialogs"
-                parameterCount = 1
-            }?.hook()?.intercept()
-        }
-        // 干掉原生错误对话框 - API 30 以下
-        if (AndroidVersion.isAtMost(AndroidVersion.Q)) {
-            ActivityTaskManagerService_LocalServiceClass?.resolve()?.optional()?.firstMethodOrNull {
-                name = "canShowErrorDialogs"
-                emptyParameters()
-            }?.hook()?.intercept(false)
-            ActivityManagerServiceClass?.resolve()?.optional()?.firstMethodOrNull {
-                name = "canShowErrorDialogs"
-                emptyParameters()
-            }?.hook()?.intercept(false)
-        }
-        // 干掉原生错误对话框 - 如果上述方法全部失效则直接结束对话框
-        AppErrorDialogClass.resolve().optional(silent = true).apply {
-            firstMethodOrNull {
-                name = "onCreate"
-                parameters(Bundle::class)
-            }?.hook()?.after { instance<Dialog>().cancel() }
-            firstMethodOrNull {
-                name = "onStart"
-                emptyParameters()
-            }?.hook()?.after { instance<Dialog>().cancel() }
-        }
-        // 注入自定义错误对话框
         AppErrorsClass.resolve().optional().apply {
-            when {
-                AndroidVersion.isGreaterThan(AndroidVersion.R) -> {
-                    firstMethodOrNull {
-                        name = "handleAppCrashLSPB"
-                        parameterCount = 6
-                    }?.hook()?.after {
-                        // 如果为用户终止则不展示异常
-                        if ((arg(1).get<String>() ?: "") == "user-terminated") return@after
-                        /** 当前实例 */
-                        val context = hostApplication ?: firstFieldOrNull { name = "mContext" }?.of(instance)?.get<Context>() ?: return@after
-
-                        /** 当前进程信息 */
-                        val proc = firstArg().get() ?: return@after YLog.warn("Received but got null ProcessRecord (Show UI failed)")
-
-                        /** 当前错误数据 */
-                        val resultData = lastArg().get()
-                        // 创建 APP 进程异常数据类
-                        AppErrorProcessData(proc, resultData).handleShowAppErrorUi(context)
-                    }
-                }
-                else -> {
-                    firstMethodOrNull {
-                        name = "handleShowAppErrorUi"
-                        parameters(Message::class)
-                    }?.hook()?.after {
-                        /** 当前实例 */
-                        val context = hostApplication ?: firstFieldOrNull { name = "mContext" }?.of(instance)?.get<Context>() ?: return@after
-
-                        /** 当前错误数据 */
-                        val resultData = firstArg().get<Message>()?.obj
-
-                        /** 当前进程信息 */
-                        val proc = AppErrorDialog_DataClass.resolve().optional().firstFieldOrNull { name = "proc" }?.of(resultData)?.get()
-                        // 创建 APP 进程异常数据类
-                        AppErrorProcessData(proc, resultData).handleShowAppErrorUi(context)
-                    }
-                }
-            }
-            firstMethodOrNull {
+            val showErrorUi = firstMethodOrNull {
+                name = "handleShowAppErrorUi"
+                parameters(Message::class)
+            } ?: return@apply
+            val makeAppCrashing = firstMethodOrNull {
+                name = "makeAppCrashingLocked"
+                parameters(ProcessRecordClass, String::class, String::class, String::class, AppErrorDialog_DataClass)
+            } ?: return@apply
+            val crashInController = firstMethodOrNull {
                 name = "handleAppCrashInActivityController"
                 returnType = Boolean::class
-            }?.hook()?.after {
-                /** 当前实例 */
+            } ?: return@apply
+            val resultField = AppErrorDialog_DataClass.resolve().optional().firstFieldOrNull { name = "result" } ?: return@apply
+            val repeatingField = AppErrorDialog_DataClass.resolve().optional().firstFieldOrNull { name = "repeating" } ?: return@apply
+            val forceQuit = AppErrorDialogClass.resolve().optional().firstFieldOrNull { name = "FORCE_QUIT" }?.get<Int>() ?: return@apply
+            val setResult = AppErrorResultClass.resolve().optional().firstMethodOrNull {
+                name = "set"
+                parameters(Int::class)
+            } ?: return@apply
+            // 必要成员全部找到后才接管崩溃 UI，避免拦截后无法完成系统等待的结果
+            showErrorUi.hook().intercept {
+                val data = firstArg().get<Message>()?.obj ?: return@intercept null
+                val errorResult = resultField.copy().of(data).get()
+                if (errorResult != null) setResult.copy().of(errorResult).invoke(forceQuit)
+                null
+            }
+            makeAppCrashing.hook().after {
+                if (hasThrowable) return@after
+                val data = lastArg().get() ?: return@after
+                val proc = firstArg().get() ?: return@after
+                val snapshot = crashingProcesses.remove(proc) ?: return@after
                 val context = hostApplication ?: firstFieldOrNull { name = "mContext" }?.of(instance)?.get<Context>() ?: return@after
-
-                /** 当前进程信息 */
-                val proc = firstArg().get() ?: return@after YLog.warn("Received but got null ProcessRecord")
-                // 创建 APP 进程异常数据类
-                AppErrorProcessData(proc).apply {
-                    // 此时还未结束崩溃进程的 Activity - 在这里记录是否处于前台
-                    if (hasVisibleActivities) foregroundCrashPids.add(pid) else foregroundCrashPids.remove(pid)
-                    handleAppErrorReport(context, arg(1).get<ApplicationErrorReport.CrashInfo?>())
+                // 超出崩溃次数限制时系统直接返回 false，不再投递原生 UI 消息
+                snapshot.isRepeatingCrash = result<Boolean>() == false || repeatingField.copy().of(data).get<Boolean>() == true
+                // 此回调仍在系统进程锁内，展示时只使用清理前的快照
+                mainHandler.post {
+                    // 异步展示已离开 Hook 回调的异常边界，不能让展示失败终止 system_server
+                    runCatching {
+                        snapshot.handleShowAppErrorUi(context)
+                    }.onFailure { YLog.error("Cannot show app crash UI", it) }
                 }
+            }
+            crashInController.hook().before {
+                val context = hostApplication ?: firstFieldOrNull { name = "mContext" }?.of(instance)?.get<Context>() ?: return@before
+                val proc = firstArg().get() ?: return@before YLog.warn("Received but got null ProcessRecord")
+                // controller 可能同步结束 Activity 和清理 pid，必须在调用前保存
+                val snapshot = AppErrorProcessData(proc)
+                crashingProcesses[proc] = snapshot
+                snapshot.handleAppErrorReport(context, arg(1).get<ApplicationErrorReport.CrashInfo?>())
             }
         }
     }
