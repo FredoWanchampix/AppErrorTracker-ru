@@ -23,4 +23,6 @@
     <color name="colorStatusInactive">#FFFF453A</color>
     <color name="colorStatusInactiveContainer">#FF3A1A1A</color>
     <color name="colorNavIndicator">#FF4A4A4A</color>
+    <color name="colorStackBackground">@color/colorStackBackgroundDark</color>
+    <color name="colorStackText">@color/colorStackTextDark</color>
 </resources>

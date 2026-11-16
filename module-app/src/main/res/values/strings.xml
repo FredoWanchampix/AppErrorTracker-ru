@@ -115,6 +115,8 @@
     <string name="theme_settings">Theme Settings</string>
     <string name="enable_md3_crash_dialog">Enable Material 3 style crash dialog</string>
     <string name="enable_md3_crash_dialog_tip">Enabled by default when the target Android version is 12 or above. Dynamic theme colors only take effect on Android 12 or above.</string>
+    <string name="always_use_dark_stack_trace">Always dark stack traces</string>
+    <string name="always_use_dark_stack_trace_tip">When enabled, stack traces always use the dark background and colors of night mode.</string>
     <string name="project_promotion">Promotion Settings</string>
     <string name="show_project_promotion_at_launch">Show “Project Promotion” at launch</string>
     <string name="show_project_promotion_at_launch_tip">Project promotion is shown at launch every time after the module is first installed and after each version update. You can turn it off permanently here until the module is uninstalled and reinstalled.</string>

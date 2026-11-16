@@ -56,6 +56,9 @@ object ConfigData {
     /** 启用对话框防误触 */
     val ENABLE_PREVENT_MISOPERATION_FOR_DIALOG = PreferenceData("_enable_prevent_misoperation_for_dialog", false)
 
+    /** 异常堆栈始终使用深色背景 */
+    val ALWAYS_USE_DARK_STACK_TRACE = PreferenceData("_always_use_dark_stack_trace", false)
+
     /** 异常堆栈内容自动换行 */
     val ENABLE_AUTO_WRAP_ERROR_STACK_TRACE = PreferenceData("_enable_auto_wrap_error_stack_trace", true)
 

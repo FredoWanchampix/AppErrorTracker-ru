@@ -8,4 +8,6 @@
     <color name="trans">#00000000</color>
     <color name="colorLegacyRibbon">#FFFFB74D</color>
     <color name="colorLegacyRibbonText">#FF4A2B00</color>
+    <color name="colorStackBackgroundDark">#FF14171F</color>
+    <color name="colorStackTextDark">#FFB65B57</color>
 </resources>

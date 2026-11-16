@@ -25,6 +25,7 @@ package com.fankes.apperrortracker.ui.activity.error
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.res.ColorStateList
 import android.widget.TextView
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.FileProvider
@@ -48,7 +49,9 @@ import com.fankes.apperrortracker.utils.tool.StackTraceShareHelper
 import com.fankes.apperrortracker.wrapper.BuildConfigWrapper
 import com.highcapable.betterandroid.system.extension.component.getSerializableExtraCompat
 import com.highcapable.betterandroid.ui.extension.component.OnBackPressedCallback
+import com.highcapable.betterandroid.ui.extension.component.base.getColorCompat
 import com.highcapable.betterandroid.ui.extension.component.trigger
+import com.highcapable.betterandroid.ui.extension.view.textColor
 import com.highcapable.kavaref.extension.classOf
 import com.highcapable.yukihookapi.hook.log.YLog
 import java.io.File
@@ -307,6 +310,13 @@ class ErrorReportDetailActivity : BaseActivity<ActivityErrorReportDetailBinding>
 
     override fun onResume() {
         super.onResume()
+        val alwaysDark = ConfigData.getBoolean(ConfigData.ALWAYS_USE_DARK_STACK_TRACE)
+        val backgroundTint = ColorStateList.valueOf(getColorCompat(if (alwaysDark) R.color.colorStackBackgroundDark else R.color.colorStackBackground))
+        val textColor = getColorCompat(if (alwaysDark) R.color.colorStackTextDark else R.color.colorStackText)
+        binding.errorStackTraceScrollView.backgroundTintList = backgroundTint
+        binding.errorStackTraceFixedText.backgroundTintList = backgroundTint
+        binding.errorStackTraceMovableText.textColor = textColor
+        binding.errorStackTraceFixedText.textColor = textColor
         updateAppInfoItem()
     }
 

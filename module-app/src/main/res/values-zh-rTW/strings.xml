@@ -113,6 +113,8 @@
     <string name="theme_settings">主題設定</string>
     <string name="enable_md3_crash_dialog">啟用 Material 3 風格當機對話方塊</string>
     <string name="enable_md3_crash_dialog_tip">此功能在 Android 目標版本為 12 及以上時預設啟用，動態主題色功能僅會在 Android 12 及以上版本生效。</string>
+    <string name="always_use_dark_stack_trace">異常堆疊始終使用深色背景</string>
+    <string name="always_use_dark_stack_trace_tip">啟用後，異常堆疊的背景始終使用夜間模式的深色配色顯示。</string>
     <string name="project_promotion">推廣設定</string>
     <string name="show_project_promotion_at_launch">啟動時顯示「專案推廣」</string>
     <string name="show_project_promotion_at_launch_tip">在模組首次安裝以及後續版本更新後，專案推廣會在啟動時重複顯示，你可以在這裡選擇永久關閉直到解除安裝重新安裝模組。</string>

@@ -113,6 +113,8 @@
     <string name="theme_settings">テーマの設定</string>
     <string name="enable_md3_crash_dialog">ダイアログに Material 3 を適用</string>
     <string name="enable_md3_crash_dialog_tip">この機能は、Android のターゲットバージョンが 12 以降の場合にデフォルトで有効化され、テーマのダイナミックカラー機能は Android 12 以降でのみ有効になります。</string>
+    <string name="always_use_dark_stack_trace">スタックトレースを常にダーク表示</string>
+    <string name="always_use_dark_stack_trace_tip">有効にすると、スタックトレースの背景は常にナイトモードの暗い配色で表示されます。</string>
     <string name="project_promotion">宣伝の設定</string>
     <string name="show_project_promotion_at_launch">起動時に「プロジェクトの宣伝」を表示</string>
     <string name="show_project_promotion_at_launch_tip">モジュールの初回インストール後およびバージョン更新後は、起動時にプロジェクトの宣伝が毎回表示されます。ここで、モジュールをアンインストールして再インストールするまで完全に無効にできます。</string>

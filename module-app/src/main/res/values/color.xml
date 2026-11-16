@@ -20,4 +20,6 @@
     <color name="colorStatusInactiveContainer">#FFFFEBEA</color>
     <color name="colorNavIndicator">#FFE4E4E4</color>
     <color name="colorGroupActive">#FF2196F3</color>
+    <color name="colorStackBackground">#FFE8EAEE</color>
+    <color name="colorStackText">#FFC62828</color>
 </resources>
