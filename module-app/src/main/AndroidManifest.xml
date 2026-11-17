@@ -80,9 +80,7 @@
 
         <activity
             android:name=".ui.activity.error.ErrorReportDetailActivity"
-            android:exported="true"
-            android:launchMode="singleTask"
-            android:taskAffinity=":detail" />
+            android:exported="true" />
 
         <service
             android:name=".service.QuickStartTileService"

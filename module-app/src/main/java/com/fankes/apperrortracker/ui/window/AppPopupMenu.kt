@@ -64,12 +64,12 @@ class AppPopupMenu<T>(
          * 为列表创建长按菜单，在手指按下的位置显示
          * @param adapter 当前适配器构建器
          * @param recyclerView 当前列表
-         * @param menu 根据当前条目创建菜单
+         * @param menu 根据当前条目及其视图创建菜单
          */
         fun <E> create(
             adapter: RecyclerAdapterBuilder<E>,
             recyclerView: RecyclerView,
-            menu: (E) -> AppPopupMenu<*>
+            menu: (E, View) -> AppPopupMenu<*>
         ) {
             var touchX = 0
             var touchY = 0
@@ -83,7 +83,7 @@ class AppPopupMenu<T>(
                 }
             })
             adapter.onItemViewLongClick { itemView, entity, _ ->
-                menu(entity).showAt(itemView, touchX, touchY)
+                menu(entity, itemView).showAt(itemView, touchX, touchY)
                 true
             }
         }

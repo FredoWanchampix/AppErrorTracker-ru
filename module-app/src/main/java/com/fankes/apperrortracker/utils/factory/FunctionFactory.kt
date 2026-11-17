@@ -36,6 +36,7 @@ import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.drawable.Drawable
 import android.net.Uri
+import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.Process
@@ -308,15 +309,16 @@ fun Context.pushNotify(
  *
  * [T] 为指定的 [Activity]
  * @param isOutSide 是否从外部启动
+ * @param options 页面启动选项
  * @param initiate [Intent] 方法体
  */
-inline fun <reified T : Activity> Context.navigate(isOutSide: Boolean = false, initiate: Intent.() -> Unit = {}) = runCatching {
+inline fun <reified T : Activity> Context.navigate(isOutSide: Boolean = false, options: Bundle? = null, initiate: Intent.() -> Unit = {}) = runCatching {
     startActivity((if (isOutSide) Intent() else Intent<T>(if (this is Service) applicationContext else this)).apply {
         flags = if (this@navigate !is Activity) Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
         else Intent.FLAG_ACTIVITY_NEW_TASK
         if (isOutSide) component = ComponentName(BuildConfigWrapper.APPLICATION_ID, classOf<T>().name)
         initiate(this)
-    })
+    }, options)
 }.onFailure { toast(msg = "Start ${classOf<T>().name} failed") }
 
 /**

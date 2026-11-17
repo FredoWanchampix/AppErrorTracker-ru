@@ -51,10 +51,12 @@ class AppIconLoader(private val context: Context) {
         private const val MAX_LOADING = 2
     }
 
+    private data class PendingIcon(val view: WeakReference<ImageView>, val onLoaded: () -> Unit)
+
     private val defaultIcon by lazy { context.packageManager.defaultActivityIcon }
 
     private val cache = LruCache<Pair<String, Int>, Drawable>(CACHE_SIZE)
-    private val pending = mutableMapOf<Pair<String, Int>, MutableList<WeakReference<ImageView>>>()
+    private val pending = mutableMapOf<Pair<String, Int>, MutableList<PendingIcon>>()
     private val queue = ArrayDeque<Pair<String, Int>>()
     private val deferredIcons = mutableMapOf<Pair<String, Int>, Drawable?>()
     private val executor = Executors.newFixedThreadPool(MAX_LOADING)
@@ -70,19 +72,24 @@ class AppIconLoader(private val context: Context) {
      * @param imageView 图标控件
      * @param packageName APP 包名
      * @param userId 用户 ID - 默认当前模块所属用户
+     * @param onLoaded 图标或默认图标完成绑定后回调
      */
-    fun load(imageView: ImageView, packageName: String, userId: Int = currentUserId) {
+    fun load(imageView: ImageView, packageName: String, userId: Int = currentUserId, onLoaded: () -> Unit = {}) {
         if (released) return
         val key = packageName to userId
         imageView.tag = key
         val cached = cache[key]
         imageView.setImageDrawable(cached ?: defaultIcon)
-        if (cached != null) return
-        pending[key]?.let {
-            it.add(WeakReference(imageView))
+        if (cached != null) {
+            onLoaded()
             return
         }
-        pending[key] = mutableListOf(WeakReference(imageView))
+        val request = PendingIcon(WeakReference(imageView), onLoaded)
+        pending[key]?.let {
+            it.add(request)
+            return
+        }
+        pending[key] = mutableListOf(request)
         queue.addLast(key)
         loadNext()
     }
@@ -115,7 +122,7 @@ class AppIconLoader(private val context: Context) {
         if (paused) return
         pending.entries.removeAll { (key, references) ->
             references.removeAll { reference ->
-                val view = reference.get()
+                val view = reference.view.get()
                 view == null || view.tag != key
             }
             references.isEmpty()
@@ -128,7 +135,10 @@ class AppIconLoader(private val context: Context) {
 
     private fun bindIcon(key: Pair<String, Int>, icon: Drawable?) {
         pending.remove(key)?.forEach { reference ->
-            reference.get()?.takeIf { it.tag == key }?.setImageDrawable(icon ?: defaultIcon)
+            reference.view.get()?.takeIf { it.tag == key }?.let {
+                it.setImageDrawable(icon ?: defaultIcon)
+                reference.onLoaded()
+            }
         }
     }
 
@@ -136,7 +146,7 @@ class AppIconLoader(private val context: Context) {
         while (!released && !paused && loading < MAX_LOADING && queue.isNotEmpty()) {
             val key = queue.removeFirst()
             val references = pending[key] ?: continue
-            references.removeAll { it.get()?.tag != key }
+            references.removeAll { it.view.get()?.tag != key }
             if (references.isEmpty()) {
                 pending.remove(key)
                 continue

@@ -22,15 +22,25 @@
 
 package com.fankes.apperrortracker.ui.activity.error
 
+import android.app.Activity
+import android.app.ActivityOptions
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.res.ColorStateList
+import android.graphics.Color
+import android.os.Bundle
+import android.view.View
+import android.view.Window
 import android.widget.TextView
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.FileProvider
+import androidx.core.graphics.drawable.toDrawable
+import androidx.core.text.PrecomputedTextCompat
+import androidx.core.view.doOnPreDraw
 import androidx.core.view.isGone
 import androidx.core.view.isVisible
+import androidx.core.widget.TextViewCompat
 import com.fankes.apperrortracker.R
 import com.fankes.apperrortracker.bean.AppErrorReportBean
 import com.fankes.apperrortracker.const.MimeType
@@ -38,6 +48,7 @@ import com.fankes.apperrortracker.data.ConfigData
 import com.fankes.apperrortracker.data.factory.bind
 import com.fankes.apperrortracker.databinding.ActivityErrorReportDetailBinding
 import com.fankes.apperrortracker.ui.activity.base.BaseActivity
+import com.fankes.apperrortracker.ui.transition.ContainerTransformReverser
 import com.fankes.apperrortracker.utils.factory.copyToClipboard
 import com.fankes.apperrortracker.utils.factory.navigate
 import com.fankes.apperrortracker.utils.factory.openSelfSetting
@@ -47,13 +58,18 @@ import com.fankes.apperrortracker.utils.tool.AppIconLoader
 import com.fankes.apperrortracker.utils.tool.FrameworkTool
 import com.fankes.apperrortracker.utils.tool.StackTraceShareHelper
 import com.fankes.apperrortracker.wrapper.BuildConfigWrapper
+import com.google.android.material.transition.platform.MaterialContainerTransform
+import com.google.android.material.transition.platform.MaterialContainerTransformSharedElementCallback
 import com.highcapable.betterandroid.system.extension.component.getSerializableExtraCompat
 import com.highcapable.betterandroid.ui.extension.component.OnBackPressedCallback
 import com.highcapable.betterandroid.ui.extension.component.base.getColorCompat
+import com.highcapable.betterandroid.ui.extension.component.launch
 import com.highcapable.betterandroid.ui.extension.component.trigger
 import com.highcapable.betterandroid.ui.extension.view.textColor
 import com.highcapable.kavaref.extension.classOf
 import com.highcapable.yukihookapi.hook.log.YLog
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.io.File
 
 class ErrorReportDetailActivity : BaseActivity<ActivityErrorReportDetailBinding>() {
@@ -68,6 +84,9 @@ class ErrorReportDetailActivity : BaseActivity<ActivityErrorReportDetailBinding>
 
         /** 异常信息文件名传值 - 用于从列表打开时向宿主获取 [AppErrorReportBean] */
         private const val EXTRA_APP_ERROR_FILE_NAME = "app_error_file_name_extra"
+
+        /** 历史条目与全屏报告共享的容器名称 */
+        private const val EXTRA_SHARED_ELEMENT = "shared_element_extra"
 
         /**
          * 创建通过报告文件名打开 [ErrorReportDetailActivity] 的 [Intent]
@@ -94,6 +113,23 @@ class ErrorReportDetailActivity : BaseActivity<ActivityErrorReportDetailBinding>
          */
         fun start(context: Context, fileName: String) =
             context.navigate<ErrorReportDetailActivity> { putExtra(EXTRA_APP_ERROR_FILE_NAME, fileName) }
+
+        /**
+         * 从异常历史条目展开到全屏报告
+         * @param activity 异常历史页面
+         * @param fileName 异常报告文件名
+         * @param sourceView 被点击的历史条目
+         */
+        fun start(activity: Activity, fileName: String, sourceView: View) {
+            ContainerTransformReverser.captureSource(sourceView)
+            val options = ActivityOptions.makeSceneTransitionAnimation(activity, sourceView, fileName)
+            activity.navigate<ErrorReportDetailActivity>(options = options.toBundle()) {
+                // 共享元素需要报告与来源页面处于同一个任务，不能使用 navigate 默认的 NEW_TASK。
+                flags = 0
+                putExtra(EXTRA_APP_ERROR_FILE_NAME, fileName)
+                putExtra(EXTRA_SHARED_ELEMENT, fileName)
+            }
+        }
     }
 
     /** 当前报告所属应用 - 按包名和用户区分 */
@@ -113,6 +149,15 @@ class ErrorReportDetailActivity : BaseActivity<ActivityErrorReportDetailBinding>
 
     /** 预导出的异常堆栈 */
     private var stackTrace = ""
+
+    /** 共享元素进入动画等待报告文本、名称和图标就绪 */
+    private var isSharedElementPending = false
+    private var isAppNameReady = false
+    private var isAppIconReady = false
+    private var isStackTraceReady = false
+
+    private var containerTransformReverser: ContainerTransformReverser? = null
+    private var isReportClosing = false
 
     /** 选择保存位置后写入异常报告 */
     private val exportLauncher = registerForActivityResult(ActivityResultContracts.CreateDocument(MimeType.LOG)) { uri ->
@@ -149,16 +194,77 @@ class ErrorReportDetailActivity : BaseActivity<ActivityErrorReportDetailBinding>
         }
     }
 
+    override fun onCreate(savedInstanceState: Bundle?) {
+        if (intent.hasExtra(EXTRA_SHARED_ELEMENT)) {
+            window.requestFeature(Window.FEATURE_ACTIVITY_TRANSITIONS)
+            setEnterSharedElementCallback(object : MaterialContainerTransformSharedElementCallback() {
+                override fun onMapSharedElements(names: MutableList<String>, sharedElements: MutableMap<String, View>) {
+                    super.onMapSharedElements(names, sharedElements)
+                    // 中途反转可能耗时接近两次展开，背景恢复前窗口必须保持透明
+                    window.transitionBackgroundFadeDuration = window.transitionBackgroundFadeDuration * 2 + 50L
+                }
+            })
+            window.sharedElementsUseOverlay = false
+            val enterTransform = createContainerTransform(entering = true)
+            // 结束前隐藏报告并清空背景，避免 Material 恢复视图时提交全屏帧
+            containerTransformReverser = ContainerTransformReverser(enterTransform) {
+                if (!isDestroyed) {
+                    binding.root.isVisible = false
+                    window.setBackgroundDrawable(Color.TRANSPARENT.toDrawable())
+                    ContainerTransformReverser.restoreSource()
+                    finishWithoutTransition()
+                }
+            }
+            window.sharedElementEnterTransition = enterTransform
+            window.sharedElementReturnTransition = createContainerTransform(entering = false)
+            window.enterTransition = null
+            window.returnTransition = null
+            isSharedElementPending = true
+            postponeEnterTransition()
+        }
+        super.onCreate(savedInstanceState)
+    }
+
+    private fun createContainerTransform(entering: Boolean) = MaterialContainerTransform(this, entering).apply {
+        addTarget(R.id.root_view)
+        setAllContainerColors(getColorCompat(R.color.colorThemeBackground))
+        fadeMode = MaterialContainerTransform.FADE_MODE_THROUGH
+    }
+
+    private fun closeReport() {
+        if (isReportClosing) return
+        isReportClosing = true
+        if (containerTransformReverser?.reverse() != true) finishAfterTransition()
+    }
+
+    private fun finishWithoutTransition() {
+        finish()
+        @Suppress("DEPRECATION")
+        overridePendingTransition(0, 0)
+    }
+
+    private fun startSharedElementWhenReady() {
+        if (!isSharedElementPending || !isAppNameReady || !isAppIconReady || !isStackTraceReady) return
+        isSharedElementPending = false
+        binding.root.doOnPreDraw { startPostponedEnterTransition() }
+    }
+
     override fun onCreate() {
+        binding.root.transitionName = intent.getStringExtra(EXTRA_SHARED_ELEMENT)
         onBackPressedDispatcher.addCallback(this, OnBackPressedCallback {
             intent?.removeExtra(EXTRA_APP_ERROR_REPORT)
-            trigger(onBackPressedDispatcher)
+            if (intent.hasExtra(EXTRA_SHARED_ELEMENT)) closeReport()
+            else trigger(onBackPressedDispatcher)
         })
         resolveExtra(intent) { initialize() }
     }
 
     private fun initialize() {
-        if (initUi(intent).not()) return
+        if (initUi(intent).not()) {
+            isSharedElementPending = false
+            binding.root.doOnPreDraw { startPostponedEnterTransition() }
+            return
+        }
         binding.titleBackIcon.setOnClickListener { onBackPressedDispatcher.onBackPressed() }
         binding.autoWrapErrorStackTraceSwitch.bind(ConfigData.ENABLE_AUTO_WRAP_ERROR_STACK_TRACE) {
             onInitialize {
@@ -252,7 +358,12 @@ class ErrorReportDetailActivity : BaseActivity<ActivityErrorReportDetailBinding>
                 }.onFailure { toast(msg = "Create temp file failed") }
             }
         }
-        iconLoader.load(binding.appIcon, appErrorReport.packageName, appErrorReport.userId)
+        val requestId = reportRequestId
+        iconLoader.load(binding.appIcon, appErrorReport.packageName, appErrorReport.userId) {
+            if (requestId != reportRequestId) return@load
+            isAppIconReady = true
+            startSharedElementWhenReady()
+        }
         binding.appNameText.text = reportAppName
         updateAppInfoItem()
         binding.appVersionText.text = appErrorReport.versionBrand
@@ -272,14 +383,32 @@ class ErrorReportDetailActivity : BaseActivity<ActivityErrorReportDetailBinding>
         binding.errorThrowMethodText.text = appErrorReport.throwMethodName
         binding.errorLineNumberText.text = appErrorReport.throwLineNumber.toString()
         binding.errorRecordTimeText.text = appErrorReport.dateTime
-        binding.errorStackTraceMovableText.text = appErrorReport.stackTrace
-        binding.errorStackTraceFixedText.text = appErrorReport.stackTrace
+        bindStackTrace(appErrorReport.stackTrace)
         binding.appPanelScrollView.setOnScrollChangeListener { _, _, y, _, _ ->
             binding.detailTitleText.text = if (y >= 30.dp)
                 reportAppName
             else getString(R.string.error_report)
         }
         return true
+    }
+
+    private fun bindStackTrace(text: String) {
+        isStackTraceReady = false
+        val requestId = reportRequestId
+        val movableParams = TextViewCompat.getTextMetricsParams(binding.errorStackTraceMovableText)
+        val fixedParams = TextViewCompat.getTextMetricsParams(binding.errorStackTraceFixedText)
+        launch {
+            // 长堆栈的字形测量不能占用页面进入动画的主线程
+            val (movable, fixed) = withContext(Dispatchers.Default) {
+                PrecomputedTextCompat.create(text, movableParams) to PrecomputedTextCompat.create(text, fixedParams)
+            }
+            if (requestId != reportRequestId) return@launch
+            TextViewCompat.setPrecomputedText(binding.errorStackTraceMovableText, movable)
+            TextViewCompat.setPrecomputedText(binding.errorStackTraceFixedText, fixed)
+            isStackTraceReady = true
+            resetScrollView()
+            startSharedElementWhenReady()
+        }
     }
 
     /** 修复在一些小屏设备上设置了 [TextView.setTextIsSelectable] 后布局自动上滑问题 */
@@ -296,6 +425,8 @@ class ErrorReportDetailActivity : BaseActivity<ActivityErrorReportDetailBinding>
         val requestId = ++appInfoRequestId
         FrameworkTool.fetchAppInfos(this, listOf(app)) { infos ->
             if (isDestroyed || requestId != appInfoRequestId || reportApp != app) return@fetchAppInfos
+            isAppNameReady = true
+            startSharedElementWhenReady()
             // 空响应可能是通信超时，保留已有名称和安装状态
             val info = infos.firstOrNull { it.packageName == app.first && it.userId == app.second } ?: return@fetchAppInfos
             reportAppName = info.name.ifBlank { app.first }
@@ -323,6 +454,8 @@ class ErrorReportDetailActivity : BaseActivity<ActivityErrorReportDetailBinding>
     }
 
     override fun onDestroy() {
+        containerTransformReverser?.release()
+        containerTransformReverser = null
         super.onDestroy()
         iconLoader.release()
     }

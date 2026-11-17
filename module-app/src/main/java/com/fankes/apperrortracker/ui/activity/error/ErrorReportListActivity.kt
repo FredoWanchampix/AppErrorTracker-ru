@@ -24,6 +24,8 @@
 package com.fankes.apperrortracker.ui.activity.error
 
 import android.content.res.ColorStateList
+import android.os.Bundle
+import android.view.Window
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.view.isVisible
 import com.fankes.apperrortracker.R
@@ -45,6 +47,7 @@ import com.fankes.apperrortracker.utils.tool.AppIconLoader
 import com.fankes.apperrortracker.utils.tool.FrameworkTool
 import com.fankes.apperrortracker.utils.tool.StackTraceShareHelper
 import com.fankes.apperrortracker.utils.tool.ZipFileTool
+import com.google.android.material.transition.platform.MaterialContainerTransformSharedElementCallback
 import com.highcapable.betterandroid.ui.component.adapter.factory.bindAdapter
 import com.highcapable.betterandroid.ui.extension.component.OnBackPressedCallback
 import com.highcapable.betterandroid.ui.extension.view.textToString
@@ -114,6 +117,15 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportListBinding>() {
 
     /** 当前列表刷新请求，忽略较早返回的数据 */
     private var refreshRequestId = 0
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        window.requestFeature(Window.FEATURE_ACTIVITY_TRANSITIONS)
+        setExitSharedElementCallback(MaterialContainerTransformSharedElementCallback())
+        window.sharedElementsUseOverlay = false
+        window.exitTransition = null
+        window.reenterTransition = null
+        super.onCreate(savedInstanceState)
+    }
 
     override fun onCreate() {
         onBackPressedDispatcher.addCallback(this, restoreViewCallback)
@@ -196,6 +208,7 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportListBinding>() {
                 )
                 onBindItemView<AdapterErrorReportListBinding> { binding, item, _ ->
                     val bean = item.errors
+                    binding.root.transitionName = bean.fileName
                     iconLoader.load(binding.appIcon, bean.packageName, bean.userId)
                     binding.appNameText.text = item.appName
                     binding.appUserIdText.isVisible = bean.userId > 0
@@ -207,8 +220,8 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportListBinding>() {
                     binding.errorCountText.text = getString(R.string.issue_occurrences, item.reports.size)
                     binding.errorMsgText.text = if (item.reports.isNotEmpty()) item.issueSummary() else bean.exceptionMessage
                 }
-                onItemViewClick { _, item, _ -> ErrorReportDetailActivity.start(context, item.errors.fileName) }
-                AppPopupMenu.create(this, binding.listView) { item ->
+                onItemViewClick { view, item, _ -> ErrorReportDetailActivity.start(this@ErrorReportListActivity, item.errors.fileName, view) }
+                AppPopupMenu.create(this, binding.listView) { item, itemView ->
                     val bean = item.errors
                     val actions = listOf(
                         R.string.filter to R.string.filter,
@@ -228,7 +241,7 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportListBinding>() {
                                 appFilters.name = bean.packageName
                                 updateList()
                             }
-                            R.string.view_detail -> ErrorReportDetailActivity.start(context = this@ErrorReportListActivity, bean.fileName)
+                            R.string.view_detail -> ErrorReportDetailActivity.start(this@ErrorReportListActivity, bean.fileName, itemView)
                             R.string.app_info -> FrameworkTool.fetchAppInfos(this@ErrorReportListActivity, listOf(bean.packageName to bean.userId)) { infos ->
                                 if (isDestroyed) return@fetchAppInfos
                                 val info = infos.firstOrNull { it.packageName == bean.packageName && it.userId == bean.userId } ?: return@fetchAppInfos
@@ -252,6 +265,7 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportListBinding>() {
                 onChanged = { submitList(it) }
             }
         }
+        refreshData()
     }
 
     /** 更新列表数据 */
@@ -429,12 +443,6 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportListBinding>() {
      */
     private fun String.simpleThwName() =
         let { text -> if (text.contains(".")) text.split(".").let { e -> e[e.lastIndex] } else text }
-
-    override fun onResume() {
-        super.onResume()
-        // 执行更新
-        refreshData()
-    }
 
     override fun onDestroy() {
         super.onDestroy()
