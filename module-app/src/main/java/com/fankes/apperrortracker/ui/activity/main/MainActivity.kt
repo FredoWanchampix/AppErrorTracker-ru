@@ -75,7 +75,8 @@ class MainActivity : BaseActivity<ActivityMainBinding>() {
 
         private const val GITHUB_PROFILE_URL = "https://github.com/fankes"
         private const val GITHUB_REPO_URL = "https://github.com/KitsunePie/AppErrorTracker"
-        private const val TELEGRAM_CI_URL = "https://t.me/AppErrorsTracking_CI"
+        private const val TELEGRAM_CI_URL = "https://t.me/AppErrorTracker_CI"
+        private const val TELEGRAM_OFFICIAL_CHANNEL_URL = "https://t.me/AppErrorTracker"
         private const val TELEGRAM_CHANNEL_URL = "https://t.me/XiaofangDaily"
         private const val TELEGRAM_GROUP_URL = "https://t.me/XiaofangInternet"
         private const val QQ_GROUP_URL = "https://qm.qq.com/cgi-bin/qm/qr?k=dp2h5YhWiga9WWb_Oh7kSHmx01X8I8ii&jump_from=webapi&authKey=Za5CaFP0lk7+Zgsk2KpoBD7sSaYbeXbsDgFjiWelOeH4VSionpxFJ7V0qQBSqvFM"
@@ -252,6 +253,7 @@ class MainActivity : BaseActivity<ActivityMainBinding>() {
         aboutBinding.linkTelegram.setOnClickListener { toggleLinkGroup(aboutBinding.linkTelegramContent, aboutBinding.linkTelegramArrow) }
         aboutBinding.linkQq.setOnClickListener { toggleLinkGroup(aboutBinding.linkQqContent, aboutBinding.linkQqArrow) }
         aboutBinding.linkTelegramCi.setOnClickListener { openBrowser(url = TELEGRAM_CI_URL) }
+        aboutBinding.linkTelegramOfficialChannel.setOnClickListener { openBrowser(url = TELEGRAM_OFFICIAL_CHANNEL_URL) }
         aboutBinding.linkTelegramChannel.setOnClickListener { openBrowser(url = TELEGRAM_CHANNEL_URL) }
         aboutBinding.linkTelegramGroup.setOnClickListener { openBrowser(url = TELEGRAM_GROUP_URL) }
         aboutBinding.linkQqGroup.setOnClickListener { openBrowser(url = QQ_GROUP_URL) }

@@ -188,6 +188,8 @@
     <string name="about_qq_desc">Channel · Group</string>
     <string name="about_telegram_ci">CI Builds</string>
     <string name="about_telegram_ci_desc">Get beta builds from CI</string>
+    <string name="about_telegram_official_channel">Follow the Official Channel</string>
+    <string name="about_telegram_official_channel_desc">Get the latest updates and news</string>
     <string name="about_telegram_channel">Follow My Channel</string>
     <string name="about_telegram_channel_desc">Get my latest day-to-day updates</string>
     <string name="about_telegram_group">Join the Discussion Group</string>

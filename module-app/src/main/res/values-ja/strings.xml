@@ -178,6 +178,8 @@
     <string name="about_qq_desc">チャンネル · グループ</string>
     <string name="about_telegram_ci">CI ビルド</string>
     <string name="about_telegram_ci_desc">CI 自動ビルドのテスト版を入手</string>
+    <string name="about_telegram_official_channel">公式チャンネルをフォロー</string>
+    <string name="about_telegram_official_channel_desc">最新の動向やニュースを入手</string>
     <string name="about_telegram_channel">チャンネルをフォロー</string>
     <string name="about_telegram_channel_desc">最新の日常をお届け</string>
     <string name="about_telegram_group">ディスカッショングループに参加</string>

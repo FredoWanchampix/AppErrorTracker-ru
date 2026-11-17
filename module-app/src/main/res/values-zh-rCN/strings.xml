@@ -178,6 +178,8 @@
     <string name="about_qq_desc">频道 · 群组</string>
     <string name="about_telegram_ci">CI 自动构建</string>
     <string name="about_telegram_ci_desc">获取 CI 自动构建的测试版</string>
+    <string name="about_telegram_official_channel">关注官方频道</string>
+    <string name="about_telegram_official_channel_desc">获取最新动态与资讯</string>
     <string name="about_telegram_channel">关注我的频道</string>
     <string name="about_telegram_channel_desc">获取我的最新日常动态</string>
     <string name="about_telegram_group">加入讨论群组</string>
