@@ -77,6 +77,23 @@ import java.util.Locale
 val currentUserId get() = Process.myUid() / 100000
 
 /**
+ * 为指定用户创建包查询上下文
+ * @param userId 用户 ID
+ * @return [Context] 指定用户的上下文
+ */
+fun Context.forUser(userId: Int): Context {
+    // Android 7–10 没有 createContextAsUser，使用各版本都有的隐藏 API
+    val user = UserHandle::class.resolve().optional().firstMethodOrNull {
+        name = "of"
+        parameters(Int::class)
+    }?.invoke<UserHandle>(userId) ?: error("Cannot create user handle for user $userId")
+    return Context::class.resolve().optional().firstMethodOrNull {
+        name = "createPackageContextAsUser"
+        parameters(String::class, Int::class, UserHandle::class)
+    }?.of(this)?.invoke<Context>(packageName, 0, user) ?: error("Cannot create context for user $userId")
+}
+
+/**
  * 系统深色模式是否开启
  * @return [Boolean] 是否开启
  */

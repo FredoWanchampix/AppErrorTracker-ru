@@ -23,6 +23,7 @@ package com.fankes.apperrortracker.hook
 
 import com.fankes.apperrortracker.const.PackageName
 import com.fankes.apperrortracker.data.DebugLogRecordData
+import com.fankes.apperrortracker.hook.entity.FrameworkHooker
 import com.highcapable.yukihookapi.annotation.xposed.YukiHookLibXposedEntry
 import com.highcapable.yukihookapi.hook.xposed.YukiHookXposedModule
 import com.highcapable.yukihookapi.hook.xposed.reload.lifecycle.registerModuleLifecycle
@@ -38,6 +39,11 @@ object ModernHookEntry : YukiHookXposedModule by HookEntry {
 
     override fun onInit() {
         HookEntry.onInit()
-        registerModuleLifecycle { onDispose { DebugLogRecordData.release() } }
+        registerModuleLifecycle {
+            onDispose {
+                FrameworkHooker.release()
+                DebugLogRecordData.release()
+            }
+        }
     }
 }

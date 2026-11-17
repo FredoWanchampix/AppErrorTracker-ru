@@ -34,7 +34,6 @@ import android.os.Handler
 import android.os.Looper
 import android.os.Message
 import android.os.SystemClock
-import android.os.UserHandle
 import android.util.ArrayMap
 import androidx.core.graphics.drawable.IconCompat
 import androidx.core.graphics.drawable.toBitmap
@@ -54,6 +53,7 @@ import com.fankes.apperrortracker.ui.activity.error.ErrorDisplayActivity
 import com.fankes.apperrortracker.ui.activity.error.ErrorReportDetailActivity
 import com.fankes.apperrortracker.utils.factory.appIconOf
 import com.fankes.apperrortracker.utils.factory.appNameOf
+import com.fankes.apperrortracker.utils.factory.forUser
 import com.fankes.apperrortracker.utils.factory.isAppCanOpened
 import com.fankes.apperrortracker.utils.factory.isSystemAppOf
 import com.fankes.apperrortracker.utils.factory.openApp
@@ -61,6 +61,7 @@ import com.fankes.apperrortracker.utils.factory.pushNotify
 import com.fankes.apperrortracker.utils.factory.toArrayList
 import com.fankes.apperrortracker.utils.factory.toast
 import com.fankes.apperrortracker.utils.tool.FrameworkTool
+import com.fankes.apperrortracker.utils.tool.UnreportedErrorRecorder
 import com.fankes.apperrortracker.wrapper.BuildConfigWrapper
 import com.highcapable.betterandroid.system.extension.component.clipboardManager
 import com.highcapable.betterandroid.system.extension.component.copy
@@ -128,6 +129,15 @@ object FrameworkHooker : YukiBaseHooker() {
 
     private val mainHandler by lazy { Handler(Looper.getMainLooper()) }
 
+    @Suppress("StaticFieldLeak")
+    private var unreportedErrorRecorder: UnreportedErrorRecorder? = null
+
+    /** 卸载模块时停止采集并移除持有采集器的引用 */
+    fun release() {
+        unreportedErrorRecorder?.release()
+        unreportedErrorRecorder = null
+    }
+
     /**
      * APP 进程异常数据定义类
      * @param proc [ProcessRecordClass] 实例
@@ -167,6 +177,12 @@ object FrameworkHooker : YukiBaseHooker() {
                     superclass()
                 }?.of(proc)?.get<Int>() ?: 0
         }
+
+        /** 当前进程 UID，隔离进程的 UID 与 ApplicationInfo 不同 */
+        val uid = ProcessRecordClass.resolve().optional().firstFieldOrNull {
+            name = "uid"
+            superclass()
+        }?.of(proc)?.get<Int>() ?: -1
 
         /**
          * 获取当前用户 ID 信息
@@ -254,6 +270,12 @@ object FrameworkHooker : YukiBaseHooker() {
 
         /** 当前进程是否短时内重复崩溃 */
         var isRepeatingCrash = false
+
+        /** 记录入口确定的提醒方式 */
+        var showingType = AppErrorConfigType.NOTHING
+
+        /** 本次异常对应的报告文件，避免通知引用同进程的其他补记记录 */
+        var reportFileName = ""
     }
 
     /** 注册生命周期 */
@@ -299,7 +321,11 @@ object FrameworkHooker : YukiBaseHooker() {
             registerReceiver(Intent.ACTION_LOCALE_CHANGED) { _, _ -> module.reloadResources() }
         }
         // 启动时从本地获取异常记录数据 - 热重载后也会使用已有的 Application 再次回调
-        withApplicationReady { AppErrorRecordData.init(context = it) }
+        withApplicationReady {
+            AppErrorRecordData.init(context = it)
+            release()
+            unreportedErrorRecorder = UnreportedErrorRecorder(it).apply { refresh() }
+        }
         DebugLogRecordData.init()
         FrameworkTool.Host.with(instance = this) {
             onRefreshFrameworkPrefsData {
@@ -307,6 +333,7 @@ object FrameworkHooker : YukiBaseHooker() {
                 SystemClock.sleep(100)
                 // 刷新存储类
                 AppErrorConfigData.refresh()
+                unreportedErrorRecorder?.refresh()
                 if (preferences.isAvailable.not()) YLog.warn("Cannot refreshing config data, preferences is not available")
             }
             onOpenAppUsedFramework {
@@ -413,19 +440,6 @@ object FrameworkHooker : YukiBaseHooker() {
         }
     }
 
-    /** 为指定用户创建包查询上下文 */
-    private fun Context.forUser(userId: Int): Context {
-        // Android 7–10 没有 createContextAsUser，使用各版本都有的隐藏 API
-        val user = UserHandle::class.resolve().optional().firstMethodOrNull {
-            name = "of"
-            parameters(Int::class)
-        }?.invoke<UserHandle>(userId) ?: error("Cannot create user handle for user $userId")
-        return Context::class.resolve().optional().firstMethodOrNull {
-            name = "createPackageContextAsUser"
-            parameters(String::class, Int::class, UserHandle::class)
-        }?.of(this)?.invoke<Context>(packageName, 0, user) ?: error("Cannot create context for user $userId")
-    }
-
     /** 查询应用当前状态 */
     private fun Context.queryAppInfo(packageName: String, userId: Int): AppInfoBean {
         val info = packageManager.getPackageInfoOrNull(packageName)?.applicationInfo
@@ -471,9 +485,8 @@ object FrameworkHooker : YukiBaseHooker() {
 
         /** 使用通知推送异常信息 */
         fun showAppErrorsWithNotify() {
-            val report = AppErrorRecordData.allData.filter {
-                it.pid == pid && it.userId == userId && it.packageName == packageName
-            }.maxByOrNull { it.timestamp } ?: return YLog.warn("Cannot find crash report for notification --pid $pid")
+            val report = AppErrorRecordData.allData.firstOrNull { it.jsonFileName == reportFileName }
+                ?: return YLog.warn("Cannot find crash report for notification --pid $pid")
             val fileName = report.jsonFileName
             // 同一用户下，一个应用的多个进程共用一条通知
             val notificationTag = "$userId:$packageName"
@@ -536,17 +549,11 @@ object FrameworkHooker : YukiBaseHooker() {
         if (ConfigData.isEnableOnlyShowErrorsInFront && hasVisibleActivities.not()) return
         // 判断是否为主进程
         if (isMainProcess.not() && ConfigData.isEnableOnlyShowErrorsInMain) return
-        when {
-            AppErrorConfigData.isAppShowingType(AppErrorConfigType.GLOBAL, packageName) -> when {
-                AppErrorConfigData.isAppShowingType(AppErrorConfigType.DIALOG) -> showAppErrorsWithDialog()
-                AppErrorConfigData.isAppShowingType(AppErrorConfigType.NOTIFY) -> showAppErrorsWithNotify()
-                AppErrorConfigData.isAppShowingType(AppErrorConfigType.TOAST) -> showAppErrorsWithToast()
-                AppErrorConfigData.isAppShowingType(AppErrorConfigType.NOTHING) -> {}
-            }
-            AppErrorConfigData.isAppShowingType(AppErrorConfigType.DIALOG, packageName) -> showAppErrorsWithDialog()
-            AppErrorConfigData.isAppShowingType(AppErrorConfigType.NOTIFY, packageName) -> showAppErrorsWithNotify()
-            AppErrorConfigData.isAppShowingType(AppErrorConfigType.TOAST, packageName) -> showAppErrorsWithToast()
-            AppErrorConfigData.isAppShowingType(AppErrorConfigType.NOTHING, packageName) -> {}
+        when (showingType) {
+            AppErrorConfigType.DIALOG -> showAppErrorsWithDialog()
+            AppErrorConfigType.NOTIFY -> showAppErrorsWithNotify()
+            AppErrorConfigType.TOAST -> showAppErrorsWithToast()
+            else -> {}
         }
         // 打印错误日志
         if (isActualApp) YLog.error(
@@ -562,9 +569,36 @@ object FrameworkHooker : YukiBaseHooker() {
      * @param info 系统错误报告数据实例
      */
     private fun AppErrorProcessData.handleAppErrorReport(context: Context, info: ApplicationErrorReport.CrashInfo?) {
+        val report = AppErrorReportBean.clone(context, pid, userId, appInfo?.packageName, info).apply {
+            processUid = uid
+            processStartId = unreportedErrorRecorder?.processStartId(pid).orEmpty()
+        }
+        showingType = handleAppErrorReport(context, report, processName = processName) { reportFileName = it.jsonFileName }
+    }
+
+    /**
+     * 系统报告与日志补记共用的异常记录、提醒方式处理入口
+     * @param context 当前实例
+     * @param report 异常报告
+     * @param forceSilent 忽略配置模板，强制不提醒
+     * @param processName 发生异常的进程名称
+     * @param onRecorded 记录或合并完成后的报告
+     * @return [AppErrorConfigType]
+     */
+    fun handleAppErrorReport(
+        context: Context,
+        report: AppErrorReportBean,
+        forceSilent: Boolean = false,
+        processName: String = report.packageName,
+        onRecorded: (AppErrorReportBean) -> Unit = {}
+    ): AppErrorConfigType {
+        val packageName = report.packageName
+        val userId = report.userId
+        val pid = report.pid
         // 模块自身崩溃不记录到历史，打印完整堆栈到日志并发送通知
         if (packageName == BuildConfigWrapper.APPLICATION_ID) {
-            val stackTrace = info?.stackTrace?.trim().orEmpty()
+            if (forceSilent) return AppErrorConfigType.NOTHING
+            val stackTrace = report.stackTrace.takeUnless { it == "unknown" }.orEmpty()
             YLog.error(
                 ("AppErrorTracker has crashed itself --package \"$packageName\" --process \"$processName\" --user $userId --pid $pid\n" +
                     stackTrace.ifBlank { "No stack trace available" }).trim()
@@ -592,10 +626,18 @@ object FrameworkHooker : YukiBaseHooker() {
                     )
                 )
             )
-            return
+            return AppErrorConfigType.NOTHING
         }
-        AppErrorRecordData.add(AppErrorReportBean.clone(context, pid, userId, appInfo?.packageName, info))
-        YLog.info("Received crash application data${if (userId != 0) " --user $userId" else ""} --pid $pid")
+        onRecorded(AppErrorRecordData.add(report))
+        YLog.info("Received ${if (forceSilent) "supplemental" else "crash"} application data${if (userId != 0) " --user $userId" else ""} --pid $pid")
+        if (forceSilent) return AppErrorConfigType.NOTHING
+        val target = if (AppErrorConfigData.isAppShowingType(AppErrorConfigType.GLOBAL, packageName)) "" else packageName
+        return when {
+            AppErrorConfigData.isAppShowingType(AppErrorConfigType.DIALOG, target) -> AppErrorConfigType.DIALOG
+            AppErrorConfigData.isAppShowingType(AppErrorConfigType.NOTIFY, target) -> AppErrorConfigType.NOTIFY
+            AppErrorConfigData.isAppShowingType(AppErrorConfigType.TOAST, target) -> AppErrorConfigType.TOAST
+            else -> AppErrorConfigType.NOTHING
+        }
     }
 
     override fun onHook() {

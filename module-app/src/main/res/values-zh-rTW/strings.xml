@@ -79,6 +79,8 @@
     <string name="only_show_errors_in_main_process">僅顯示應用主處理程序發生的異常</string>
     <string name="only_show_errors_in_front_tip">啟用後，只有應用處於前景 (正在使用中) 時才會顯示其發生的異常，發生異常的背景應用雖然不會有任何提醒資訊，但是它們都會被紀錄到異常歷史中。</string>
     <string name="only_show_errors_in_main_process_tip">啟用後，只有應用位於主處理程序 (第一個 Application 實例物件) 時才會顯示其發生的異常。</string>
+    <string name="record_unreported_errors">記錄應用未回報的異常</string>
+    <string name="record_unreported_errors_tip">啟用後，將同時記錄系統當機日誌中的執行緒異常，即使應用設定了自己的異常處理常式。記錄會進入異常歷史，顯示方式仍交由應用本身處理，模組不會額外發出提醒。</string>
     <string name="muted_apps">已忽略的應用</string>
     <string name="unmute">取消忽略</string>
     <string name="unmute_all">取消全部忽略</string>

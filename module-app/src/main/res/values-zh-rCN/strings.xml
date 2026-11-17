@@ -80,6 +80,8 @@
     <string name="only_show_errors_in_main_process">仅显示应用主进程发生的异常</string>
     <string name="only_show_errors_in_front_tip">启用后，只有应用处于前台 (正在使用中) 时才会显示其发生的异常，发生异常的后台应用虽然不会有任何提醒信息，但是它们都会被记录到异常历史中。</string>
     <string name="only_show_errors_in_main_process_tip">启用后，只有应用位于主进程 (第一个 Application 实例对象) 时才会显示其发生的异常。</string>
+    <string name="record_unreported_errors">记录应用未上报的异常</string>
+    <string name="record_unreported_errors_tip">启用后，将同时记录系统崩溃日志中的线程异常，即使应用设置了自己的异常处理器。记录会进入异常历史，展示方案仍交由应用自身处理，模块不会额外发出提醒。</string>
     <string name="muted_apps">已忽略的应用</string>
     <string name="unmute">取消忽略</string>
     <string name="unmute_all">取消全部忽略</string>

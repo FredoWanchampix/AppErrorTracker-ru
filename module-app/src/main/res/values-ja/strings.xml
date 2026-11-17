@@ -79,6 +79,8 @@
     <string name="only_show_errors_in_main_process">メインプロセスのエラーのみ表示</string>
     <string name="only_show_errors_in_front_tip">有効化すると、エラーが発生したアプリがフォアグラウンド(使用中)にある場合にのみエラー情報が表示されます。バックグラウンドのアプリで発生したエラーは表示されませんが、エラー履歴には記録されます。</string>
     <string name="only_show_errors_in_main_process_tip">有効化すると、アプリのメインプロセス(最初の Application インスタンス)で発生したエラーのみ表示されます。</string>
+    <string name="record_unreported_errors">アプリが報告しなかったエラーを記録</string>
+    <string name="record_unreported_errors_tip">有効化すると、アプリが独自のエラーハンドラーを設定している場合でも、システムのクラッシュログに含まれるスレッドのエラーを併せて記録します。記録はエラー履歴に保存され、表示方法は引き続きアプリ自身に任せます。モジュールから追加の通知は行いません。</string>
     <string name="muted_apps">ミュートされたアプリ</string>
     <string name="unmute">ミュートを解除</string>
     <string name="unmute_all">すべてのミュートを解除</string>

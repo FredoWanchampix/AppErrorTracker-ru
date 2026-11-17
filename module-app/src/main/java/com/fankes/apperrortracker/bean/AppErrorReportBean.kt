@@ -60,6 +60,11 @@ import kotlinx.serialization.Serializable as KSerializable
  * @param throwLineNumber 抛出异常的行号
  * @param stackTrace 异常堆栈
  * @param timestamp 记录时间戳
+ * @param isSystemReported 是否已收到系统崩溃报告
+ * @param processUid 进程 UID，用于关联崩溃日志
+ * @param processStartId 启动周期和进程启动时间，用于区分复用的 PID
+ * @param crashLogTimestamp 已关联的崩溃日志时间 (ns)
+ * @param crashLogThreadId 崩溃日志中的线程 ID
  */
 @KSerializable
 data class AppErrorReportBean(
@@ -79,7 +84,12 @@ data class AppErrorReportBean(
     var throwMethodName: String = "",
     var throwLineNumber: Int = -1,
     var stackTrace: String = "",
-    var timestamp: Long = -1L
+    var timestamp: Long = -1L,
+    var isSystemReported: Boolean = true,
+    var processUid: Int = -1,
+    var processStartId: String = "",
+    var crashLogTimestamp: Long = -1L,
+    var crashLogThreadId: Int = -1
 ) : Serializable {
 
     companion object {

@@ -214,6 +214,9 @@ class MainActivity : BaseActivity<ActivityMainBinding>() {
     private fun initConfigBindings() {
         configBinding.onlyShowErrorsInFrontSwitch.bind(ConfigData.ENABLE_ONLY_SHOW_ERRORS_IN_FRONT)
         configBinding.onlyShowErrorsInMainProcessSwitch.bind(ConfigData.ENABLE_ONLY_SHOW_ERRORS_IN_MAIN)
+        configBinding.recordUnreportedErrorsSwitch.bind(ConfigData.ENABLE_RECORD_UNREPORTED_ERRORS) {
+            onChanged { FrameworkTool.refreshFrameworkPrefsData(this@MainActivity) }
+        }
         configBinding.alwaysShowsReopenAppOptionsSwitch.bind(ConfigData.ENABLE_ALWAYS_SHOWS_REOPEN_APP_OPTIONS)
         configBinding.errorsDialogPreventMisoperationSwitch.bind(ConfigData.ENABLE_PREVENT_MISOPERATION_FOR_DIALOG)
         configBinding.enableMaterial3AppErrorsDialogSwitch.bind(ConfigData.ENABLE_MATERIAL3_STYLE_APP_ERRORS_DIALOG)
@@ -223,6 +226,7 @@ class MainActivity : BaseActivity<ActivityMainBinding>() {
 
     /** 初始化按钮的点击事件，它们不依赖模块是否激活 */
     private fun initListeners() {
+        configBinding.recordUnreportedErrorsContainer.isVisible = AndroidVersion.isAtLeast(AndroidVersion.O)
         // 系统版本点击事件
         homeBinding.mainTextSystemVersion.setOnClickListener {
             showDialog {

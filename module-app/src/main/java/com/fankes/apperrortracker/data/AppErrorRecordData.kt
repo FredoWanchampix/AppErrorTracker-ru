@@ -32,6 +32,7 @@ import com.fankes.apperrortracker.utils.factory.toJsonOrNull
 import com.highcapable.yukihookapi.hook.log.YLog
 import java.io.File
 import java.util.concurrent.CopyOnWriteArrayList
+import kotlin.math.abs
 
 /**
  *  [AppErrorReportBean] 存储控制类
@@ -67,6 +68,7 @@ object AppErrorRecordData {
      * 初始化存储控制类
      * @param context 实例
      */
+    @Synchronized
     fun init(context: Context) {
         this.context = context
         migrateOldDataDirectory()
@@ -130,24 +132,83 @@ object AppErrorRecordData {
     }
 
     /**
-     * 添加新的异常记录数据
+     * 添加异常记录，关联同次异常的系统报告与日志补记
      * @param bean [AppErrorReportBean] 实例
+     * @return [AppErrorReportBean]
      */
-    fun add(bean: AppErrorReportBean) {
+    @Synchronized
+    fun add(bean: AppErrorReportBean): AppErrorReportBean {
+        if (bean.crashLogTimestamp >= 0) allData.firstOrNull {
+            it.processUid == bean.processUid && it.pid == bean.pid &&
+                it.crashLogTimestamp == bean.crashLogTimestamp && it.crashLogThreadId == bean.crashLogThreadId
+        }?.let { return it }
+        val candidates = if (bean.processUid >= 0 && !bean.isNativeCrash) allData.indices.filter { index ->
+            val existing = allData[index]
+            val oppositeSource = if (bean.isSystemReported) !existing.isSystemReported
+            else existing.isSystemReported && existing.crashLogTimestamp < 0
+            oppositeSource && existing.processUid == bean.processUid && existing.pid == bean.pid &&
+                existing.userId == bean.userId && existing.packageName == bean.packageName &&
+                sameProcess(existing, bean) && sameStack(existing, bean)
+        } else emptyList()
+        // 系统报告没有原日志的线程 ID，多条相同堆栈无法确定是哪一次，不能任取一条合并
+        val index = candidates.singleOrNull() ?: -1
+        if (index >= 0) {
+            val previous = allData[index]
+            val merged = if (bean.isSystemReported) bean.copy(
+                stackTrace = previous.stackTrace,
+                timestamp = previous.timestamp,
+                crashLogTimestamp = previous.crashLogTimestamp,
+                crashLogThreadId = previous.crashLogThreadId,
+                processStartId = bean.processStartId.ifBlank { previous.processStartId }
+            ) else previous.copy(
+                stackTrace = bean.stackTrace,
+                crashLogTimestamp = bean.crashLogTimestamp,
+                crashLogThreadId = bean.crashLogThreadId,
+                processStartId = previous.processStartId.ifBlank { bean.processStartId }
+            )
+            allData[index] = merged
+            save(merged)
+            return merged
+        }
+        // 同一进程可能在同一毫秒内有多个线程逃逸，文件名不能相互覆盖
+        while (allData.any { it.jsonFileName == bean.jsonFileName }) bean.timestamp++
         allData.add(0, bean)
+        save(bean)
+        return bean
+    }
+
+    private fun sameProcess(first: AppErrorReportBean, second: AppErrorReportBean) =
+        if (first.processStartId.isNotBlank() && second.processStartId.isNotBlank()) first.processStartId == second.processStartId
+        // 日志到达时进程可能已经退出，无法再读取 /proc；只关联紧邻系统报告的日志
+        else abs(first.timestamp - second.timestamp) <= 5000
+
+    private fun sameStack(first: AppErrorReportBean, second: AppErrorReportBean): Boolean {
+        val system = (if (first.isSystemReported) first.stackTrace else second.stackTrace).trimEnd()
+        val log = (if (first.isSystemReported) second.stackTrace else first.stackTrace).trimEnd()
+        if (system == log) return true
+        // CrashInfo 会截去长堆栈的中段，保留它实际报告的前后内容进行关联
+        val truncation = "\\n\\[TRUNCATED (\\d+) CHARS]\\n".toRegex().find(system) ?: return false
+        return log.length == system.length - truncation.value.length + truncation.groupValues[1].toInt() &&
+            log.startsWith(system.substring(0, truncation.range.first)) && log.endsWith(system.substring(truncation.range.last + 1))
+    }
+
+    private fun save(bean: AppErrorReportBean) {
         bean.toJsonOrNull()?.runCatching { File(errorReportsDataFolder.absolutePath, bean.jsonFileName).writeText(this) }
+            ?.onFailure { YLog.error("Cannot save error report ${bean.jsonFileName}", it) }
     }
 
     /**
      * 移除指定的异常记录数据
      * @param fileNames 要移除的异常记录数据文件名 - [AppErrorReportBean.jsonFileName]
      */
+    @Synchronized
     fun remove(fileNames: Collection<String>) {
         allData.removeAll { it.jsonFileName in fileNames }
         fileNames.forEach { runCatching { File(errorReportsDataFolder.absolutePath, it).delete() } }
     }
 
     /** 清除全部异常记录数据 */
+    @Synchronized
     fun clearAll() {
         allData.clear()
         runCatching { errorReportsDataFolder.deleteRecursively() }

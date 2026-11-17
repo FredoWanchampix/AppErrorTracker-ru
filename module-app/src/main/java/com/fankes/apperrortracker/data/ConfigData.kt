@@ -50,6 +50,9 @@ object ConfigData {
     /** 仅对应用主进程显示错误对话框 */
     val ENABLE_ONLY_SHOW_ERRORS_IN_MAIN = PreferenceData("_enable_only_show_errors_in_main", false)
 
+    /** 记录应用未上报的异常 */
+    val ENABLE_RECORD_UNREPORTED_ERRORS = PreferenceData("_enable_record_unreported_errors", false)
+
     /** 错误对话框始终显示“重新打开”选项 */
     val ENABLE_ALWAYS_SHOWS_REOPEN_APP_OPTIONS = PreferenceData("_enable_always_shows_reopen_app_options", false)
 
@@ -190,6 +193,16 @@ object ConfigData {
         get() = getBoolean(ENABLE_ONLY_SHOW_ERRORS_IN_MAIN)
         set(value) {
             putBoolean(ENABLE_ONLY_SHOW_ERRORS_IN_MAIN, value)
+        }
+
+    /**
+     * 是否记录应用未上报的异常
+     * @return [Boolean]
+     */
+    var isEnableRecordUnreportedErrors
+        get() = getBoolean(ENABLE_RECORD_UNREPORTED_ERRORS)
+        set(value) {
+            putBoolean(ENABLE_RECORD_UNREPORTED_ERRORS, value)
         }
 
     /**
