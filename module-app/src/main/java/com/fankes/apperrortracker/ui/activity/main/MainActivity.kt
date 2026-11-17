@@ -102,7 +102,6 @@ class MainActivity : BaseActivity<ActivityMainBinding>() {
     override val showSplashScreen = true
 
     override fun onCreate() {
-        checkingTopComponentName()
         initPager()
         initHomeInfo()
         initListeners()
