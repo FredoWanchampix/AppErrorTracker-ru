@@ -159,12 +159,14 @@ object AppErrorRecordData {
                 timestamp = previous.timestamp,
                 crashLogTimestamp = previous.crashLogTimestamp,
                 crashLogThreadId = previous.crashLogThreadId,
-                processStartId = bean.processStartId.ifBlank { previous.processStartId }
+                processStartId = bean.processStartId.ifBlank { previous.processStartId },
+                processName = bean.processName.ifBlank { previous.processName }
             ) else previous.copy(
                 stackTrace = bean.stackTrace,
                 crashLogTimestamp = bean.crashLogTimestamp,
                 crashLogThreadId = bean.crashLogThreadId,
-                processStartId = previous.processStartId.ifBlank { bean.processStartId }
+                processStartId = previous.processStartId.ifBlank { bean.processStartId },
+                processName = previous.processName.ifBlank { bean.processName }
             )
             allData[index] = merged
             save(merged)

@@ -21,6 +21,7 @@
     <string name="mute_if_restart_tip">忽略「%1$s」的異常直到裝置重新啟動</string>
     <string name="copy_error_stack">複製異常堆疊</string>
     <string name="export_to_file">匯出到檔案</string>
+    <string name="error_process">處理程序</string>
     <string name="error_info">異常資訊</string>
     <string name="error_type">異常類型</string>
     <string name="error_file_name">檔名</string>

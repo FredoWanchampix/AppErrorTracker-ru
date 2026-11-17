@@ -628,6 +628,7 @@ object FrameworkHooker : YukiBaseHooker() {
             )
             return AppErrorConfigType.NOTHING
         }
+        report.processName = processName
         onRecorded(AppErrorRecordData.add(report))
         YLog.info("Received ${if (forceSilent) "supplemental" else "crash"} application data${if (userId != 0) " --user $userId" else ""} --pid $pid")
         if (forceSilent) return AppErrorConfigType.NOTHING

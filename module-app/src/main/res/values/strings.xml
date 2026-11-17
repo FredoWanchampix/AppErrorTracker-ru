@@ -21,6 +21,7 @@
     <string name="mute_if_restart_tip">Muted errors for “%1$s” until the device restarts</string>
     <string name="copy_error_stack">Copy Error Stack</string>
     <string name="export_to_file">Export to File</string>
+    <string name="error_process">Process Name</string>
     <string name="error_info">Error Info</string>
     <string name="error_type">Error Type</string>
     <string name="error_file_name">File Name</string>

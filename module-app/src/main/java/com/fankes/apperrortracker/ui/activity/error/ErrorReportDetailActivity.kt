@@ -263,6 +263,8 @@ class ErrorReportDetailActivity : BaseActivity<ActivityErrorReportDetailBinding>
         binding.appMinSdkText.text = getString(R.string.app_min_sdk, appErrorReport.minSdk.toString())
         binding.jvmErrorPanel.isGone = appErrorReport.isNativeCrash
         binding.errorTypeIcon.setImageResource(if (appErrorReport.isNativeCrash) R.drawable.ic_cpp else R.drawable.ic_java)
+        binding.errorProcessItem.isVisible = appErrorReport.processName.isNotBlank() && appErrorReport.processName != appErrorReport.packageName
+        binding.errorProcessText.text = appErrorReport.processName
         binding.errorInfoText.text = appErrorReport.exceptionMessage
         binding.errorTypeText.text = appErrorReport.exceptionClassName
         binding.errorFileNameText.text = appErrorReport.throwFileName

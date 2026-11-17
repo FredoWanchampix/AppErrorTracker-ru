@@ -65,6 +65,7 @@ import kotlinx.serialization.Serializable as KSerializable
  * @param processStartId 启动周期和进程启动时间，用于区分复用的 PID
  * @param crashLogTimestamp 已关联的崩溃日志时间 (ns)
  * @param crashLogThreadId 崩溃日志中的线程 ID
+ * @param processName 发生异常的进程名称
  */
 @KSerializable
 data class AppErrorReportBean(
@@ -89,7 +90,8 @@ data class AppErrorReportBean(
     var processUid: Int = -1,
     var processStartId: String = "",
     var crashLogTimestamp: Long = -1L,
-    var crashLogThreadId: Int = -1
+    var crashLogThreadId: Int = -1,
+    var processName: String = ""
 ) : Serializable {
 
     companion object {
@@ -306,7 +308,7 @@ data class AppErrorReportBean(
     /**
      * 获取运行环境信息
      *
-     * 不显示应用包名时，异常堆栈中匹配到的包名也会被隐去
+     * 不显示应用包名时，进程名称和异常堆栈中匹配到的包名也会被隐藏
      * @param sDeviceBrand
      * @param sDeviceModel
      * @param sDisplay
@@ -326,6 +328,7 @@ data class AppErrorReportBean(
           [Android API Level]: ${AndroidVersion.code}
           [System Locale]: ${Locale.getDefault()}
           [Process ID]: $pid
+          [Process Name]: ${processName.ifBlank { "unknown" }.by(sPackageName)}
           [User ID]: $userId
           [CPU ABI]: ${cpuAbi.ifBlank { "none" }}
           [Package Name]: ${packageName.by(sPackageName)}
