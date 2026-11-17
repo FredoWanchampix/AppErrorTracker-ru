@@ -28,6 +28,8 @@ import android.os.Bundle
 import android.view.Window
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.view.isVisible
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import com.fankes.apperrortracker.R
 import com.fankes.apperrortracker.bean.AppErrorReportBean
 import com.fankes.apperrortracker.bean.AppFiltersBean
@@ -49,7 +51,10 @@ import com.fankes.apperrortracker.utils.tool.StackTraceShareHelper
 import com.fankes.apperrortracker.utils.tool.ZipFileTool
 import com.google.android.material.transition.platform.MaterialContainerTransformSharedElementCallback
 import com.highcapable.betterandroid.ui.component.adapter.factory.bindAdapter
+import com.highcapable.betterandroid.ui.component.adapter.recycler.factory.smoothScrollToFirstPosition
 import com.highcapable.betterandroid.ui.extension.component.OnBackPressedCallback
+import com.highcapable.betterandroid.ui.extension.component.launch
+import com.highcapable.betterandroid.ui.extension.component.runDelayed
 import com.highcapable.betterandroid.ui.extension.view.textToString
 import java.io.File
 import java.io.FileInputStream
@@ -89,7 +94,7 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportListBinding>() {
     }
 
     /** 回调适配器改变 */
-    private var onChanged: ((List<RecordItem>) -> Unit)? = null
+    private var onChanged: ((List<RecordItem>, scrollToTop: Boolean) -> Unit)? = null
 
     /** 是否按问题聚合显示 */
     private var isGroupMode = false
@@ -118,6 +123,9 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportListBinding>() {
     /** 当前列表刷新请求，忽略较早返回的数据 */
     private var refreshRequestId = 0
 
+    /** 最近一次请求对应的记录版本，详情返回时未变更就不刷新 */
+    private var reportsVersion = FrameworkTool.appErrorReportsVersion.value
+
     override fun onCreate(savedInstanceState: Bundle?) {
         window.requestFeature(Window.FEATURE_ACTIVITY_TRANSITIONS)
         setExitSharedElementCallback(MaterialContainerTransformSharedElementCallback())
@@ -130,7 +138,11 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportListBinding>() {
     override fun onCreate() {
         onBackPressedDispatcher.addCallback(this, restoreViewCallback)
         binding.titleBackIcon.setOnClickListener { onBackPressedDispatcher.onBackPressed() }
-        binding.swipeRefreshLayout.setOnRefreshListener { refreshData() }
+        binding.swipeRefreshLayout.setOnRefreshListener {
+            binding.swipeRefreshLayout.isRefreshing = false
+            // 刷新球收起后再请求和提交数据，避免列表通知打断收起动画
+            runDelayed(250) { refreshData(scrollToTop = true) }
+        }
         iconLoader.bindScrollState(binding.listView)
         VerticalFastScroller(
             recyclerView = binding.listView,
@@ -262,19 +274,32 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportListBinding>() {
                     }
                 }
             }.apply {
-                onChanged = { submitList(it) }
+                onChanged = { items, scrollToTop ->
+                    submitList(items) {
+                        if (scrollToTop && isDestroyed.not()) binding.listView.smoothScrollToFirstPosition()
+                    }
+                }
             }
         }
         refreshData()
+        launch {
+            repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                FrameworkTool.appErrorReportsVersion.collect { version ->
+                    if (reportsVersion != version) refreshData()
+                }
+            }
+        }
     }
 
-    /** 更新列表数据 */
-    private fun refreshData() {
+    /** 更新列表数据，仅手动下拉时在提交后回顶 */
+    private fun refreshData(scrollToTop: Boolean = false) {
         val requestId = ++refreshRequestId
-        binding.swipeRefreshLayout.isRefreshing = true
+        reportsVersion = FrameworkTool.appErrorReportsVersion.value
+        binding.swipeRefreshLayout.isRefreshing = scrollToTop.not()
         FrameworkTool.fetchAppErrorReportsData(context = this) { reports ->
             if (isDestroyed || requestId != refreshRequestId) return@fetchAppErrorReportsData
             if (reports == null) {
+                reportsVersion = -1L
                 binding.swipeRefreshLayout.isRefreshing = false
                 updateList()
                 return@fetchAppErrorReportsData
@@ -285,7 +310,7 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportListBinding>() {
                 binding.filterIcon.isVisible = reports.isNotEmpty()
                 listData.clear()
                 listData.addAll(reports)
-                updateList()
+                updateList(scrollToTop)
             }
             val apps = reports.map { it.packageName to it.userId }.distinct()
             if (apps.isEmpty()) submitReports()
@@ -329,8 +354,8 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportListBinding>() {
     private fun appNameOfReport(report: AppErrorReportBean.SummaryBean) =
         appInfos[report.packageName to report.userId]?.name?.ifBlank { report.packageName } ?: report.packageName
 
-    /** 按当前显示模式和过滤条件更新列表和标题数量 */
-    private fun updateList() {
+    /** 按当前显示模式和过滤条件更新列表和标题数量，可在提交后回顶 */
+    private fun updateList(scrollToTop: Boolean = false) {
         val data = filteredData()
         val items = if (isGroupMode)
             data.groupBy { it.fingerprint }.values.map { reports ->
@@ -350,7 +375,7 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportListBinding>() {
         binding.exportAllIcon.isVisible = items.isNotEmpty()
         binding.listNoDataView.isVisible = items.isEmpty()
         binding.listNoDataView.text = getString(if (isFiltering) R.string.no_list_result else R.string.no_list_data)
-        onChanged?.invoke(items)
+        onChanged?.invoke(items, scrollToTop)
     }
 
     /**

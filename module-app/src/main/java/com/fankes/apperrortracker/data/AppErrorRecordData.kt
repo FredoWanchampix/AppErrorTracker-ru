@@ -29,6 +29,7 @@ import com.fankes.apperrortracker.utils.factory.appVersionCodeOf
 import com.fankes.apperrortracker.utils.factory.appVersionNameOf
 import com.fankes.apperrortracker.utils.factory.toEntityOrNull
 import com.fankes.apperrortracker.utils.factory.toJsonOrNull
+import com.fankes.apperrortracker.utils.tool.FrameworkTool
 import com.highcapable.yukihookapi.hook.log.YLog
 import java.io.File
 import java.util.concurrent.CopyOnWriteArrayList
@@ -170,12 +171,14 @@ object AppErrorRecordData {
             )
             allData[index] = merged
             save(merged)
+            FrameworkTool.Host.notifyAppErrorReportsChanged()
             return merged
         }
         // 同一进程可能在同一毫秒内有多个线程逃逸，文件名不能相互覆盖
         while (allData.any { it.jsonFileName == bean.jsonFileName }) bean.timestamp++
         allData.add(0, bean)
         save(bean)
+        FrameworkTool.Host.notifyAppErrorReportsChanged()
         return bean
     }
 
@@ -205,8 +208,9 @@ object AppErrorRecordData {
      */
     @Synchronized
     fun remove(fileNames: Collection<String>) {
-        allData.removeAll { it.jsonFileName in fileNames }
+        val isChanged = allData.removeAll { it.jsonFileName in fileNames }
         fileNames.forEach { runCatching { File(errorReportsDataFolder.absolutePath, it).delete() } }
+        if (isChanged) FrameworkTool.Host.notifyAppErrorReportsChanged()
     }
 
     /** 清除全部异常记录数据 */
@@ -215,5 +219,6 @@ object AppErrorRecordData {
         allData.clear()
         runCatching { errorReportsDataFolder.deleteRecursively() }
         initializeDataDirectory()
+        FrameworkTool.Host.notifyAppErrorReportsChanged()
     }
 }

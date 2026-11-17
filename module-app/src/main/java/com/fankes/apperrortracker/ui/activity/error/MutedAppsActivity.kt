@@ -36,6 +36,8 @@ import com.fankes.apperrortracker.utils.factory.showDialog
 import com.fankes.apperrortracker.utils.tool.AppIconLoader
 import com.fankes.apperrortracker.utils.tool.FrameworkTool
 import com.highcapable.betterandroid.ui.component.adapter.factory.bindAdapter
+import com.highcapable.betterandroid.ui.component.adapter.recycler.factory.smoothScrollToFirstPosition
+import com.highcapable.betterandroid.ui.extension.component.runDelayed
 
 class MutedAppsActivity : BaseActivity<ActivityMutedAppsBinding>() {
 
@@ -55,14 +57,18 @@ class MutedAppsActivity : BaseActivity<ActivityMutedAppsBinding>() {
     private var refreshRequestId = 0
 
     /** 回调适配器改变 */
-    private var onChanged: (() -> Unit)? = null
+    private var onChanged: ((scrollToTop: Boolean) -> Unit)? = null
 
     /** 全部的已忽略异常的 APP 信息 */
     private val listData = ArrayList<MutedAppBean>()
 
     override fun onCreate() {
         binding.titleBackIcon.setOnClickListener { onBackPressed() }
-        binding.swipeRefreshLayout.setOnRefreshListener { refreshData() }
+        binding.swipeRefreshLayout.setOnRefreshListener {
+            binding.swipeRefreshLayout.isRefreshing = false
+            // 刷新球收起后再请求和提交数据，避免列表通知打断收起动画
+            runDelayed(250) { refreshData(scrollToTop = true) }
+        }
         iconLoader.bindScrollState(binding.listView)
         VerticalFastScroller(
             recyclerView = binding.listView,
@@ -95,19 +101,21 @@ class MutedAppsActivity : BaseActivity<ActivityMutedAppsBinding>() {
                 binding.unmuteButton.setOnClickListener { FrameworkTool.unmuteErrorApp(this@MutedAppsActivity, bean) { if (it) refreshData() } }
             }
         }.apply {
-            onChanged = {
+            onChanged = { scrollToTop ->
                 submitList(listData.map { bean ->
                     val name = appInfos[bean.packageName]?.name?.ifBlank { bean.packageName } ?: bean.packageName
                     MutedAppItem(bean.copy(), name)
-                })
+                }) {
+                    if (scrollToTop && isDestroyed.not()) binding.listView.smoothScrollToFirstPosition()
+                }
             }
         }
     }
 
-    /** 更新列表数据 */
-    private fun refreshData() {
+    /** 更新列表数据，可在提交后平滑回顶 */
+    private fun refreshData(scrollToTop: Boolean = false) {
         val requestId = ++refreshRequestId
-        binding.swipeRefreshLayout.isRefreshing = true
+        binding.swipeRefreshLayout.isRefreshing = scrollToTop.not()
         FrameworkTool.fetchMutedErrorAppsData(context = this) { apps ->
             if (isDestroyed || requestId != refreshRequestId) return@fetchMutedErrorAppsData
             if (apps == null) {
@@ -119,7 +127,7 @@ class MutedAppsActivity : BaseActivity<ActivityMutedAppsBinding>() {
                 binding.swipeRefreshLayout.isRefreshing = false
                 listData.clear()
                 listData.addAll(apps)
-                onChanged?.invoke()
+                onChanged?.invoke(scrollToTop)
                 binding.unmuteAllIcon.isVisible = listData.isNotEmpty()
                 binding.listNoDataView.isVisible = listData.isEmpty()
             }

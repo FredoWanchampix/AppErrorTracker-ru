@@ -23,6 +23,7 @@ package com.fankes.apperrortracker.application
 
 import androidx.appcompat.app.AppCompatDelegate
 import com.fankes.apperrortracker.data.ConfigData
+import com.fankes.apperrortracker.utils.tool.FrameworkTool
 import com.highcapable.yukihookapi.hook.xposed.application.ModuleApplication
 
 class ErrorTrackerApplication : ModuleApplication() {
@@ -33,5 +34,6 @@ class ErrorTrackerApplication : ModuleApplication() {
         AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM)
         // 装载存储控制类
         ConfigData.init(this)
+        FrameworkTool.observeAppErrorReportsChanges(this)
     }
 }

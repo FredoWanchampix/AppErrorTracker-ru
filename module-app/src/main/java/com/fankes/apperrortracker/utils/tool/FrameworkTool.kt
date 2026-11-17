@@ -40,6 +40,8 @@ import com.highcapable.yukihookapi.hook.log.YLog
 import com.highcapable.yukihookapi.hook.param.PackageParam
 import com.highcapable.yukihookapi.hook.xposed.channel.data.ChannelData
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -56,6 +58,7 @@ object FrameworkTool {
 
     private const val CALL_REFRESH_HOST_PREFS_DATA = "call_refresh_host_prefs_data"
     private const val CALL_APP_ERROR_REPORTS_DATA_GET = "call_app_error_reports_data_get"
+    private const val CALL_APP_ERROR_REPORTS_CHANGED = "call_app_error_reports_changed"
     private const val CALL_APP_ERROR_REPORTS_COUNT_GET = "call_app_error_reports_count_get"
     private const val CALL_MUTED_ERRORS_APPS_COUNT_GET = "call_muted_errors_apps_count_get"
     private const val CALL_MUTED_ERRORS_APP_DATA_GET = "call_muted_app_error_reports_data_get"
@@ -99,7 +102,11 @@ object FrameworkTool {
     private val appInfoCallbacks = mutableMapOf<String, (ArrayList<AppInfoBean>) -> Unit>()
     private val appIconCallbacks = mutableMapOf<String, (ByteArray?) -> Unit>()
 
+    private val reportsVersion = MutableStateFlow(0L)
     private val requestLocks = mutableMapOf<String, Mutex>()
+
+    /** 当前模块进程收到的异常记录变更次数 */
+    val appErrorReportsVersion = reportsVersion.asStateFlow()
 
     private fun <T> request(
         context: Context,
@@ -164,6 +171,9 @@ object FrameworkTool {
         fun onPushAppErrorReportData(result: (Int) -> AppErrorReportBean) {
             instance?.dataChannel?.with { wait(CALL_APP_ERROR_REPORT_DATA_GET) { put(CALL_APP_ERROR_REPORT_DATA_GET_RESULT, result(it)) } }
         }
+
+        /** 通知模块异常记录已经变更 */
+        fun notifyAppErrorReportsChanged() = instance?.dataChannel?.put(CALL_APP_ERROR_REPORTS_CHANGED)
 
         /**
          * 监听发送 APP 异常信息摘要数组
@@ -425,6 +435,14 @@ object FrameworkTool {
      */
     fun openAppUsedFramework(context: Context, packageName: String, userId: Int) =
         context.applicationContext.systemDataChannel().put(CALL_OPEN_SPECIFY_APP, Pair(packageName, userId))
+
+    /**
+     * 在模块进程中监听记录变更，只保存版本，不持有页面
+     * @param context 实例
+     */
+    fun observeAppErrorReportsChanges(context: Context) {
+        context.applicationContext.systemDataChannel().wait(CALL_APP_ERROR_REPORTS_CHANGED) { reportsVersion.value++ }
+    }
 
     /**
      * 获取指定 APP 异常信息

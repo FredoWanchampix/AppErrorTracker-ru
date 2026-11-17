@@ -41,9 +41,10 @@ import com.fankes.apperrortracker.utils.factory.toast
 import com.fankes.apperrortracker.utils.tool.FrameworkTool
 import com.highcapable.betterandroid.ui.component.adapter.factory.bindAdapter
 import com.highcapable.betterandroid.ui.component.adapter.recycler.cosmetic.RecyclerCosmetic
-import com.highcapable.betterandroid.ui.component.adapter.recycler.factory.scrollToFirstPosition
+import com.highcapable.betterandroid.ui.component.adapter.recycler.factory.smoothScrollToFirstPosition
 import com.highcapable.betterandroid.ui.extension.component.OnBackPressedCallback
 import com.highcapable.betterandroid.ui.extension.component.repeatWithDelay
+import com.highcapable.betterandroid.ui.extension.component.runDelayed
 import kotlinx.coroutines.Job
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -94,7 +95,11 @@ class LoggerActivity : BaseActivity<ActivityLoggerBinding>() {
     override fun onCreate() {
         onBackPressedDispatcher.addCallback(this, restoreFilterCallback)
         binding.titleBackIcon.setOnClickListener { onBackPressedDispatcher.onBackPressed() }
-        binding.swipeRefreshLayout.setOnRefreshListener { refreshData() }
+        binding.swipeRefreshLayout.setOnRefreshListener {
+            binding.swipeRefreshLayout.isRefreshing = false
+            // 刷新球收起后再请求和提交数据，避免列表通知打断收起动画
+            runDelayed(250) { refreshData(isScrollToFirst = true) }
+        }
         VerticalFastScroller(
             recyclerView = binding.listView,
             thumbDrawableRes = R.drawable.fast_scroll_vertical_thumb,
@@ -176,7 +181,7 @@ class LoggerActivity : BaseActivity<ActivityLoggerBinding>() {
             }.apply {
                 onChanged = { isScrollToFirst ->
                     submitList(listData.toList()) {
-                        if (isScrollToFirst && isDestroyed.not()) binding.listView.scrollToFirstPosition()
+                        if (isScrollToFirst && isDestroyed.not()) binding.listView.smoothScrollToFirstPosition()
                     }
                 }
             }
@@ -185,9 +190,9 @@ class LoggerActivity : BaseActivity<ActivityLoggerBinding>() {
 
     /**
      * 更新列表数据
-     * @param isScrollToFirst 更新后是否滚动到列表顶部 - 默认是
+     * @param isScrollToFirst 更新后是否回顶 - 默认否，仅手动下拉时开启
      */
-    private fun refreshData(isScrollToFirst: Boolean = true) {
+    private fun refreshData(isScrollToFirst: Boolean = false) {
         FrameworkTool.fetchDebugLogData(context = this, LOG_FETCH_LIMIT) { logData ->
             if (isDestroyed) return@fetchDebugLogData
             binding.swipeRefreshLayout.isRefreshing = false
@@ -200,9 +205,9 @@ class LoggerActivity : BaseActivity<ActivityLoggerBinding>() {
 
     /**
      * 按过滤条件更新列表显示
-     * @param isScrollToFirst 更新后是否滚动到列表顶部 - 默认是
+     * @param isScrollToFirst 更新后是否回顶 - 默认否，仅手动下拉时开启
      */
-    private fun updateList(isScrollToFirst: Boolean = true) {
+    private fun updateList(isScrollToFirst: Boolean = false) {
         listData.clear()
         allData.filter { filters.any { e -> it.priority == e } }.forEach { listData.add(it) }
         onChanged?.invoke(isScrollToFirst)

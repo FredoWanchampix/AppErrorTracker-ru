@@ -48,11 +48,12 @@ import com.fankes.apperrortracker.utils.tool.AppIconLoader
 import com.fankes.apperrortracker.utils.tool.FrameworkTool
 import com.highcapable.betterandroid.ui.component.adapter.RecyclerAdapterBuilder
 import com.highcapable.betterandroid.ui.component.adapter.factory.bindAdapter
-import com.highcapable.betterandroid.ui.component.adapter.recycler.factory.scrollToFirstPosition
+import com.highcapable.betterandroid.ui.component.adapter.recycler.factory.smoothScrollToFirstPosition
 import com.highcapable.betterandroid.ui.component.adapter.recycler.layoutmanager.LinearLayoutManager
 import com.highcapable.betterandroid.ui.component.adapter.viewholder.delegate.base.ViewHolderDelegate
 import com.highcapable.betterandroid.ui.extension.component.OnBackPressedCallback
 import com.highcapable.betterandroid.ui.extension.component.base.getColorCompat
+import com.highcapable.betterandroid.ui.extension.component.runDelayed
 import com.highcapable.betterandroid.ui.extension.view.layoutInflater
 import com.highcapable.betterandroid.ui.extension.view.layoutManager
 import com.highcapable.betterandroid.ui.extension.view.tag
@@ -191,7 +192,11 @@ class ConfigureActivity : BaseActivity<ActivityConfigBinding>() {
         onBackPressedDispatcher.addCallback(this, restoreFilterCallback)
         onBackPressedDispatcher.addCallback(this, collapsePanelCallback)
         binding.titleBackIcon.setOnClickListener { onBackPressedDispatcher.onBackPressed() }
-        binding.swipeRefreshLayout.setOnRefreshListener { fetchData() }
+        binding.swipeRefreshLayout.setOnRefreshListener {
+            binding.swipeRefreshLayout.isRefreshing = false
+            // 刷新球收起后再请求和提交数据，避免列表通知打断收起动画
+            runDelayed(250) { fetchData(scrollToTop = true) }
+        }
         iconLoader.bindScrollState(binding.listView)
         VerticalFastScroller(
             recyclerView = binding.listView,
@@ -312,7 +317,7 @@ class ConfigureActivity : BaseActivity<ActivityConfigBinding>() {
                         AppConfigItem(bean, type)
                     }
                     submitList(items) {
-                        if (scrollToTop && isDestroyed.not()) binding.listView.scrollToFirstPosition()
+                        if (scrollToTop && isDestroyed.not()) binding.listView.smoothScrollToFirstPosition()
                     }
                 }
             }
@@ -364,10 +369,10 @@ class ConfigureActivity : BaseActivity<ActivityConfigBinding>() {
         AppPopupMenu(this, items, selectedItem, minWidthDp = 144, onItemSelected = result).show(anchor, verticalOffsetDp = verticalOffsetDp)
     }
 
-    /** 获取已安装应用快照 */
-    private fun fetchData() {
+    /** 获取已安装应用快照，仅手动下拉时在提交后回顶 */
+    private fun fetchData(scrollToTop: Boolean = false) {
         val requestId = ++refreshRequestId
-        binding.swipeRefreshLayout.isRefreshing = true
+        binding.swipeRefreshLayout.isRefreshing = scrollToTop.not()
         FrameworkTool.fetchAppListData(context = this, AppFiltersBean(type = AppFiltersType.ALL)) {
             if (isDestroyed || requestId != refreshRequestId) return@fetchAppListData
             binding.swipeRefreshLayout.isRefreshing = false
@@ -377,7 +382,7 @@ class ConfigureActivity : BaseActivity<ActivityConfigBinding>() {
             }
             binding.globalIcon.isVisible = true
             binding.filterIcon.isVisible = true
-            updateList()
+            updateList(scrollToTop = scrollToTop && it != null)
         }
     }
 
@@ -387,7 +392,7 @@ class ConfigureActivity : BaseActivity<ActivityConfigBinding>() {
     }
 
     /** 按过滤条件从快照更新列表 */
-    private fun updateList() {
+    private fun updateList(scrollToTop: Boolean = false) {
         restoreFilterCallback.isEnabled = isFiltering
         binding.filterIcon.imageTintList = ColorStateList.valueOf(getColorCompat(if (isFiltering) R.color.colorGroupActive else R.color.colorTextGray))
         listData.clear()
@@ -400,7 +405,7 @@ class ConfigureActivity : BaseActivity<ActivityConfigBinding>() {
                 AppFiltersType.ALL -> true
             }
         })
-        onChanged?.invoke(true)
+        onChanged?.invoke(scrollToTop)
         binding.batchIcon.isVisible = listData.isNotEmpty()
         binding.listNoDataView.isVisible = listData.isEmpty()
         binding.titleCountText.text = resources.getQuantityString(R.plurals.result_count, listData.size, listData.size)
