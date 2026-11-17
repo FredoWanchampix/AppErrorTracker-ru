@@ -107,7 +107,7 @@
     <string name="crash_dialog_always_show_reopen_tip">有効化すると、クラッシュのダイアログや通知で、繰り返しクラッシュした場合も「アプリを再起動」が表示されます。現在のエラーがメインプロセスのものではない場合、またはアプリを開けない場合、このオプションは表示されません。</string>
     <string name="crash_dialog_prevent_accidental_taps">クラッシュ ダイアログの誤操作を防止</string>
     <string name="crash_dialog_prevent_accidental_taps_tip">有効化すると、クラッシュ ダイアログがポップアップ表示された後の 1 秒以内は、クリックイベントに応答しなくなります。</string>
-    <string name="developer_notice_tip">このモジュールは、Android 開発者のために特別に設計されています。\n\nコンピューターが接続できず、ADB が実行できない可能性がある場合にこのモジュールを使用する事でインストールされているアプリの例外を素早くキャプチャし、問題を素早く特定する事ができます。\n\nアプリがクラッシュしたときのエラーログは、開発者にとって貴重な財産です。開発者でなくても、このモジュールをインストールする事で開発者に問題を素早く解決させるための例外情報を提供する事ができます。</string>
+    <string name="developer_notice_tip">このモジュールは、Android 開発者のために特別に設計されています。\n\nPC に接続できず、ADB でデバッグできないときでも、インストール済みのアプリで発生したエラーをすばやく取得し、問題の特定に役立てることができます。\n\nアプリのクラッシュログは、開発者にとって貴重な情報です。開発者でなくても、このモジュールを使ってエラーの情報を提供することで、問題の早期解決に協力できます。</string>
     <string name="developer_notice">使用方法</string>
     <string name="warning">警告</string>
     <string name="fast_restart_problem">カスタムされたシステムによっては、高速再起動の使用後にエラーが発生する場合があります。\n\n続行しますか？</string>
