@@ -1,7 +1,6 @@
 <resources>
     <string name="app_name">App Error Tracker</string>
     <string name="module_desc">Track app errors in the system by fankes@github</string>
-    <string name="empty_label" translatable="false" />
     <string name="app_info">App Info</string>
     <string name="reopen_app">Open App Again</string>
     <string name="error_report">Error Report</string>
@@ -15,6 +14,7 @@
     <string name="close_app">Close App</string>
     <string name="aerr_title">%1$s has stopped</string>
     <string name="aerr_repeated_title">%1$s keeps stopping</string>
+    <string name="system_dialog_creation_failed">Failed to create the system dialog</string>
     <string name="aerr_notify_title">“%1$s” has stopped</string>
     <string name="aerr_notify_repeated_title">“%1$s” keeps stopping</string>
     <string name="crash_flood_muted_title">Muted error alerts for “%1$s”</string>
@@ -77,7 +77,7 @@
     <string name="day_ago">days ago</string>
     <string name="month_ago">months ago</string>
     <string name="year_ago">years ago</string>
-    <string name="crash_process">Crashed Process \"%1$s\"</string>
+    <string name="crash_process">Process \"%1$s\"</string>
     <string name="share_error_report">Share Error Report</string>
     <string name="preference_settings">Preference Settings</string>
     <string name="only_show_errors_in_front">Foreground app errors only</string>

@@ -15,6 +15,7 @@
     <string name="close_app">关闭应用</string>
     <string name="aerr_title">%1$s 已停止运行</string>
     <string name="aerr_repeated_title">%1$s 屡次停止运行</string>
+    <string name="system_dialog_creation_failed">系统对话框创建失败</string>
     <string name="aerr_notify_title">“%1$s” 已停止运行</string>
     <string name="aerr_notify_repeated_title">“%1$s” 屡次停止运行</string>
     <string name="crash_flood_muted_title">已忽略 “%1$s” 的异常提醒</string>
@@ -78,7 +79,7 @@
     <string name="day_ago">天前</string>
     <string name="month_ago">月前</string>
     <string name="year_ago">年前</string>
-    <string name="crash_process">异常进程 \"%1$s\"</string>
+    <string name="crash_process">进程 \"%1$s\"</string>
     <string name="share_error_report">分享错误报告</string>
     <string name="preference_settings">偏好设置</string>
     <string name="only_show_errors_in_front">仅显示前台应用发生的异常</string>

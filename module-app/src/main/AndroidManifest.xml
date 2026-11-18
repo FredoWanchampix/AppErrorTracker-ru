@@ -69,16 +69,6 @@
             android:screenOrientation="behind" />
 
         <activity
-            android:name=".ui.activity.error.ErrorDisplayActivity"
-            android:excludeFromRecents="true"
-            android:exported="true"
-            android:label="@string/empty_label"
-            android:launchMode="singleTask"
-            android:screenOrientation="behind"
-            android:taskAffinity=":display"
-            android:theme="@style/Theme.AppErrorTracker.Translucent" />
-
-        <activity
             android:name=".ui.activity.error.ErrorReportDetailActivity"
             android:exported="true"
             android:label="@string/error_report"

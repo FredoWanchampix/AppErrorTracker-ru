@@ -68,15 +68,12 @@ object FrameworkTool {
     private const val CALL_APP_ERROR_REPORTS_DATA_REMOVE_RESULT = "call_app_error_reports_data_remove_result"
     private const val CALL_APP_ERROR_REPORTS_DATA_CLEAR_RESULT = "call_app_error_reports_data_clear_result"
     private const val CALL_DEBUG_LOG_DATA_CLEAR_RESULT = "call_debug_log_data_clear_result"
-    private const val CALL_MUTED_ERRORS_IF_UNLOCK_RESULT = "call_muted_errors_if_unlock_result"
-    private const val CALL_MUTED_ERRORS_IF_RESTART_RESULT = "call_muted_errors_if_restart_result"
     private const val CALL_UNMUTE_ERRORS_APP_DATA_RESULT = "call_unmute_errors_app_data_result"
     private const val CALL_UNMUTE_ALL_ERRORS_APPS_DATA_RESULT = "call_unmute_all_errors_apps_data_result"
 
     private val CALL_APP_ERROR_REPORT_DATA_GET = ChannelData<Int>("call_app_error_report_data_get")
     private val CALL_APP_ERROR_REPORTS_DETAIL_GET = ChannelData<ArrayList<String>>("call_app_error_reports_detail_get")
     private val CALL_DEBUG_LOG_DATA_GET = ChannelData<Int>("call_debug_log_data_get")
-    private val CALL_OPEN_SPECIFY_APP = ChannelData<Pair<String, Int>>("call_open_specify_app")
     private val CALL_APP_LIST_DATA_GET = ChannelData<AppFiltersBean>("call_app_info_list_data_get")
     private val CALL_APP_ERROR_REPORTS_DATA_REMOVE = ChannelData<ArrayList<String>>("call_app_error_reports_data_remove")
     private val CALL_APP_LIST_DATA_GET_RESULT = ChannelData<ArrayList<AppInfoBean>>("call_app_info_list_data_get_result")
@@ -88,8 +85,6 @@ object FrameworkTool {
     private val CALL_MUTED_ERRORS_APP_DATA_GET_RESULT = ChannelData<ArrayList<MutedAppBean>>("call_muted_app_error_reports_data_get_result")
     private val CALL_DEBUG_LOG_DATA_GET_RESULT = ChannelData<ArrayList<DebugLogBean>>("call_debug_log_data_get_result")
     private val CALL_UNMUTE_ERRORS_APP_DATA = ChannelData<MutedAppBean>("call_unmute_errors_app_data")
-    private val CALL_MUTED_ERRORS_IF_UNLOCK = ChannelData<Pair<String, Int>>("call_muted_errors_if_unlock")
-    private val CALL_MUTED_ERRORS_IF_RESTART = ChannelData<Pair<String, Int>>("call_muted_errors_if_restart")
 
     private val CALL_APP_INFOS_GET = ChannelData<Pair<String, ArrayList<Pair<String, Int>>>>("call_app_infos_get")
     private val CALL_APP_INFOS_RESULT = ChannelData<Pair<String, ArrayList<AppInfoBean>>>("call_app_infos_result")
@@ -164,12 +159,6 @@ object FrameworkTool {
         fun onRefreshFrameworkPrefsData(callback: () -> Unit) = instance?.dataChannel?.wait(CALL_REFRESH_HOST_PREFS_DATA) { callback() }
 
         /**
-         * 监听使用系统框架打开 APP
-         * @param result 回调包名和用户 ID
-         */
-        fun onOpenAppUsedFramework(result: (Pair<String, Int>) -> Unit) = instance?.dataChannel?.wait(CALL_OPEN_SPECIFY_APP) { result(it) }
-
-        /**
          * 监听发送指定 APP 异常信息
          * @param result 回调数据
          */
@@ -229,32 +218,6 @@ object FrameworkTool {
                 wait(CALL_APP_ERROR_REPORTS_DATA_CLEAR) {
                     callback()
                     put(CALL_APP_ERROR_REPORTS_DATA_CLEAR_RESULT)
-                }
-            }
-        }
-
-        /**
-         * 监听忽略 APP 的错误直到设备重新解锁
-         * @param result 回调包名和用户 ID
-         */
-        fun onMutedErrorsIfUnlock(result: (Pair<String, Int>) -> Unit) {
-            instance?.dataChannel?.with {
-                wait(CALL_MUTED_ERRORS_IF_UNLOCK) {
-                    result(it)
-                    put(CALL_MUTED_ERRORS_IF_UNLOCK_RESULT)
-                }
-            }
-        }
-
-        /**
-         * 监听忽略 APP 的错误直到设备重新启动
-         * @param result 回调包名和用户 ID
-         */
-        fun onMutedErrorsIfRestart(result: (Pair<String, Int>) -> Unit) {
-            instance?.dataChannel?.with {
-                wait(CALL_MUTED_ERRORS_IF_RESTART) {
-                    result(it)
-                    put(CALL_MUTED_ERRORS_IF_RESTART_RESULT)
                 }
             }
         }
@@ -436,15 +399,6 @@ object FrameworkTool {
     fun refreshFrameworkPrefsData(context: Context) = context.applicationContext.systemDataChannel().put(CALL_REFRESH_HOST_PREFS_DATA)
 
     /**
-     * 使用系统框架打开 [packageName]
-     * @param context 实例
-     * @param packageName APP 包名
-     * @param userId APP 用户 ID
-     */
-    fun openAppUsedFramework(context: Context, packageName: String, userId: Int) =
-        context.applicationContext.systemDataChannel().put(CALL_OPEN_SPECIFY_APP, Pair(packageName, userId))
-
-    /**
      * 在模块进程中监听记录变更，只保存版本，不持有页面
      * @param context 实例
      */
@@ -543,36 +497,6 @@ object FrameworkTool {
             context.applicationContext.systemDataChannel().with {
                 wait(CALL_APP_ERROR_REPORTS_DATA_CLEAR_RESULT) { receive(Unit) }
                 put(CALL_APP_ERROR_REPORTS_DATA_CLEAR)
-            }
-        }
-
-    /**
-     * 忽略 [packageName] 的错误直到设备重新解锁
-     * @param context 实例
-     * @param packageName APP 包名
-     * @param userId 发生异常的 Android 用户 ID
-     * @param callback 是否收到宿主确认，超时为 false
-     */
-    fun mutedErrorsIfUnlock(context: Context, packageName: String, userId: Int, callback: (Boolean) -> Unit) =
-        request(context, CALL_MUTED_ERRORS_IF_UNLOCK_RESULT, { callback(it != null) }) { receive ->
-            context.applicationContext.systemDataChannel().with {
-                wait(CALL_MUTED_ERRORS_IF_UNLOCK_RESULT) { receive(Unit) }
-                put(CALL_MUTED_ERRORS_IF_UNLOCK, packageName to userId)
-            }
-        }
-
-    /**
-     * 忽略 [packageName] 的错误直到设备重新启动
-     * @param context 实例
-     * @param packageName APP 包名
-     * @param userId 发生异常的 Android 用户 ID
-     * @param callback 是否收到宿主确认，超时为 false
-     */
-    fun mutedErrorsIfRestart(context: Context, packageName: String, userId: Int, callback: (Boolean) -> Unit) =
-        request(context, CALL_MUTED_ERRORS_IF_RESTART_RESULT, { callback(it != null) }) { receive ->
-            context.applicationContext.systemDataChannel().with {
-                wait(CALL_MUTED_ERRORS_IF_RESTART_RESULT) { receive(Unit) }
-                put(CALL_MUTED_ERRORS_IF_RESTART, packageName to userId)
             }
         }
 

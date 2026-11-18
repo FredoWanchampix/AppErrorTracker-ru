@@ -36,6 +36,7 @@ import android.os.Message
 import android.os.SystemClock
 import android.util.ArrayMap
 import android.util.Log
+import android.view.Display
 import androidx.core.graphics.drawable.IconCompat
 import androidx.core.graphics.drawable.toBitmap
 import androidx.core.net.toUri
@@ -50,15 +51,16 @@ import com.fankes.apperrortracker.data.AppErrorRecordData
 import com.fankes.apperrortracker.data.ConfigData
 import com.fankes.apperrortracker.data.DebugLogRecordData
 import com.fankes.apperrortracker.data.enum.AppErrorConfigType
-import com.fankes.apperrortracker.ui.activity.error.ErrorDisplayActivity
 import com.fankes.apperrortracker.ui.activity.error.ErrorReportDetailActivity
 import com.fankes.apperrortracker.ui.activity.error.MutedAppsActivity
+import com.fankes.apperrortracker.ui.dialog.ErrorDisplayDialog
 import com.fankes.apperrortracker.utils.factory.appIconOf
 import com.fankes.apperrortracker.utils.factory.appNameOf
 import com.fankes.apperrortracker.utils.factory.forUser
 import com.fankes.apperrortracker.utils.factory.isAppCanOpened
 import com.fankes.apperrortracker.utils.factory.isSystemAppOf
 import com.fankes.apperrortracker.utils.factory.openApp
+import com.fankes.apperrortracker.utils.factory.openSelfSetting
 import com.fankes.apperrortracker.utils.factory.pushNotify
 import com.fankes.apperrortracker.utils.factory.toArrayList
 import com.fankes.apperrortracker.utils.factory.toast
@@ -73,6 +75,7 @@ import com.highcapable.betterandroid.system.extension.component.getPackageInfoOr
 import com.highcapable.betterandroid.ui.component.notification.factory.NotificationAction
 import com.highcapable.betterandroid.ui.component.notification.factory.notificationManager
 import com.highcapable.betterandroid.ui.extension.component.base.getDrawableCompat
+import com.highcapable.kavaref.KavaRef.Companion.asResolver
 import com.highcapable.kavaref.KavaRef.Companion.resolve
 import com.highcapable.kavaref.extension.VariousClass
 import com.highcapable.yukihookapi.extension.kavaref.hook
@@ -141,16 +144,21 @@ object FrameworkHooker : YukiBaseHooker() {
 
     private val mainHandler by lazy { Handler(Looper.getMainLooper()) }
 
+    /** 由 [muteLock] 保护，释放后不再创建窗口宿主 */
+    private var errorDisplayDialog: ErrorDisplayDialog? = null
+
     @Suppress("StaticFieldLeak")
     private var unreportedErrorRecorder: UnreportedErrorRecorder? = null
 
     /** 卸载模块时停止采集并移除持有采集器的引用 */
     fun release() {
         releaseRecorder()
-        synchronized(muteLock) {
+        val dialog = synchronized(muteLock) {
             isReleased = true
             clearCrashFloods()
+            errorDisplayDialog.also { errorDisplayDialog = null }
         }
+        dialog?.dismiss()
     }
 
     private fun releaseRecorder() {
@@ -354,6 +362,13 @@ object FrameworkHooker : YukiBaseHooker() {
          */
         val isMainProcess = packageName == processName
 
+        private fun windowController(proc: Any) = ProcessRecordClass.resolve()
+            .optional(silent = true)
+            .firstFieldOrNull {
+                name = "mWindowProcessController"
+                superclass()
+            }?.of(proc)?.get()
+
         /**
          * 获取当前进程是否有可见的 Activity
          *
@@ -361,17 +376,13 @@ object FrameworkHooker : YukiBaseHooker() {
          * @return [Boolean]
          */
         val hasVisibleActivities = run {
-            val controller = ProcessRecordClass.resolve().optional(silent = true)
-                .firstFieldOrNull {
-                    name = "mWindowProcessController"
-                    superclass()
-                }?.of(proc)?.get()
-            if (controller != null)
+            val windowController = windowController(proc)
+            if (windowController != null)
                 WindowProcessControllerClass.resolve().optional()
                     .firstMethodOrNull {
                         name = "hasVisibleActivities"
                         emptyParameters()
-                    }?.of(controller)?.invoke<Boolean>() == true
+                    }?.of(windowController)?.invoke<Boolean>() == true
             else ProcessRecordClass.resolve().optional()
                 .firstFieldOrNull { name = "activities" }
                 ?.of(proc)?.get<List<*>>()?.any { activity ->
@@ -380,6 +391,18 @@ object FrameworkHooker : YukiBaseHooker() {
                         ?.of(activity)?.get<Boolean>() == true
                 } == true
         }
+
+        /** 清理进程前保存活动所在屏幕，无法确认时不创建系统窗口 */
+        val displayId = if (userId == 0 && uid in 10000 until 100000 && hasVisibleActivities) runCatching {
+            windowController(proc)?.asResolver()?.optional(silent = true)?.firstMethodOrNull {
+                name = "getTopActivityDisplayArea"
+                emptyParameters()
+            }?.invoke()?.asResolver()?.optional(silent = true)?.firstMethodOrNull {
+                name = "getDisplayId"
+                emptyParameters()
+                superclass()
+            }?.invoke<Int>()
+        }.onFailure { YLog.warn("Cannot resolve crash dialog display", it) }.getOrNull() else null
 
         /** 当前进程是否短时内重复崩溃 */
         var isRepeatingCrash = false
@@ -441,8 +464,20 @@ object FrameworkHooker : YukiBaseHooker() {
             registerReceiver(Intent.ACTION_SCREEN_ON) { _, _ ->
                 synchronized(muteLock) { updateCrashFloods(SystemClock.elapsedRealtime()) }
             }
+            registerReceiver(
+                Intent.ACTION_SCREEN_OFF,
+                @Suppress("DEPRECATION")
+                Intent.ACTION_CLOSE_SYSTEM_DIALOGS,
+                "android.intent.action.USER_SWITCHED", 
+                exported = false
+            ) { _, _ ->
+                synchronized(muteLock) { errorDisplayDialog }?.dismiss()
+            }
             // 刷新模块 Resources 缓存
-            registerReceiver(Intent.ACTION_LOCALE_CHANGED) { _, _ -> module.reloadResources() }
+            registerReceiver(Intent.ACTION_LOCALE_CHANGED) { _, _ ->
+                synchronized(muteLock) { errorDisplayDialog }?.dismiss()
+                module.reloadResources()
+            }
         }
         // 启动时从本地获取异常记录数据 - 热重载后也会使用已有的 Application 再次回调
         withApplicationReady {
@@ -460,10 +495,6 @@ object FrameworkHooker : YukiBaseHooker() {
                 if (!ConfigData.isAutoMuteCrashFloodsEnabled) synchronized(muteLock) { clearCrashFloods() }
                 unreportedErrorRecorder?.refresh()
                 if (preferences.isAvailable.not()) YLog.warn("Cannot refreshing config data, preferences is not available")
-            }
-            onOpenAppUsedFramework {
-                hostApplication?.openApp(it.first, it.second)
-                YLog.info("Opened \"${it.first}\"${it.second.takeIf { e -> e > 0 }?.let { e -> " --user $e" } ?: ""}")
             }
             onPushAppErrorReportData {
                 // 进程 ID 可能被复用，取同一个进程 ID 下最新的记录
@@ -485,14 +516,6 @@ object FrameworkHooker : YukiBaseHooker() {
             }
             onPushDebugLogData { DebugLogRecordData.readLatest(it) }
             onClearDebugLogData { DebugLogRecordData.clearAll() }
-            onMutedErrorsIfUnlock { (packageName, userId) ->
-                addManualMute(packageName, userId, mutedErrorsIfUnlockApps)
-                YLog.info("Muted \"$packageName\" --user $userId until unlocks")
-            }
-            onMutedErrorsIfRestart { (packageName, userId) ->
-                addManualMute(packageName, userId, mutedErrorsIfRestartApps)
-                YLog.info("Muted \"$packageName\" --user $userId until restarts")
-            }
             onPushMutedErrorAppsCount {
                 synchronized(muteLock) {
                     val now = SystemClock.elapsedRealtime()
@@ -670,20 +693,18 @@ object FrameworkHooker : YukiBaseHooker() {
         fun showAppErrorsWithToast() = context.toast(errorNotifyTitle)
 
         /** 使用对话框展示异常信息 */
-        fun showAppErrorsWithDialog() =
-            ErrorDisplayActivity.start(
-                context, ErrorDisplayBean(
-                    pid = pid,
-                    userId = userId,
-                    packageName = packageName,
-                    processName = processName,
-                    appName = appName,
-                    title = errorTitle,
-                    isShowAppInfoButton = isActualApp,
-                    isShowReopenButton = isShowReopenButton,
-                    isShowCloseAppButton = isActualApp
-                )
-            )
+        fun showAppErrorsWithDialog() = showErrorDialog(
+            context, ErrorDisplayBean(
+                userId = userId,
+                packageName = packageName,
+                processName = processName,
+                appName = appName,
+                title = errorTitle,
+                isShowAppInfoButton = isActualApp,
+                isShowReopenButton = isShowReopenButton,
+                isShowCloseAppButton = isActualApp
+            ), reportFileName, displayId
+        )
         if (isMutedByCrashFlood) return
         // 排队的旧提醒也不能在限时忽略生效后发出
         val muted = synchronized(muteLock) {
@@ -707,6 +728,60 @@ object FrameworkHooker : YukiBaseHooker() {
                 (if (packageName != processName) " --process \"$processName\"" else "") +
                 "${if (userId != 0) " --user $userId" else ""} --pid $pid"
         ) else YLog.error("Process \"$processName\" ${if (isRepeatingCrash) "keeps stopping" else "has stopped"} --pid $pid")
+    }
+
+    private fun showErrorDialog(context: Context, display: ErrorDisplayBean, fileName: String, displayId: Int?) {
+        val packageName = display.packageName
+        val userId = display.userId
+        fun isAllowed() = synchronized(muteLock) {
+            !isReleased && !isManuallyMuted(packageName, userId) &&
+                !crashFloods.isMuted(packageName, userId, SystemClock.elapsedRealtime())
+        }
+        val resources = module.resources
+        fun showFailure() {
+            if (isAllowed()) context.toast(resources.getString(R.string.system_dialog_creation_failed))
+        }
+        if (displayId != Display.DEFAULT_DISPLAY || fileName.isBlank()) return showFailure()
+        val renderer = runCatching {
+            if (!ErrorDisplayDialog.canShow(context, userId)) return showFailure()
+            val existing = synchronized(muteLock) { errorDisplayDialog }
+            existing ?: ErrorDisplayDialog(requireNotNull(hostClassLoader)).let { created ->
+                synchronized(muteLock) {
+                    if (isReleased) return
+                    created.also { errorDisplayDialog = it }
+                }
+            }
+        }.onFailure { YLog.warn("Cannot initialize system crash dialog", it) }.getOrNull() ?: return showFailure()
+        renderer.show(
+            display = display,
+            resources = resources,
+            useMaterial3 = ConfigData.isEnableMaterial3StyleAppErrorsDialog,
+            preventMisoperation = ConfigData.isEnablePreventMisoperation,
+            isAllowed = ::isAllowed,
+            onFailure = { isCurrent -> mainHandler.post { if (isCurrent()) showFailure() } },
+            onAction = { action, isCurrent ->
+                mainHandler.post {
+                    if (!isCurrent()) return@post
+                    runCatching {
+                        if (!ErrorDisplayDialog.canShow(context, userId)) return@post
+                        when (action) {
+                            ErrorDisplayDialog.Action.APP_INFO -> context.openSelfSetting(packageName).getOrThrow()
+                            ErrorDisplayDialog.Action.REOPEN -> context.openApp(packageName, userId).getOrThrow()
+                            ErrorDisplayDialog.Action.REPORT -> context.startActivity(
+                                ErrorReportDetailActivity.intent(fileName).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            )
+                            ErrorDisplayDialog.Action.MUTE_UNTIL_UNLOCK, ErrorDisplayDialog.Action.MUTE_UNTIL_RESTART -> {
+                                val untilUnlock = action == ErrorDisplayDialog.Action.MUTE_UNTIL_UNLOCK
+                                addManualMute(packageName, userId, if (untilUnlock) mutedErrorsIfUnlockApps else mutedErrorsIfRestartApps)
+                                val message = if (untilUnlock) R.string.mute_if_unlock_tip else R.string.mute_if_restart_tip
+                                context.toast(module.resources.getString(message, display.appName))
+                            }
+                            ErrorDisplayDialog.Action.CLOSE -> Unit
+                        }
+                    }.onFailure { YLog.error("Cannot handle system crash dialog action", it) }
+                }
+            }
+        )
     }
 
     /**

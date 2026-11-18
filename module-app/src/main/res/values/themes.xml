@@ -67,8 +67,8 @@
         <item name="android:windowEnterAnimation">@anim/popup_menu_enter_left</item>
     </style>
 
-    <!-- Translucent application theme. -->
-    <style name="Theme.AppErrorTracker.Translucent" parent="Theme.MaterialComponents.DayNight.NoActionBar">
+    <!-- System crash dialog base theme. -->
+    <style name="Theme.AppErrorTracker.SystemErrorDialog" parent="Theme.MaterialComponents.DayNight.NoActionBar">
         <item name="android:background">@android:color/transparent</item>
         <item name="android:windowBackground">@android:color/transparent</item>
         <item name="android:windowContentOverlay">@android:color/transparent</item>
@@ -78,8 +78,8 @@
         <item name="android:windowIsTranslucent">true</item>
     </style>
 
-    <!-- Translucent Material 3 dynamic colors application theme. -->
-    <style name="Theme.AppErrorTracker.Translucent.Material3" parent="Theme.Material3.DynamicColors.DayNight.NoActionBar">
+    <!-- System crash dialog base theme with Material 3 dynamic colors. -->
+    <style name="Theme.AppErrorTracker.SystemErrorDialog.Material3" parent="Theme.Material3.DynamicColors.DayNight.NoActionBar">
         <item name="android:background">@android:color/transparent</item>
         <item name="android:windowBackground">@android:color/transparent</item>
         <item name="android:windowContentOverlay">@android:color/transparent</item>

@@ -25,7 +25,6 @@ import java.io.Serializable
 
 /**
  * 应用异常信息显示 bean
- * @param pid APP 进程 ID
  * @param userId APP 用户 ID
  * @param packageName APP 包名
  * @param processName APP 进程名
@@ -36,7 +35,6 @@ import java.io.Serializable
  * @param isShowReopenButton 是否显示重新打开按钮
  */
 data class ErrorDisplayBean(
-    var pid: Int,
     var userId: Int,
     var packageName: String,
     var processName: String,
