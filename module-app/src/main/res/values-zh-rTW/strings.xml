@@ -88,6 +88,8 @@
     <string name="auto_mute_crash_floods_tip">啟用後，當同一應用在 10 秒內連續發生 5 次異常時，將暫時忽略該應用的異常提醒 3 分鐘。期間發生的異常不會發出任何提醒，但仍會紀錄到異常歷史中。</string>
     <string name="record_unreported_errors">記錄應用未回報的異常</string>
     <string name="record_unreported_errors_tip">啟用後，將同時記錄系統當機日誌中的執行緒異常，即使應用設定了自己的異常處理常式。記錄會進入異常歷史，顯示方式仍交由應用本身處理，模組不會額外發出提醒。</string>
+    <string name="auto_print_error_stack_to_logcat">自動輸出異常堆疊至主控台</string>
+    <string name="auto_print_error_stack_to_logcat_tip">啟用後，新擷取的應用異常堆疊會自動輸出至主控台 (logcat)，異常資訊仍會記錄到異常歷史中。</string>
     <string name="muted_apps">已忽略的應用</string>
     <string name="unmute">取消忽略</string>
     <string name="unmute_all">取消全部忽略</string>

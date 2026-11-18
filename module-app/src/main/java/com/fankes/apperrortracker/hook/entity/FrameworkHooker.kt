@@ -35,6 +35,7 @@ import android.os.Looper
 import android.os.Message
 import android.os.SystemClock
 import android.util.ArrayMap
+import android.util.Log
 import androidx.core.graphics.drawable.IconCompat
 import androidx.core.graphics.drawable.toBitmap
 import androidx.core.net.toUri
@@ -775,7 +776,15 @@ object FrameworkHooker : YukiBaseHooker() {
             return AppErrorConfigType.NOTHING
         }
         report.processName = processName
-        onRecorded(AppErrorRecordData.add(report))
+        val recorded = AppErrorRecordData.add(report)
+        onRecorded(recorded.report)
+        if (recorded.isNew && ConfigData.isAutoPrintErrorStackToLogcatEnabled) {
+            val stackTrace = recorded.report.stackTrace
+            if (stackTrace.isNotBlank() && stackTrace != "unknown") mainHandler.post {
+                // 使用能拆分长消息的重载，只写入 logcat
+                Log.e(YLog.Config.tag, stackTrace, null)
+            }
+        }
         YLog.info("Received ${if (forceSilent) "supplemental" else "crash"} application data${if (userId != 0) " --user $userId" else ""} --pid $pid")
         if (forceSilent) return AppErrorConfigType.NOTHING
         val target = if (AppErrorConfigData.isAppShowingType(AppErrorConfigType.GLOBAL, packageName)) "" else packageName

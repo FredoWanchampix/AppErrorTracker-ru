@@ -88,6 +88,8 @@
     <string name="auto_mute_crash_floods_tip">After enabling, error alerts are muted for 3 minutes when the same app crashes 5 times within 10 seconds. Errors during this time are still saved in the error history.</string>
     <string name="record_unreported_errors">Record unreported errors</string>
     <string name="record_unreported_errors_tip">After enabling, thread errors in system crash logs are also recorded, even if an app has its own error handler. The records are saved in Error History, while the app remains responsible for presenting the errors. The module does not issue any additional alerts.</string>
+    <string name="auto_print_error_stack_to_logcat">Auto-print stack traces</string>
+    <string name="auto_print_error_stack_to_logcat_tip">After enabling, stack traces for newly captured app errors are automatically printed to logcat. Error details are still saved in the error history.</string>
     <string name="muted_apps">Muted Apps</string>
     <string name="unmute">Unmute</string>
     <string name="unmute_all">Unmute All</string>

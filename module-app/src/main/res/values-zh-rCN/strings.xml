@@ -89,6 +89,8 @@
     <string name="auto_mute_crash_floods_tip">启用后，当同一应用在 10 秒内连续发生 5 次异常时，将临时忽略该应用的异常提醒 3 分钟。期间发生的异常虽然不会有任何提醒信息，但是它们都会被记录到异常历史中。</string>
     <string name="record_unreported_errors">记录应用未上报的异常</string>
     <string name="record_unreported_errors_tip">启用后，将同时记录系统崩溃日志中的线程异常，即使应用设置了自己的异常处理器。记录会进入异常历史，展示方案仍交由应用自身处理，模块不会额外发出提醒。</string>
+    <string name="auto_print_error_stack_to_logcat">自动打印异常堆栈到控制台</string>
+    <string name="auto_print_error_stack_to_logcat_tip">启用后，新捕获的应用异常堆栈将自动打印到控制台 (logcat)，异常信息仍会被记录到异常历史中。</string>
     <string name="muted_apps">已忽略的应用</string>
     <string name="unmute">取消忽略</string>
     <string name="unmute_all">取消全部忽略</string>

@@ -62,6 +62,11 @@ object AppErrorRecordData {
      */
     private val errorReportsDataFiles get() = errorReportsDataFolder.listFiles()?.sortedByDescending { it.lastModified() } ?: emptyList()
 
+    /**
+     * 添加后的报告及其是否为新记录
+     */
+    data class AddResult(val report: AppErrorReportBean, val isNew: Boolean)
+
     /** 已记录的全部 APP 异常信息数组 */
     var allData = CopyOnWriteArrayList<AppErrorReportBean>()
 
@@ -135,14 +140,14 @@ object AppErrorRecordData {
     /**
      * 添加异常记录，关联同次异常的系统报告与日志补记
      * @param bean [AppErrorReportBean] 实例
-     * @return [AppErrorReportBean]
+     * @return [AddResult]
      */
     @Synchronized
-    fun add(bean: AppErrorReportBean): AppErrorReportBean {
+    fun add(bean: AppErrorReportBean): AddResult {
         if (bean.crashLogTimestamp >= 0) allData.firstOrNull {
             it.processUid == bean.processUid && it.pid == bean.pid &&
                 it.crashLogTimestamp == bean.crashLogTimestamp && it.crashLogThreadId == bean.crashLogThreadId
-        }?.let { return it }
+        }?.let { return AddResult(it, isNew = false) }
         val candidates = if (bean.processUid >= 0 && !bean.isNativeCrash) allData.indices.filter { index ->
             val existing = allData[index]
             val oppositeSource = if (bean.isSystemReported) !existing.isSystemReported
@@ -172,14 +177,14 @@ object AppErrorRecordData {
             allData[index] = merged
             save(merged)
             FrameworkTool.Host.notifyAppErrorReportsChanged()
-            return merged
+            return AddResult(merged, isNew = false)
         }
         // 同一进程可能在同一毫秒内有多个线程逃逸，文件名不能相互覆盖
         while (allData.any { it.jsonFileName == bean.jsonFileName }) bean.timestamp++
         allData.add(0, bean)
         save(bean)
         FrameworkTool.Host.notifyAppErrorReportsChanged()
-        return bean
+        return AddResult(bean, isNew = true)
     }
 
     private fun sameProcess(first: AppErrorReportBean, second: AppErrorReportBean) =

@@ -56,6 +56,9 @@ object ConfigData {
     /** 记录应用未上报的异常 */
     val ENABLE_RECORD_UNREPORTED_ERRORS = PreferenceData("_enable_record_unreported_errors", false)
 
+    /** 自动打印异常堆栈到控制台 */
+    val ENABLE_AUTO_PRINT_ERROR_STACK_TO_LOGCAT = PreferenceData("_enable_auto_print_error_stack_to_logcat", false)
+
     /** 错误对话框始终显示“重新打开”选项 */
     val ENABLE_ALWAYS_SHOWS_REOPEN_APP_OPTIONS = PreferenceData("_enable_always_shows_reopen_app_options", false)
 
@@ -216,6 +219,16 @@ object ConfigData {
         get() = getBoolean(ENABLE_RECORD_UNREPORTED_ERRORS)
         set(value) {
             putBoolean(ENABLE_RECORD_UNREPORTED_ERRORS, value)
+        }
+
+    /**
+     * 是否自动打印异常堆栈到控制台
+     * @return [Boolean]
+     */
+    var isAutoPrintErrorStackToLogcatEnabled
+        get() = getBoolean(ENABLE_AUTO_PRINT_ERROR_STACK_TO_LOGCAT)
+        set(value) {
+            putBoolean(ENABLE_AUTO_PRINT_ERROR_STACK_TO_LOGCAT, value)
         }
 
     /**
