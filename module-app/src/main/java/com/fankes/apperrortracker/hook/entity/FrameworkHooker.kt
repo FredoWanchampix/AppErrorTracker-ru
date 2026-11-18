@@ -88,6 +88,7 @@ object FrameworkHooker : YukiBaseHooker() {
 
     private const val APP_ERROR_TRACKER_CHANNEL_ID = "APP_ERROR_TRACKER"
     private const val APP_ERROR_TRACKER_NOTIFY_ID = 1000
+    private const val APP_ERROR_FORCE_QUIT = 1
 
     /** 复制模块自身异常堆栈的广播动作 */
     private const val ACTION_COPY_SELF_CRASH = "${BuildConfigWrapper.APPLICATION_ID}.action.COPY_SELF_CRASH"
@@ -815,7 +816,9 @@ object FrameworkHooker : YukiBaseHooker() {
             } ?: return@apply
             val resultField = AppErrorDialog_DataClass.resolve().optional().firstFieldOrNull { name = "result" } ?: return@apply
             val repeatingField = AppErrorDialog_DataClass.resolve().optional().firstFieldOrNull { name = "repeating" } ?: return@apply
-            val forceQuit = AppErrorDialogClass.resolve().optional().firstFieldOrNull { name = "FORCE_QUIT" }?.get<Int>() ?: return@apply
+            // 部分系统构建内联了 FORCE_QUIT，字段不存在时使用系统退出清理分支对应的结果值
+            val forceQuit = AppErrorDialogClass.resolve().optional(silent = true)
+                .firstFieldOrNull { name = "FORCE_QUIT" }?.get<Int>() ?: APP_ERROR_FORCE_QUIT
             val setResult = AppErrorResultClass.resolve().optional().firstMethodOrNull {
                 name = "set"
                 parameters(Int::class)
