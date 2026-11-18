@@ -149,7 +149,7 @@ class LoggerActivity : BaseActivity<ActivityLoggerBinding>() {
                 onBindDiffer(
                     areItemsTheSame = { oldItem, newItem ->
                         oldItem.timestamp == newItem.timestamp && oldItem.tag == newItem.tag &&
-                            oldItem.packageName == newItem.packageName && oldItem.userId == newItem.userId &&
+                            oldItem.processName == newItem.processName && oldItem.userId == newItem.userId &&
                             oldItem.priority == newItem.priority && oldItem.msg == newItem.msg
                     },
                     areContentsTheSame = { oldItem, newItem -> oldItem.stackTrace == newItem.stackTrace }

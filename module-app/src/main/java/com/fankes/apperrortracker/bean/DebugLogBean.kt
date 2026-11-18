@@ -33,7 +33,7 @@ import kotlinx.serialization.Serializable as KSerializable
  * @param timestamp 时间戳
  * @param tag 标签
  * @param priority 优先级
- * @param packageName 包名
+ * @param processName 进程名
  * @param userId 用户 ID
  * @param msg 消息内容
  * @param stackTrace 异常堆栈 - 没有时为空
@@ -43,7 +43,7 @@ data class DebugLogBean(
     var timestamp: Long,
     var tag: String,
     var priority: String,
-    var packageName: String,
+    var processName: String,
     var userId: Int,
     var msg: String,
     var stackTrace: String
@@ -60,7 +60,7 @@ data class DebugLogBean(
             timestamp = data.timestamp,
             tag = data.tag,
             priority = data.priority,
-            packageName = data.packageName,
+            processName = data.processName,
             userId = data.userId,
             msg = data.msg,
             stackTrace = data.throwable?.stackTraceToString()?.trim() ?: ""
@@ -77,6 +77,6 @@ data class DebugLogBean(
     }
 
     override fun toString() = "[$tag][$priority]" +
-        (if (packageName.isNotBlank()) "[$packageName]" else "") +
+        (if (processName.isNotBlank()) "[$processName]" else "") +
         (if (userId != 0) "[$userId]" else "") + " $msg"
 }
