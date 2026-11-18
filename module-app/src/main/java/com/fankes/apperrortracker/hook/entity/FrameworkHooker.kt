@@ -269,6 +269,7 @@ object FrameworkHooker : YukiBaseHooker() {
                     .firstFieldOrNull {
                         name { it.endsWith("pkgList", true) }
                     }?.of(proc)?.get()
+            if (pkgList == null) return@run -1
             if (pkgList is ArrayMap<*, *>) pkgList.size
             else PackageListClass?.resolve()?.optional(silent = true)
                 ?.firstMethodOrNull {
