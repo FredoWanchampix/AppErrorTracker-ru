@@ -1,0 +1,260 @@
+/*
+ * AppErrorTracker - Track app errors in the system.
+ * Copyright (C) 2017 Fankes Studio(qzmmcn@163.com)
+ * https://github.com/KitsunePie/AppErrorTracker
+ *
+ * This software is non-free but opensource software: you can redistribute it
+ * and/or modify it under the terms of the GNU Affero General Public License
+ * as published by the Free Software Foundation; either
+ * version 3 of the License, or any later version.
+ *
+ * This software is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+ * Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * and eula along with this software.  If not, see
+ * <https://www.gnu.org/licenses/>
+ *
+ * This file is created by fankes on 2026/11/18.
+ */
+package com.fankes.apperrortracker.ui.activity.error.controller
+
+import android.content.Intent
+import android.content.res.ColorStateList
+import android.widget.TextView
+import androidx.core.content.FileProvider
+import androidx.core.text.PrecomputedTextCompat
+import androidx.core.view.isGone
+import androidx.core.view.isVisible
+import androidx.core.widget.TextViewCompat
+import com.fankes.apperrortracker.R
+import com.fankes.apperrortracker.bean.AppErrorReportBean
+import com.fankes.apperrortracker.data.ConfigData
+import com.fankes.apperrortracker.data.factory.bind
+import com.fankes.apperrortracker.databinding.ActivityErrorReportDetailBinding
+import com.fankes.apperrortracker.ui.activity.base.BaseActivity
+import com.fankes.apperrortracker.utils.factory.copyToClipboard
+import com.fankes.apperrortracker.utils.factory.openSelfSetting
+import com.fankes.apperrortracker.utils.factory.toast
+import com.fankes.apperrortracker.utils.tool.AppIconLoader
+import com.fankes.apperrortracker.utils.tool.FrameworkTool
+import com.fankes.apperrortracker.utils.tool.StackTraceShareHelper
+import com.highcapable.betterandroid.ui.extension.component.base.getColorCompat
+import com.highcapable.betterandroid.ui.extension.component.launch
+import com.highcapable.betterandroid.ui.extension.view.textColor
+import com.highcapable.yukihookapi.hook.log.YLog
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.withContext
+import java.io.File
+
+/**
+ * 在独立 Activity 和历史页内复用同一份报告内容与操作
+ */
+class ErrorReportController(
+    private val activity: BaseActivity<*>,
+    private val binding: ActivityErrorReportDetailBinding,
+    private val logExport: ReportLogExport,
+    onBack: () -> Unit
+) {
+
+    private val iconLoader = AppIconLoader(activity)
+    private val titleScrollThreshold get() = with(activity) { 30.dp }
+    private var reportApp: Pair<String, Int>? = null
+    private var reportAppName = ""
+    private var reportVersion = 0
+    private var appInfoRequestId = 0
+    private var isAppNameReady = false
+    private var isAppIconReady = false
+    private var isStackTraceReady = false
+    private var stackJob: Job? = null
+    private var onReady: (() -> Unit)? = null
+
+    init {
+        binding.titleBackIcon.setOnClickListener { onBack() }
+        binding.autoWrapErrorStackTraceSwitch.bind(ConfigData.ENABLE_AUTO_WRAP_ERROR_STACK_TRACE) {
+            onInitialize {
+                binding.errorStackTraceScrollView.isGone = it
+                binding.errorStackTraceFixedText.isVisible = it
+            }
+            onChanged {
+                reinitialize()
+                resetScrollView()
+            }
+        }
+        binding.detailTitleText.setOnClickListener { binding.appPanelScrollView.smoothScrollTo(0, 0) }
+    }
+
+    private fun getString(id: Int, vararg args: Any) =
+        if (args.isEmpty())
+            activity.getString(id)
+        else activity.getString(id, *args)
+
+    /** 绑定完整报告；需要转场时，在名称、图标和堆栈就绪后回调 */
+    fun show(appErrorReport: AppErrorReportBean, onReady: (() -> Unit)? = null) {
+        reportVersion++
+        isAppNameReady = false
+        isAppIconReady = false
+        isStackTraceReady = false
+        this.onReady = onReady
+        binding.appPanelScrollView.isVisible = true
+        val app = appErrorReport.packageName to appErrorReport.userId
+        if (reportApp != app) {
+            reportAppName = appErrorReport.packageName
+            binding.appInfoItem.setOnClickListener(null)
+            binding.appInfoItem.isClickable = false
+        }
+        reportApp = app
+        binding.printIcon.setOnClickListener {
+            YLog.error(msg = appErrorReport.stackTrace)
+            activity.toast(getString(R.string.print_to_logcat_success))
+        }
+        binding.copyIcon.setOnClickListener {
+            StackTraceShareHelper.showChoose(context = activity, getString(R.string.copy_error_stack)) { sDeviceBrand, sDeviceModel, sDisplay, sPackageName ->
+                activity.copyToClipboard(appErrorReport.stackOutputShareContent(sDeviceBrand, sDeviceModel, sDisplay, sPackageName))
+            }
+        }
+        /**
+         * 选择要包含的内容后生成错误报告
+         * @param title 对话框标题
+         * @param callback 回调文件名和文件内容
+         */
+        fun chooseReport(title: String, callback: (fileName: String, content: String) -> Unit) =
+            StackTraceShareHelper.showChoose(context = activity, title) { sDeviceBrand, sDeviceModel, sDisplay, sPackageName ->
+                val packageName = if (sPackageName) appErrorReport.packageName else "anonymous"
+                callback(
+                    "${packageName}_${appErrorReport.fileTime}.log",
+                    appErrorReport.stackOutputFileContent(sDeviceBrand, sDeviceModel, sDisplay, sPackageName)
+                )
+            }
+        binding.exportIcon.setOnClickListener {
+            chooseReport(getString(R.string.export_to_file)) { fileName, content ->
+                logExport.launch(fileName, content)
+            }
+        }
+        binding.shareIcon.setOnClickListener {
+            chooseReport(getString(R.string.share_error_report)) { fileName, content ->
+                runCatching {
+                    val file = File(activity.cacheDir, fileName)
+                    file.deleteOnExit()
+                    file.writeText(content)
+                    activity.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
+                        type = "application/octet-stream"
+                        putExtra(Intent.EXTRA_STREAM, FileProvider.getUriForFile(activity, "${activity.packageName}.provider", file))
+                    }, getString(R.string.share_error_report)))
+                }.onFailure { activity.toast(msg = "Create temp file failed") }
+            }
+        }
+        val requestId = reportVersion
+        iconLoader.load(binding.appIcon, appErrorReport.packageName, appErrorReport.userId) {
+            if (requestId != reportVersion) return@load
+            isAppIconReady = true
+            notifyReady()
+        }
+        binding.appNameText.text = reportAppName
+        updateAppInfoItem()
+        binding.appVersionText.text = appErrorReport.versionBrand
+        binding.appUserIdText.isVisible = appErrorReport.userId > 0
+        binding.appUserIdText.text = getString(R.string.user_id, appErrorReport.userId.toString())
+        binding.appCpuAbiText.text = appErrorReport.cpuAbi.ifBlank { getString(R.string.no_cpu_abi) }
+        binding.appTargetSdkText.text = getString(R.string.app_target_sdk, appErrorReport.targetSdk.toString())
+        binding.appMinSdkText.text = getString(R.string.app_min_sdk, appErrorReport.minSdk.toString())
+        binding.jvmErrorPanel.isGone = appErrorReport.isNativeCrash
+        binding.errorTypeIcon.setImageResource(if (appErrorReport.isNativeCrash) R.drawable.ic_cpp else R.drawable.ic_java)
+        binding.errorProcessItem.isVisible = appErrorReport.processName.isNotBlank() && appErrorReport.processName != appErrorReport.packageName
+        binding.errorProcessText.text = appErrorReport.processName
+        binding.errorInfoText.text = appErrorReport.exceptionMessage
+        binding.errorTypeText.text = appErrorReport.exceptionClassName
+        binding.errorFileNameText.text = appErrorReport.throwFileName
+        binding.errorThrowClassText.text = appErrorReport.throwClassName
+        binding.errorThrowMethodText.text = appErrorReport.throwMethodName
+        binding.errorLineNumberText.text = appErrorReport.throwLineNumber.toString()
+        binding.errorRecordTimeText.text = appErrorReport.dateTime
+        bindStackTrace(appErrorReport.stackTrace)
+        binding.appPanelScrollView.setOnScrollChangeListener { _, _, y, _, _ ->
+            binding.detailTitleText.text = if (y >= titleScrollThreshold)
+                reportAppName
+            else getString(R.string.error_report)
+        }
+    }
+
+    private fun bindStackTrace(text: String) {
+        stackJob?.cancel()
+        isStackTraceReady = false
+        val requestId = reportVersion
+        val movableParams = TextViewCompat.getTextMetricsParams(binding.errorStackTraceMovableText)
+        val fixedParams = TextViewCompat.getTextMetricsParams(binding.errorStackTraceFixedText)
+        stackJob = activity.launch {
+            // 长堆栈的字形测量不能占用页面进入动画的主线程
+            val (movable, fixed) = withContext(Dispatchers.Default) {
+                PrecomputedTextCompat.create(text, movableParams) to PrecomputedTextCompat.create(text, fixedParams)
+            }
+            if (requestId != reportVersion) return@launch
+            TextViewCompat.setPrecomputedText(binding.errorStackTraceMovableText, movable)
+            TextViewCompat.setPrecomputedText(binding.errorStackTraceFixedText, fixed)
+            isStackTraceReady = true
+            resetScrollView()
+            notifyReady()
+        }
+    }
+
+    /** 修复在一些小屏设备上设置了 [TextView.setTextIsSelectable] 后布局自动上滑问题 */
+    private fun resetScrollView() {
+        binding.rootView.post {
+            binding.appPanelScrollView.scrollTo(0, 0)
+            binding.errorStackTraceScrollView.scrollTo(0, 0)
+        }
+    }
+
+    /** 从宿主刷新名称和安装状态，点击时再次确认后打开应用信息 */
+    private fun updateAppInfoItem(openSettings: Boolean = false) {
+        val app = reportApp ?: return
+        val requestId = ++appInfoRequestId
+        FrameworkTool.fetchAppInfos(activity, listOf(app)) { infos ->
+            if (activity.isDestroyed || requestId != appInfoRequestId || reportApp != app) return@fetchAppInfos
+            isAppNameReady = true
+            notifyReady()
+            // 空响应可能是通信超时，保留已有名称和安装状态
+            val info = infos.firstOrNull { it.packageName == app.first && it.userId == app.second } ?: return@fetchAppInfos
+            reportAppName = info.name.ifBlank { app.first }
+            binding.appNameText.text = reportAppName
+            binding.detailTitleText.text = if (binding.appPanelScrollView.scrollY >= titleScrollThreshold) reportAppName else getString(R.string.error_report)
+            binding.appInfoItem.setOnClickListener(null)
+            binding.appInfoItem.isClickable = false
+            if (info.isInstalled) {
+                binding.appInfoItem.setOnClickListener { updateAppInfoItem(openSettings = true) }
+                if (openSettings) activity.openSelfSetting(app.first)
+            }
+        }
+    }
+
+    /** 更新主题配色，并在从系统应用设置返回时刷新安装状态 */
+    fun onResume() {
+        val alwaysDark = ConfigData.getBoolean(ConfigData.ALWAYS_USE_DARK_STACK_TRACE)
+        val backgroundTint = ColorStateList.valueOf(activity.getColorCompat(if (alwaysDark) R.color.colorStackBackgroundDark else R.color.colorStackBackground))
+        val textColor = activity.getColorCompat(if (alwaysDark) R.color.colorStackTextDark else R.color.colorStackText)
+        binding.errorStackTraceScrollView.backgroundTintList = backgroundTint
+        binding.errorStackTraceFixedText.backgroundTintList = backgroundTint
+        binding.errorStackTraceMovableText.textColor = textColor
+        binding.errorStackTraceFixedText.textColor = textColor
+        updateAppInfoItem()
+    }
+
+    private fun notifyReady() {
+        if (!isAppNameReady || !isAppIconReady || !isStackTraceReady) return
+        val callback = onReady
+        onReady = null
+        callback?.invoke()
+    }
+
+    /** 关闭嵌入报告或销毁页面时忽略尚未返回的结果 */
+    fun release() {
+        reportVersion++
+        appInfoRequestId++
+        onReady = null
+        stackJob?.cancel()
+        iconLoader.release()
+    }
+}
