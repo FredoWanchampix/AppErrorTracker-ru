@@ -82,7 +82,7 @@ class ErrorDisplayDialog(hostClassLoader: ClassLoader) {
     companion object {
 
         /** 防止误操作的延迟时间，单位毫秒 */
-        private const val PREVENT_ACCIDENTAL_DELAY = 1000L
+        private const val PREVENT_ACCIDENTAL_DELAY = 500L
 
         /** 检查目标用户和屏幕是否仍能显示系统弹窗 */
         fun canShow(context: Context, userId: Int): Boolean {

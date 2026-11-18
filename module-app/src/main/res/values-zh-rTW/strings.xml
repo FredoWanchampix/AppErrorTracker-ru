@@ -118,7 +118,7 @@
     <string name="crash_dialog_always_show_reopen">始終顯示「再次開啟應用」選項</string>
     <string name="crash_dialog_always_show_reopen_tip">啟用後，在使用對話方塊或通知顯示應用異常時，非首次異常時也將顯示「再次開啟應用」選項，若當前異常非主處理程序或應用無法開啟則依然不會顯示此選項。</string>
     <string name="crash_dialog_prevent_accidental_taps">防止誤觸當機對話方塊</string>
-    <string name="crash_dialog_prevent_accidental_taps_tip">啟用後，當機對話方塊彈出 1 秒內將不會回應輕觸事件。</string>
+    <string name="crash_dialog_prevent_accidental_taps_tip">啟用後，當機對話方塊彈出 0.5 秒內將不會回應輕觸事件。</string>
     <string name="developer_notice">使用說明</string>
     <string name="developer_notice_tip">此模組專為 Android 開發者而打造。\n\n在無法連接電腦、不能進行 ADB 偵錯的時候，可透過此模組快速捕獲任意已安裝應用的任意異常，以便快速定位問題。\n\n應用當機時產生的錯誤日誌對開發者來說是無價的財富，若你不是開發者，你依然可以安裝此模組，以便為開發者提供更多異常資訊，快速解決問題。</string>
     <string name="warning">警告</string>

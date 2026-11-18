@@ -120,7 +120,7 @@
     <string name="crash_dialog_always_show_reopen">Sempre mostrar \"Reabrir app\"</string>
     <string name="crash_dialog_always_show_reopen_tip">Após ativar, a opção \"Reabrir app\" também será exibida nas caixas de diálogo e notificações de erros quando o app parar várias vezes. A opção continuará oculta se o erro não ocorrer no processo principal ou se o app não puder ser aberto.</string>
     <string name="crash_dialog_prevent_accidental_taps">Evitar toques acidentais</string>
-    <string name="crash_dialog_prevent_accidental_taps_tip">Após ativar, a caixa de diálogo de erro não responderá a toques no primeiro segundo após aparecer.</string>
+    <string name="crash_dialog_prevent_accidental_taps_tip">Após ativar, a caixa de diálogo de erro não responderá a toques nos primeiros 0,5 segundos após aparecer.</string>
     <string name="developer_notice_tip">Este módulo foi criado para desenvolvedores Android.\n\nQuando não for possível conectar o dispositivo a um computador e usar o ADB, você pode usar este módulo para capturar exceções de qualquer app instalado e localizar o problema rapidamente.\n\nOs registros de falhas ajudam os desenvolvedores a identificar problemas. Mesmo que você não seja desenvolvedor, pode usar o módulo para compartilhar mais detalhes sobre as exceções e ajudar a resolver problemas mais rápido.</string>
     <string name="developer_notice">Instruções</string>
     <string name="warning">Aviso</string>
