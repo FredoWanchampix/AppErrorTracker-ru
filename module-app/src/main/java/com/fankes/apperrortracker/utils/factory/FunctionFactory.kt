@@ -23,7 +23,6 @@
 
 package com.fankes.apperrortracker.utils.factory
 
-import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.PendingIntent
 import android.app.Service
@@ -270,8 +269,9 @@ fun Context.snake(msg: String, actionText: String = "", callback: () -> Unit = {
  * @param notificationId 通知 Id - 默认随机生成
  * @param actions 通知操作按钮 - 默认无
  * @param notificationTag 通知标签 - 默认空
+ * @param timeoutAfter 通知自动关闭的等待时间，单位毫秒
  */
-@SuppressLint("MissingPermission")
+@Suppress("MissingPermission")
 fun Context.pushNotify(
     channelId: String,
     channelName: String,
@@ -284,9 +284,9 @@ fun Context.pushNotify(
     bigText: String? = null,
     notificationId: Int = (0..999).random(),
     actions: List<NotificationCompat.Action> = emptyList(),
-    notificationTag: String = ""
+    notificationTag: String = "",
+    timeoutAfter: Long? = null
 ) {
-    // 此方法运行在 system_server 中，系统进程无需申请通知权限
     createNotification(
         channel = NotificationChannel(channelId, importance = NotificationImportance.HIGH) {
             name = channelName
@@ -298,6 +298,7 @@ fun Context.pushNotify(
         contentText = content
         smallIcon = icon
         largeIconBitmap = largeIcon
+        this.timeoutAfter = timeoutAfter
         intent?.let { contentIntent = PendingIntent.getActivity(this@pushNotify, (0..999).random(), it, PendingIntent.FLAG_IMMUTABLE) }
         bigText?.let { style = NotificationCompat.BigTextStyle().bigText(it) }
         actions.forEach { addAction(it) }

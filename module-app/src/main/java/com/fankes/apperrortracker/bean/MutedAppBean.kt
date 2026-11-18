@@ -27,14 +27,18 @@ import java.io.Serializable
  * 已忽略异常的应用 bean
  * @param type 类型
  * @param packageName 包名
+ * @param userId 发生异常的 Android 用户 ID
+ * @param expiresAt 限时忽略的到期时间，使用 elapsedRealtime
  */
 data class MutedAppBean(
-    var type: MuteType,
-    var packageName: String
+    val type: MuteType,
+    val packageName: String,
+    val userId: Int = 0,
+    val expiresAt: Long = 0L
 ) : Serializable {
 
     /**
      * 已忽略的异常类型
      */
-    enum class MuteType { UNTIL_UNLOCKS, UNTIL_REBOOTS }
+    enum class MuteType { UNTIL_UNLOCKS, UNTIL_REBOOTS, TIMED }
 }

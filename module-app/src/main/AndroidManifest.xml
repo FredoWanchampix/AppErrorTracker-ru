@@ -65,7 +65,7 @@
 
         <activity
             android:name=".ui.activity.error.MutedAppsActivity"
-            android:exported="false"
+            android:exported="true"
             android:screenOrientation="behind" />
 
         <activity

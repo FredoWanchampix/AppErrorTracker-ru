@@ -35,5 +35,6 @@ class ErrorTrackerApplication : ModuleApplication() {
         // 装载存储控制类
         ConfigData.init(this)
         FrameworkTool.observeAppErrorReportsChanges(this)
+        FrameworkTool.observeMutedAppsChanges(this)
     }
 }

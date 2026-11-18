@@ -51,6 +51,7 @@ import com.fankes.apperrortracker.data.DebugLogRecordData
 import com.fankes.apperrortracker.data.enum.AppErrorConfigType
 import com.fankes.apperrortracker.ui.activity.error.ErrorDisplayActivity
 import com.fankes.apperrortracker.ui.activity.error.ErrorReportDetailActivity
+import com.fankes.apperrortracker.ui.activity.error.MutedAppsActivity
 import com.fankes.apperrortracker.utils.factory.appIconOf
 import com.fankes.apperrortracker.utils.factory.appNameOf
 import com.fankes.apperrortracker.utils.factory.forUser
@@ -60,6 +61,7 @@ import com.fankes.apperrortracker.utils.factory.openApp
 import com.fankes.apperrortracker.utils.factory.pushNotify
 import com.fankes.apperrortracker.utils.factory.toArrayList
 import com.fankes.apperrortracker.utils.factory.toast
+import com.fankes.apperrortracker.utils.tool.CrashFloodTracker
 import com.fankes.apperrortracker.utils.tool.FrameworkTool
 import com.fankes.apperrortracker.utils.tool.UnreportedErrorRecorder
 import com.fankes.apperrortracker.wrapper.BuildConfigWrapper
@@ -118,14 +120,22 @@ object FrameworkHooker : YukiBaseHooker() {
         )
     )
 
+    private val muteLock = Any()
+
     /** 已忽略错误的 APP 数组 - 直到重新解锁 */
-    private var mutedErrorsIfUnlockApps = mutableSetOf<String>()
+    private val mutedErrorsIfUnlockApps = mutableSetOf<Pair<String, Int>>()
 
     /** 已忽略错误的 APP 数组 - 直到重新启动 */
-    private var mutedErrorsIfRestartApps = mutableSetOf<String>()
+    private val mutedErrorsIfRestartApps = mutableSetOf<Pair<String, Int>>()
 
     /** 系统清理进程前的崩溃快照，未进入展示流程的进程可随系统回收 */
     private val crashingProcesses = Collections.synchronizedMap(WeakHashMap<Any, AppErrorProcessData>())
+
+    private val crashFloods = CrashFloodTracker()
+    private var isReleased = false
+    private val expireCrashFloods = Runnable {
+        synchronized(muteLock) { updateCrashFloods(SystemClock.elapsedRealtime()) }
+    }
 
     private val mainHandler by lazy { Handler(Looper.getMainLooper()) }
 
@@ -134,8 +144,108 @@ object FrameworkHooker : YukiBaseHooker() {
 
     /** 卸载模块时停止采集并移除持有采集器的引用 */
     fun release() {
+        releaseRecorder()
+        synchronized(muteLock) {
+            isReleased = true
+            clearCrashFloods()
+        }
+    }
+
+    private fun releaseRecorder() {
         unreportedErrorRecorder?.release()
         unreportedErrorRecorder = null
+    }
+
+    private fun isManuallyMuted(packageName: String, userId: Int): Boolean {
+        val app = packageName to userId
+        return app in mutedErrorsIfUnlockApps || app in mutedErrorsIfRestartApps
+    }
+
+    private fun addManualMute(packageName: String, userId: Int, apps: MutableSet<Pair<String, Int>>) {
+        synchronized(muteLock) {
+            val changed = apps.add(packageName to userId)
+            val timed = crashFloods.resetApp(packageName, userId)
+            if (timed != null) onTimedMutesRemoved(listOf(timed))
+            else if (changed) mainHandler.post { FrameworkTool.Host.notifyMutedAppsChanged() }
+            scheduleFloodCleanup(SystemClock.elapsedRealtime())
+        }
+    }
+
+    private fun scheduleFloodCleanup(now: Long) {
+        mainHandler.removeCallbacks(expireCrashFloods)
+        crashFloods.nextCleanupAt()?.let { mainHandler.postDelayed(expireCrashFloods, (it - now).coerceAtLeast(0L)) }
+    }
+
+    private fun updateCrashFloods(now: Long) {
+        onTimedMutesRemoved(crashFloods.removeExpired(now))
+        scheduleFloodCleanup(now)
+    }
+
+    private fun clearCrashFloods() {
+        mainHandler.removeCallbacks(expireCrashFloods)
+        onTimedMutesRemoved(crashFloods.clear())
+    }
+
+    private fun MutedAppBean.floodNotificationTag() = "flood:$userId:$packageName:$expiresAt"
+
+    private fun onTimedMutesRemoved(apps: List<MutedAppBean>) {
+        if (apps.isEmpty()) return
+        val context = hostApplication ?: return
+        mainHandler.post {
+            apps.forEach { app ->
+                runCatching { context.notificationManager.cancel(app.floodNotificationTag(), 0) }
+                    .onFailure { YLog.error("Cannot cancel crash flood notification", it) }
+            }
+            FrameworkTool.Host.notifyMutedAppsChanged()
+        }
+    }
+
+    private fun recordCrashFlood(context: Context, packageName: String, userId: Int, showingType: AppErrorConfigType): Boolean {
+        val enabled = ConfigData.isAutoMuteCrashFloodsEnabled
+        return synchronized(muteLock) {
+            if (isReleased) return@synchronized false
+            val now = SystemClock.elapsedRealtime()
+            if (!enabled) {
+                clearCrashFloods()
+                return@synchronized false
+            }
+            updateCrashFloods(now)
+            if (showingType == AppErrorConfigType.NOTHING || isManuallyMuted(packageName, userId)) return@synchronized false
+            if (crashFloods.isMuted(packageName, userId, now)) return@synchronized true
+            val muted = crashFloods.recordCrash(packageName, userId, now)
+            scheduleFloodCleanup(now)
+            if (muted != null) mainHandler.post { showCrashFloodNotification(context, muted) }
+            muted != null
+        }
+    }
+
+    private fun showCrashFloodNotification(context: Context, app: MutedAppBean) {
+        val now = SystemClock.elapsedRealtime()
+        val active = synchronized(muteLock) { !isReleased && crashFloods.isActive(app, now) }
+        if (!active) return
+        FrameworkTool.Host.notifyMutedAppsChanged()
+        // 与普通崩溃提醒一样，异步通知失败不得终止 system_server
+        runCatching {
+            val userContext = context.forUser(app.userId)
+            val appName = userContext.appNameOf(app.packageName).ifBlank { app.packageName }
+            val titleName = if (app.userId == 0) appName else "$appName (${module.resources.getString(R.string.user_id, app.userId.toString())})"
+            val content = module.resources.getString(R.string.crash_flood_muted_tip)
+            context.notificationManager.cancel("${app.userId}:${app.packageName}", 0)
+            context.pushNotify(
+                channelId = APP_ERROR_TRACKER_CHANNEL_ID,
+                channelName = module.resources.getString(R.string.app_name),
+                title = module.resources.getString(R.string.crash_flood_muted_title, titleName),
+                content = content,
+                icon = IconCompat.createWithBitmap(module.resources.getDrawableCompat(R.drawable.ic_notify).toBitmap()),
+                largeIcon = userContext.appIconOf(app.packageName)?.toBitmap(),
+                color = 0xFFFF6200.toInt(),
+                intent = MutedAppsActivity.intent().apply { data = "apperrortracker://muted/${app.floodNotificationTag()}".toUri() },
+                bigText = content,
+                notificationId = 0,
+                notificationTag = app.floodNotificationTag(),
+                timeoutAfter = (app.expiresAt - SystemClock.elapsedRealtime()).coerceAtLeast(1L)
+            )
+        }.onFailure { YLog.error("Cannot show crash flood notification", it) }
     }
 
     /**
@@ -274,6 +384,9 @@ object FrameworkHooker : YukiBaseHooker() {
         /** 记录入口确定的提醒方式 */
         var showingType = AppErrorConfigType.NOTHING
 
+        /** 本次异常已被防洪拦截 */
+        var isMutedByCrashFlood = false
+
         /** 本次异常对应的报告文件，避免通知引用同进程的其他补记记录 */
         var reportFileName = ""
     }
@@ -303,27 +416,35 @@ object FrameworkHooker : YukiBaseHooker() {
                         YLog.info("Opened \"$packageName\" --user $userId")
                     }
                     ACTION_MUTE_UNTIL_UNLOCK -> {
-                        mutedErrorsIfUnlockApps.add(packageName)
-                        YLog.info("Muted \"$packageName\" until unlocks")
+                        addManualMute(packageName, userId, mutedErrorsIfUnlockApps)
+                        YLog.info("Muted \"$packageName\" --user $userId until unlocks")
                         context.toast(module.resources.getString(R.string.mute_if_unlock_tip, context.appNameOf(packageName).ifBlank { packageName }))
                     }
                     ACTION_MUTE_UNTIL_RESTART -> {
-                        mutedErrorsIfRestartApps.add(packageName)
-                        YLog.info("Muted \"$packageName\" until restarts")
+                        addManualMute(packageName, userId, mutedErrorsIfRestartApps)
+                        YLog.info("Muted \"$packageName\" --user $userId until restarts")
                         context.toast(module.resources.getString(R.string.mute_if_restart_tip, context.appNameOf(packageName).ifBlank { packageName }))
                     }
                 }
                 context.notificationManager.cancel(notificationTag, 0)
             }
             // 解锁后清空已记录的忽略错误 APP
-            registerReceiver(Intent.ACTION_USER_PRESENT) { _, _ -> mutedErrorsIfUnlockApps.clear() }
+            registerReceiver(Intent.ACTION_USER_PRESENT) { _, _ ->
+                synchronized(muteLock) {
+                    mutedErrorsIfUnlockApps.clear()
+                    updateCrashFloods(SystemClock.elapsedRealtime())
+                }
+            }
+            registerReceiver(Intent.ACTION_SCREEN_ON) { _, _ ->
+                synchronized(muteLock) { updateCrashFloods(SystemClock.elapsedRealtime()) }
+            }
             // 刷新模块 Resources 缓存
             registerReceiver(Intent.ACTION_LOCALE_CHANGED) { _, _ -> module.reloadResources() }
         }
         // 启动时从本地获取异常记录数据 - 热重载后也会使用已有的 Application 再次回调
         withApplicationReady {
             AppErrorRecordData.init(context = it)
-            release()
+            releaseRecorder()
             unreportedErrorRecorder = UnreportedErrorRecorder(it).apply { refresh() }
         }
         DebugLogRecordData.init()
@@ -333,6 +454,7 @@ object FrameworkHooker : YukiBaseHooker() {
                 SystemClock.sleep(100)
                 // 刷新存储类
                 AppErrorConfigData.refresh()
+                if (!ConfigData.isAutoMuteCrashFloodsEnabled) synchronized(muteLock) { clearCrashFloods() }
                 unreportedErrorRecorder?.refresh()
                 if (preferences.isAvailable.not()) YLog.warn("Cannot refreshing config data, preferences is not available")
             }
@@ -360,39 +482,55 @@ object FrameworkHooker : YukiBaseHooker() {
             }
             onPushDebugLogData { DebugLogRecordData.readLatest(it) }
             onClearDebugLogData { DebugLogRecordData.clearAll() }
-            onMutedErrorsIfUnlock {
-                mutedErrorsIfUnlockApps.add(it)
-                YLog.info("Muted \"$it\" until unlocks")
+            onMutedErrorsIfUnlock { (packageName, userId) ->
+                addManualMute(packageName, userId, mutedErrorsIfUnlockApps)
+                YLog.info("Muted \"$packageName\" --user $userId until unlocks")
             }
-            onMutedErrorsIfRestart {
-                mutedErrorsIfRestartApps.add(it)
-                YLog.info("Muted \"$it\" until restarts")
+            onMutedErrorsIfRestart { (packageName, userId) ->
+                addManualMute(packageName, userId, mutedErrorsIfRestartApps)
+                YLog.info("Muted \"$packageName\" --user $userId until restarts")
             }
-            onPushMutedErrorAppsCount { (mutedErrorsIfUnlockApps + mutedErrorsIfRestartApps).size }
+            onPushMutedErrorAppsCount {
+                synchronized(muteLock) {
+                    val now = SystemClock.elapsedRealtime()
+                    updateCrashFloods(now)
+                    (mutedErrorsIfUnlockApps + mutedErrorsIfRestartApps + crashFloods.activeMutes(now).map { it.packageName to it.userId }).size
+                }
+            }
             onPushMutedErrorAppsData {
-                arrayListOf<MutedAppBean>().apply {
-                    mutedErrorsIfUnlockApps.takeIf { it.isNotEmpty() }
-                        ?.forEach { add(MutedAppBean(MutedAppBean.MuteType.UNTIL_UNLOCKS, it)) }
-                    mutedErrorsIfRestartApps.takeIf { it.isNotEmpty() }
-                        ?.forEach { add(MutedAppBean(MutedAppBean.MuteType.UNTIL_REBOOTS, it)) }
+                synchronized(muteLock) {
+                    val now = SystemClock.elapsedRealtime()
+                    updateCrashFloods(now)
+                    arrayListOf<MutedAppBean>().apply {
+                        mutedErrorsIfUnlockApps.forEach { (packageName, userId) -> add(MutedAppBean(MutedAppBean.MuteType.UNTIL_UNLOCKS, packageName, userId)) }
+                        mutedErrorsIfRestartApps.forEach { (packageName, userId) -> add(MutedAppBean(MutedAppBean.MuteType.UNTIL_REBOOTS, packageName, userId)) }
+                        addAll(crashFloods.activeMutes(now))
+                    }
                 }
             }
-            onUnmuteErrorApp {
-                when (it.type) {
-                    MutedAppBean.MuteType.UNTIL_UNLOCKS -> {
-                        YLog.info("Unmuted if unlocks errors app \"${it.packageName}\"")
-                        mutedErrorsIfUnlockApps.remove(it.packageName)
+            onUnmuteErrorApp { app ->
+                synchronized(muteLock) {
+                    val key = app.packageName to app.userId
+                    val removed = when (app.type) {
+                        MutedAppBean.MuteType.UNTIL_UNLOCKS -> mutedErrorsIfUnlockApps.remove(key)
+                        MutedAppBean.MuteType.UNTIL_REBOOTS -> mutedErrorsIfRestartApps.remove(key)
+                        MutedAppBean.MuteType.TIMED -> crashFloods.unmute(app)
                     }
-                    MutedAppBean.MuteType.UNTIL_REBOOTS -> {
-                        YLog.info("Unmuted if restarts errors app \"${it.packageName}\"")
-                        mutedErrorsIfRestartApps.remove(it.packageName)
+                    if (removed) {
+                        if (app.type == MutedAppBean.MuteType.TIMED) onTimedMutesRemoved(listOf(app))
+                        else mainHandler.post { FrameworkTool.Host.notifyMutedAppsChanged() }
                     }
+                    updateCrashFloods(SystemClock.elapsedRealtime())
                 }
+                YLog.info("Unmuted errors for \"${app.packageName}\" --user ${app.userId} --type ${app.type}")
             }
             onUnmuteAllErrorApps {
-                YLog.info("Unmute all errors apps --unlocks ${mutedErrorsIfUnlockApps.size} --restarts ${mutedErrorsIfRestartApps.size}")
-                mutedErrorsIfUnlockApps.clear()
-                mutedErrorsIfRestartApps.clear()
+                synchronized(muteLock) {
+                    YLog.info("Unmute all errors apps --unlocks ${mutedErrorsIfUnlockApps.size} --restarts ${mutedErrorsIfRestartApps.size}")
+                    mutedErrorsIfUnlockApps.clear()
+                    mutedErrorsIfRestartApps.clear()
+                    clearCrashFloods()
+                }
             }
             onPushAppInfos { apps ->
                 val context = hostApplication ?: error("Host application is unavailable")
@@ -543,8 +681,13 @@ object FrameworkHooker : YukiBaseHooker() {
                     isShowCloseAppButton = isActualApp
                 )
             )
-        // 判断是否为已忽略的 APP
-        if (mutedErrorsIfUnlockApps.contains(packageName) || mutedErrorsIfRestartApps.contains(packageName)) return
+        if (isMutedByCrashFlood) return
+        // 排队的旧提醒也不能在限时忽略生效后发出
+        val muted = synchronized(muteLock) {
+            val now = SystemClock.elapsedRealtime()
+            isReleased || isManuallyMuted(packageName, userId) || crashFloods.isMuted(packageName, userId, now)
+        }
+        if (muted) return
         // 判断是否为前台进程
         if (ConfigData.isEnableOnlyShowErrorsInFront && hasVisibleActivities.not()) return
         // 判断是否为主进程
@@ -574,6 +717,9 @@ object FrameworkHooker : YukiBaseHooker() {
             processStartId = unreportedErrorRecorder?.processStartId(pid).orEmpty()
         }
         showingType = handleAppErrorReport(context, report, processName = processName) { reportFileName = it.jsonFileName }
+        val appPackage = appInfo?.packageName ?: return
+        if (appPackage != BuildConfigWrapper.APPLICATION_ID)
+            isMutedByCrashFlood = recordCrashFlood(context, appPackage, userId, showingType)
     }
 
     /**

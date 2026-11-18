@@ -23,7 +23,13 @@
 
 package com.fankes.apperrortracker.ui.activity.error
 
+import android.content.ComponentName
+import android.content.Intent
+import android.os.SystemClock
+import android.text.format.DateFormat
 import androidx.core.view.isVisible
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import com.fankes.apperrortracker.R
 import com.fankes.apperrortracker.bean.AppInfoBean
 import com.fankes.apperrortracker.bean.MutedAppBean
@@ -31,30 +37,53 @@ import com.fankes.apperrortracker.databinding.ActivityMutedAppsBinding
 import com.fankes.apperrortracker.databinding.AdapterMutedAppsBinding
 import com.fankes.apperrortracker.ui.activity.base.BaseActivity
 import com.fankes.apperrortracker.ui.widget.VerticalFastScroller
-import com.fankes.apperrortracker.utils.factory.currentUserId
 import com.fankes.apperrortracker.utils.factory.showDialog
 import com.fankes.apperrortracker.utils.tool.AppIconLoader
 import com.fankes.apperrortracker.utils.tool.FrameworkTool
+import com.fankes.apperrortracker.wrapper.BuildConfigWrapper
 import com.highcapable.betterandroid.ui.component.adapter.factory.bindAdapter
 import com.highcapable.betterandroid.ui.component.adapter.recycler.factory.smoothScrollToFirstPosition
+import com.highcapable.betterandroid.ui.extension.component.launch
 import com.highcapable.betterandroid.ui.extension.component.runDelayed
+import com.highcapable.kavaref.extension.classOf
+import java.util.Calendar
+import java.util.Date
 
 class MutedAppsActivity : BaseActivity<ActivityMutedAppsBinding>() {
+
+    companion object {
+
+        /** 构建系统宿主打开已忽略应用列表的 [Intent] */
+        fun intent() = Intent().apply {
+            component = ComponentName(BuildConfigWrapper.APPLICATION_ID, classOf<MutedAppsActivity>().name)
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+        }
+    }
 
     /** 保存忽略配置和 APP 名称快照，供差分比较 */
     private data class MutedAppItem(val app: MutedAppBean, val name: String)
 
-    /** 忽略配置没有用户字段，使用当前进程所属用户 */
-    private val userId = currentUserId
-
     /** 宿主返回的 APP 信息快照 */
-    private val appInfos = HashMap<String, AppInfoBean>()
+    private val appInfos = HashMap<Pair<String, Int>, AppInfoBean>()
+    private var mutedAppsVersion = FrameworkTool.mutedErrorAppsVersion.value
+
+    private fun timedMuteText(expiresAt: Long): String {
+        val now = Calendar.getInstance()
+        val end = (now.clone() as Calendar).apply {
+            timeInMillis += (expiresAt - SystemClock.elapsedRealtime()).coerceAtLeast(0L)
+        }
+        val label = if (now.get(Calendar.DAY_OF_YEAR) == end.get(Calendar.DAY_OF_YEAR)) R.string.mute_until_today else R.string.mute_until_tomorrow
+        return getString(label, DateFormat.getTimeFormat(this).format(Date(end.timeInMillis)))
+    }
 
     /** APP 图标加载器 */
     private val iconLoader = AppIconLoader(this)
 
     /** 当前列表刷新请求，忽略较早返回的数据 */
     private var refreshRequestId = 0
+
+    /** 手动刷新被更新的请求替换后仍在本次提交时回顶 */
+    private var pendingScrollToTop = false
 
     /** 回调适配器改变 */
     private var onChanged: ((scrollToTop: Boolean) -> Unit)? = null
@@ -87,55 +116,74 @@ class MutedAppsActivity : BaseActivity<ActivityMutedAppsBinding>() {
         // 设置列表元素和 Adapter
         binding.listView.bindAdapter<MutedAppItem> {
             onBindDiffer(
-                areItemsTheSame = { oldItem, newItem -> oldItem.app.packageName == newItem.app.packageName },
+                areItemsTheSame = { oldItem, newItem ->
+                    oldItem.app.packageName == newItem.app.packageName && oldItem.app.type == newItem.app.type &&
+                        oldItem.app.userId == newItem.app.userId
+                },
                 areContentsTheSame = { oldItem, newItem -> oldItem == newItem }
             )
             onBindItemView<AdapterMutedAppsBinding> { binding, item, _ ->
                 val bean = item.app
-                iconLoader.load(binding.appIcon, bean.packageName, userId)
+                iconLoader.load(binding.appIcon, bean.packageName, bean.userId)
                 binding.appNameText.text = item.name
+                binding.appUserIdText.isVisible = bean.userId > 0
+                binding.appUserIdText.text = getString(R.string.user_id, bean.userId.toString())
                 binding.muteTypeText.text = when (bean.type) {
                     MutedAppBean.MuteType.UNTIL_UNLOCKS -> getString(R.string.mute_if_unlock)
                     MutedAppBean.MuteType.UNTIL_REBOOTS -> getString(R.string.mute_if_restart)
+                    MutedAppBean.MuteType.TIMED -> timedMuteText(bean.expiresAt)
                 }
                 binding.unmuteButton.setOnClickListener { FrameworkTool.unmuteErrorApp(this@MutedAppsActivity, bean) { if (it) refreshData() } }
             }
         }.apply {
             onChanged = { scrollToTop ->
                 submitList(listData.map { bean ->
-                    val name = appInfos[bean.packageName]?.name?.ifBlank { bean.packageName } ?: bean.packageName
-                    MutedAppItem(bean.copy(), name)
+                    val name = appInfos[bean.packageName to bean.userId]?.name?.ifBlank { bean.packageName } ?: bean.packageName
+                    MutedAppItem(bean, name)
                 }) {
                     if (scrollToTop && isDestroyed.not()) binding.listView.smoothScrollToFirstPosition()
+                }
+            }
+        }
+        launch {
+            repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                FrameworkTool.mutedErrorAppsVersion.collect { version ->
+                    if (mutedAppsVersion != version) refreshData(showIndicator = false)
                 }
             }
         }
     }
 
     /** 更新列表数据，可在提交后平滑回顶 */
-    private fun refreshData(scrollToTop: Boolean = false) {
+    private fun refreshData(scrollToTop: Boolean = false, showIndicator: Boolean = !scrollToTop) {
         val requestId = ++refreshRequestId
-        binding.swipeRefreshLayout.isRefreshing = scrollToTop.not()
+        if (scrollToTop) pendingScrollToTop = true
+        mutedAppsVersion = FrameworkTool.mutedErrorAppsVersion.value
+        binding.swipeRefreshLayout.isRefreshing = showIndicator
         FrameworkTool.fetchMutedErrorAppsData(context = this) { apps ->
             if (isDestroyed || requestId != refreshRequestId) return@fetchMutedErrorAppsData
             if (apps == null) {
+                pendingScrollToTop = false
                 binding.swipeRefreshLayout.isRefreshing = false
                 return@fetchMutedErrorAppsData
             }
             /** 元数据返回后再提交列表，空响应保留已有快照 */
             fun submitApps() {
                 binding.swipeRefreshLayout.isRefreshing = false
+                val now = SystemClock.elapsedRealtime()
                 listData.clear()
-                listData.addAll(apps)
-                onChanged?.invoke(scrollToTop)
+                listData.addAll(apps.filter { it.type != MutedAppBean.MuteType.TIMED || now < it.expiresAt })
+                val shouldScrollToTop = pendingScrollToTop
+                pendingScrollToTop = false
+                onChanged?.invoke(shouldScrollToTop)
                 binding.unmuteAllIcon.isVisible = listData.isNotEmpty()
                 binding.listNoDataView.isVisible = listData.isEmpty()
             }
-            val packages = apps.map { it.packageName to userId }.distinct()
+            val packages = apps.map { it.packageName to it.userId }.distinct()
             if (packages.isEmpty()) submitApps()
             else FrameworkTool.fetchAppInfos(this, packages) { infos ->
                 if (isDestroyed || requestId != refreshRequestId) return@fetchAppInfos
-                infos.filter { it.userId == userId }.forEach { appInfos[it.packageName] = it }
+                infos.forEach { appInfos[it.packageName to it.userId] = it }
                 submitApps()
             }
         }

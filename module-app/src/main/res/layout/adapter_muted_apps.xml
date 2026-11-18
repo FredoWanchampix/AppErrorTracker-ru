@@ -32,16 +32,32 @@
         android:gravity="center|start"
         android:orientation="vertical">
 
-        <TextView
-            android:id="@+id/app_name_text"
+        <TableLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginEnd="5dp"
             android:layout_marginBottom="4dp"
-            android:ellipsize="end"
-            android:singleLine="true"
-            android:textColor="@color/colorTextGray"
-            android:textSize="15sp" />
+            android:shrinkColumns="0">
+
+            <TableRow
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical">
+
+                <TextView
+                    android:id="@+id/app_name_text"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="5dp"
+                    android:ellipsize="end"
+                    android:singleLine="true"
+                    android:textColor="@color/colorTextGray"
+                    android:textSize="15sp" />
+
+                <TextView
+                    android:id="@+id/app_user_id_text"
+                    style="@style/Widget.AppErrorTracker.UserBadge" />
+            </TableRow>
+        </TableLayout>
 
         <TextView
             android:id="@+id/mute_type_text"

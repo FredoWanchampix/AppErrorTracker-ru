@@ -88,8 +88,8 @@ object FrameworkTool {
     private val CALL_MUTED_ERRORS_APP_DATA_GET_RESULT = ChannelData<ArrayList<MutedAppBean>>("call_muted_app_error_reports_data_get_result")
     private val CALL_DEBUG_LOG_DATA_GET_RESULT = ChannelData<ArrayList<DebugLogBean>>("call_debug_log_data_get_result")
     private val CALL_UNMUTE_ERRORS_APP_DATA = ChannelData<MutedAppBean>("call_unmute_errors_app_data")
-    private val CALL_MUTED_ERRORS_IF_UNLOCK = ChannelData<String>("call_muted_errors_if_unlock")
-    private val CALL_MUTED_ERRORS_IF_RESTART = ChannelData<String>("call_muted_errors_if_restart")
+    private val CALL_MUTED_ERRORS_IF_UNLOCK = ChannelData<Pair<String, Int>>("call_muted_errors_if_unlock")
+    private val CALL_MUTED_ERRORS_IF_RESTART = ChannelData<Pair<String, Int>>("call_muted_errors_if_restart")
 
     private val CALL_APP_INFOS_GET = ChannelData<Pair<String, ArrayList<Pair<String, Int>>>>("call_app_infos_get")
     private val CALL_APP_INFOS_RESULT = ChannelData<Pair<String, ArrayList<AppInfoBean>>>("call_app_infos_result")
@@ -97,16 +97,21 @@ object FrameworkTool {
     private val CALL_APP_ICON_RESULT = ChannelData<Pair<String, ByteArray?>>("call_app_icon_result")
 
     private const val REQUEST_TIMEOUT_MS = 10000L
+    private const val CALL_MUTED_APPS_CHANGED = "call_muted_apps_changed"
 
     /** 通过请求 ID 区分并发请求 */
     private val appInfoCallbacks = mutableMapOf<String, (ArrayList<AppInfoBean>) -> Unit>()
-    private val appIconCallbacks = mutableMapOf<String, (ByteArray?) -> Unit>()
 
+    private val appIconCallbacks = mutableMapOf<String, (ByteArray?) -> Unit>()
+    private val mutedAppsVersion = MutableStateFlow(0L)
     private val reportsVersion = MutableStateFlow(0L)
     private val requestLocks = mutableMapOf<String, Mutex>()
 
     /** 当前模块进程收到的异常记录变更次数 */
     val appErrorReportsVersion = reportsVersion.asStateFlow()
+
+    /** 当前模块进程收到的限时忽略变更次数 */
+    val mutedErrorAppsVersion = mutedAppsVersion.asStateFlow()
 
     private fun <T> request(
         context: Context,
@@ -175,6 +180,9 @@ object FrameworkTool {
         /** 通知模块异常记录已经变更 */
         fun notifyAppErrorReportsChanged() = instance?.dataChannel?.put(CALL_APP_ERROR_REPORTS_CHANGED)
 
+        /** 通知模块限时忽略已经变更 */
+        fun notifyMutedAppsChanged() = instance?.dataChannel?.put(CALL_MUTED_APPS_CHANGED)
+
         /**
          * 监听发送 APP 异常信息摘要数组
          * @param result 回调数据
@@ -227,9 +235,9 @@ object FrameworkTool {
 
         /**
          * 监听忽略 APP 的错误直到设备重新解锁
-         * @param result 回调包名
+         * @param result 回调包名和用户 ID
          */
-        fun onMutedErrorsIfUnlock(result: (String) -> Unit) {
+        fun onMutedErrorsIfUnlock(result: (Pair<String, Int>) -> Unit) {
             instance?.dataChannel?.with {
                 wait(CALL_MUTED_ERRORS_IF_UNLOCK) {
                     result(it)
@@ -240,9 +248,9 @@ object FrameworkTool {
 
         /**
          * 监听忽略 APP 的错误直到设备重新启动
-         * @param result 回调包名
+         * @param result 回调包名和用户 ID
          */
-        fun onMutedErrorsIfRestart(result: (String) -> Unit) {
+        fun onMutedErrorsIfRestart(result: (Pair<String, Int>) -> Unit) {
             instance?.dataChannel?.with {
                 wait(CALL_MUTED_ERRORS_IF_RESTART) {
                     result(it)
@@ -444,6 +452,11 @@ object FrameworkTool {
         context.applicationContext.systemDataChannel().wait(CALL_APP_ERROR_REPORTS_CHANGED) { reportsVersion.value++ }
     }
 
+    /** 在模块进程中监听限时忽略变更 */
+    fun observeMutedAppsChanges(context: Context) {
+        context.applicationContext.systemDataChannel().wait(CALL_MUTED_APPS_CHANGED) { mutedAppsVersion.value++ }
+    }
+
     /**
      * 获取指定 APP 异常信息
      * @param context 实例
@@ -537,13 +550,14 @@ object FrameworkTool {
      * 忽略 [packageName] 的错误直到设备重新解锁
      * @param context 实例
      * @param packageName APP 包名
+     * @param userId 发生异常的 Android 用户 ID
      * @param callback 是否收到宿主确认，超时为 false
      */
-    fun mutedErrorsIfUnlock(context: Context, packageName: String, callback: (Boolean) -> Unit) =
+    fun mutedErrorsIfUnlock(context: Context, packageName: String, userId: Int, callback: (Boolean) -> Unit) =
         request(context, CALL_MUTED_ERRORS_IF_UNLOCK_RESULT, { callback(it != null) }) { receive ->
             context.applicationContext.systemDataChannel().with {
                 wait(CALL_MUTED_ERRORS_IF_UNLOCK_RESULT) { receive(Unit) }
-                put(CALL_MUTED_ERRORS_IF_UNLOCK, packageName)
+                put(CALL_MUTED_ERRORS_IF_UNLOCK, packageName to userId)
             }
         }
 
@@ -551,13 +565,14 @@ object FrameworkTool {
      * 忽略 [packageName] 的错误直到设备重新启动
      * @param context 实例
      * @param packageName APP 包名
+     * @param userId 发生异常的 Android 用户 ID
      * @param callback 是否收到宿主确认，超时为 false
      */
-    fun mutedErrorsIfRestart(context: Context, packageName: String, callback: (Boolean) -> Unit) =
+    fun mutedErrorsIfRestart(context: Context, packageName: String, userId: Int, callback: (Boolean) -> Unit) =
         request(context, CALL_MUTED_ERRORS_IF_RESTART_RESULT, { callback(it != null) }) { receive ->
             context.applicationContext.systemDataChannel().with {
                 wait(CALL_MUTED_ERRORS_IF_RESTART_RESULT) { receive(Unit) }
-                put(CALL_MUTED_ERRORS_IF_RESTART, packageName)
+                put(CALL_MUTED_ERRORS_IF_RESTART, packageName to userId)
             }
         }
 

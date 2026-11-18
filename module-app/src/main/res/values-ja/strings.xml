@@ -7,6 +7,8 @@
     <string name="error_report">エラーレポート</string>
     <string name="mute_if_unlock">デバイスのロックが解除されるまでミュート</string>
     <string name="mute_if_restart">デバイスが再起動するまでミュート</string>
+    <string name="mute_until_today">今日の %1$s までミュート</string>
+    <string name="mute_until_tomorrow">明日の %1$s までミュート</string>
     <string name="notify_reopen">再起動</string>
     <string name="notify_mute_until_unlock">ロック解除までミュート</string>
     <string name="notify_mute_until_restart">再起動までミュート</string>
@@ -15,6 +17,8 @@
     <string name="aerr_repeated_title">%1$s が繰り返し停止しています</string>
     <string name="aerr_notify_title">「%1$s」が停止しました</string>
     <string name="aerr_notify_repeated_title">「%1$s」が繰り返し停止しています</string>
+    <string name="crash_flood_muted_title">「%1$s」のエラー通知をミュートしました</string>
+    <string name="crash_flood_muted_tip">アプリのエラーが頻発しています。3 分間は再通知しません。タップして設定を変更できます。</string>
     <string name="app_self_crash_title">エラー追跡がクラッシュしました</string>
     <string name="app_self_crash_content">エラー追跡自体でエラーが発生しました。ログを確認し、開発者に報告してください。</string>
     <string name="mute_if_unlock_tip">デバイスのロックが解除されるまで「%1$s」のエラーをミュートにします</string>
@@ -80,6 +84,8 @@
     <string name="only_show_errors_in_main_process">メインプロセスのエラーのみ表示</string>
     <string name="only_show_errors_in_front_tip">有効化すると、エラーが発生したアプリがフォアグラウンド(使用中)にある場合にのみエラー情報が表示されます。バックグラウンドのアプリで発生したエラーは表示されませんが、エラー履歴には記録されます。</string>
     <string name="only_show_errors_in_main_process_tip">有効化すると、アプリのメインプロセス(最初の Application インスタンス)で発生したエラーのみ表示されます。</string>
+    <string name="auto_mute_crash_floods">エラーが頻発するアプリを自動でミュート</string>
+    <string name="auto_mute_crash_floods_tip">有効化すると、同じアプリで 10 秒以内に 5 回連続でエラーが発生した場合、そのアプリのエラー通知を 3 分間ミュートします。この間に発生したエラーは通知されませんが、エラー履歴には記録されます。</string>
     <string name="record_unreported_errors">アプリが報告しなかったエラーを記録</string>
     <string name="record_unreported_errors_tip">有効化すると、アプリが独自のエラーハンドラーを設定している場合でも、システムのクラッシュログに含まれるスレッドのエラーを併せて記録します。記録はエラー履歴に保存され、表示方法は引き続きアプリ自身に任せます。モジュールから追加の通知は行いません。</string>
     <string name="muted_apps">ミュートされたアプリ</string>

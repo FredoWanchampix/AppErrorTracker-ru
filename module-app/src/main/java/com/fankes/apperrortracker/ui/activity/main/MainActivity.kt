@@ -32,6 +32,8 @@ import android.transition.TransitionSet
 import android.view.View
 import android.view.ViewGroup
 import androidx.core.view.isVisible
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.viewpager2.widget.ViewPager2
 import com.fankes.apperrortracker.R
 import com.fankes.apperrortracker.const.ModuleVersion
@@ -61,6 +63,7 @@ import com.highcapable.betterandroid.system.extension.utils.AndroidVersion
 import com.highcapable.betterandroid.ui.component.adapter.factory.bindAdapter
 import com.highcapable.betterandroid.ui.component.adapter.viewholder.delegate.base.ViewHolderDelegate
 import com.highcapable.betterandroid.ui.extension.component.base.getColorCompat
+import com.highcapable.betterandroid.ui.extension.component.launch
 import com.highcapable.betterandroid.ui.extension.component.runDelayed
 import com.highcapable.betterandroid.ui.extension.insets.factory.removeWindowInsetsListener
 import com.highcapable.betterandroid.ui.extension.view.animate
@@ -105,6 +108,13 @@ class MainActivity : BaseActivity<ActivityMainBinding>() {
         initPager()
         initHomeInfo()
         initListeners()
+        launch {
+            repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                FrameworkTool.mutedErrorAppsVersion.collect {
+                    if (isModuleValied) refreshMutedAppsCount()
+                }
+            }
+        }
         if (YukiHook.Status.runtime == YukiHookRuntime.LIBXPOSED) {
             var unavailableJob: Job? = null
             YukiHook.Status.observeFrameworkService(lifecycle) { available ->
@@ -214,6 +224,9 @@ class MainActivity : BaseActivity<ActivityMainBinding>() {
     private fun initConfigBindings() {
         configBinding.onlyShowErrorsInFrontSwitch.bind(ConfigData.ENABLE_ONLY_SHOW_ERRORS_IN_FRONT)
         configBinding.onlyShowErrorsInMainProcessSwitch.bind(ConfigData.ENABLE_ONLY_SHOW_ERRORS_IN_MAIN)
+        configBinding.autoMuteCrashFloodsSwitch.bind(ConfigData.ENABLE_AUTO_MUTE_CRASH_FLOODS) {
+            onChanged { FrameworkTool.refreshFrameworkPrefsData(this@MainActivity) }
+        }
         configBinding.recordUnreportedErrorsSwitch.bind(ConfigData.ENABLE_RECORD_UNREPORTED_ERRORS) {
             onChanged { FrameworkTool.refreshFrameworkPrefsData(this@MainActivity) }
         }
@@ -343,8 +356,12 @@ class MainActivity : BaseActivity<ActivityMainBinding>() {
             if (isDestroyed || it == null) return@fetchAppErrorCount
             homeBinding.errorsRecordCountText.text = resources.getQuantityString(R.plurals.main_entry_record_count, it, it)
         }
+        refreshMutedAppsCount()
+    }
+
+    private fun refreshMutedAppsCount() {
         FrameworkTool.fetchMutedErrorAppsCount(context = this) {
-            if (isDestroyed || it == null) return@fetchMutedErrorAppsCount
+            if (isDestroyed || !isModuleValied || it == null) return@fetchMutedErrorAppsCount
             homeBinding.mutedErrorAppsCountText.text = resources.getQuantityString(R.plurals.main_entry_muted_count, it, it)
         }
     }

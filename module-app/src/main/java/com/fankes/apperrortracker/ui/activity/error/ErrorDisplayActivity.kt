@@ -93,14 +93,14 @@ class ErrorDisplayActivity : BaseActivity<ActivityErrorDisplayBinding>() {
                 }
             }
             binding.mutedIfUnlockItem.setOnClickListener {
-                FrameworkTool.mutedErrorsIfUnlock(context, errorDisplay.packageName) { success ->
+                FrameworkTool.mutedErrorsIfUnlock(context, errorDisplay.packageName, errorDisplay.userId) { success ->
                     if (!success || isDestroyed) return@mutedErrorsIfUnlock
                     toast(getString(R.string.mute_if_unlock_tip, errorDisplay.appName))
                     cancel()
                 }
             }
             binding.mutedIfRestartItem.setOnClickListener {
-                FrameworkTool.mutedErrorsIfRestart(context, errorDisplay.packageName) { success ->
+                FrameworkTool.mutedErrorsIfRestart(context, errorDisplay.packageName, errorDisplay.userId) { success ->
                     if (!success || isDestroyed) return@mutedErrorsIfRestart
                     toast(getString(R.string.mute_if_restart_tip, errorDisplay.appName))
                     cancel()

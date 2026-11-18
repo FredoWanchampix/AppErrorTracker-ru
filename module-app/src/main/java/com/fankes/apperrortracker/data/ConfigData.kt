@@ -50,6 +50,9 @@ object ConfigData {
     /** 仅对应用主进程显示错误对话框 */
     val ENABLE_ONLY_SHOW_ERRORS_IN_MAIN = PreferenceData("_enable_only_show_errors_in_main", false)
 
+    /** 自动忽略高频异常的应用 */
+    val ENABLE_AUTO_MUTE_CRASH_FLOODS = PreferenceData("_enable_auto_mute_crash_floods", false)
+
     /** 记录应用未上报的异常 */
     val ENABLE_RECORD_UNREPORTED_ERRORS = PreferenceData("_enable_record_unreported_errors", false)
 
@@ -193,6 +196,16 @@ object ConfigData {
         get() = getBoolean(ENABLE_ONLY_SHOW_ERRORS_IN_MAIN)
         set(value) {
             putBoolean(ENABLE_ONLY_SHOW_ERRORS_IN_MAIN, value)
+        }
+
+    /**
+     * 是否自动忽略高频异常的应用
+     * @return [Boolean]
+     */
+    var isAutoMuteCrashFloodsEnabled
+        get() = getBoolean(ENABLE_AUTO_MUTE_CRASH_FLOODS)
+        set(value) {
+            putBoolean(ENABLE_AUTO_MUTE_CRASH_FLOODS, value)
         }
 
     /**

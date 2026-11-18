@@ -7,6 +7,8 @@
     <string name="error_report">錯誤報告</string>
     <string name="mute_if_unlock">忽略 (直到裝置重新解鎖)</string>
     <string name="mute_if_restart">忽略 (直到裝置重新啟動)</string>
+    <string name="mute_until_today">忽略 (直到今天 %1$s)</string>
+    <string name="mute_until_tomorrow">忽略 (直到明天 %1$s)</string>
     <string name="notify_reopen">再次開啟</string>
     <string name="notify_mute_until_unlock">忽略至解鎖</string>
     <string name="notify_mute_until_restart">忽略至重新啟動</string>
@@ -15,6 +17,8 @@
     <string name="aerr_repeated_title">%1$s 不斷停止運作</string>
     <string name="aerr_notify_title">「%1$s」已經停止運作</string>
     <string name="aerr_notify_repeated_title">「%1$s」不斷停止運作</string>
+    <string name="crash_flood_muted_title">已忽略「%1$s」的異常提醒</string>
+    <string name="crash_flood_muted_tip">應用頻繁發生異常，3 分鐘內不會重複提醒，輕按進行操作。</string>
     <string name="app_self_crash_title">異常追蹤已崩潰</string>
     <string name="app_self_crash_content">異常追蹤自身發生錯誤，請查看日誌並回報給開發者。</string>
     <string name="mute_if_unlock_tip">忽略「%1$s」的異常直到裝置重新解鎖</string>
@@ -80,6 +84,8 @@
     <string name="only_show_errors_in_main_process">僅顯示應用主進程發生的異常</string>
     <string name="only_show_errors_in_front_tip">啟用後，只有應用處於前景 (正在使用中) 時才會顯示其發生的異常，發生異常的背景應用雖然不會有任何提醒資訊，但是它們都會被記錄到異常歷史中。</string>
     <string name="only_show_errors_in_main_process_tip">啟用後，只有應用位於主進程 (第一個 Application 實例物件) 時才會顯示其發生的異常。</string>
+    <string name="auto_mute_crash_floods">自動忽略高頻異常的應用</string>
+    <string name="auto_mute_crash_floods_tip">啟用後，當同一應用在 10 秒內連續發生 5 次異常時，將暫時忽略該應用的異常提醒 3 分鐘。期間發生的異常不會發出任何提醒，但仍會記錄到異常歷史中。</string>
     <string name="record_unreported_errors">記錄應用未上報的異常</string>
     <string name="record_unreported_errors_tip">啟用後，將同時記錄系統閃退日誌中的執行緒異常，即使應用設定了自己的異常處理器。記錄會進入異常歷史，顯示方式仍交由應用本身處理，模組不會額外發出提醒。</string>
     <string name="muted_apps">已忽略的應用</string>
