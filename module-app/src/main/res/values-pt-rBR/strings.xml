@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">App Error Tracker</string>
+    <string name="app_name">Rastreador de erros</string>
     <string name="module_desc">Registra erros de apps no sistema · fankes@github</string>
     <string name="app_info">Informações do app</string>
     <string name="reopen_app">Reabrir app</string>
@@ -20,8 +20,8 @@
     <string name="aerr_notify_repeated_title">\"%1$s\" continua parando</string>
     <string name="crash_flood_muted_title">Alertas de erro de \"%1$s\" silenciados</string>
     <string name="crash_flood_muted_tip">O app parou várias vezes. Os alertas deste app ficarão silenciados por 3 minutos. Toque para gerenciar.</string>
-    <string name="app_self_crash_title">O App Error Tracker parou</string>
-    <string name="app_self_crash_content">O App Error Tracker encontrou um erro. Consulte os registros e informe o problema ao desenvolvedor.</string>
+    <string name="app_self_crash_title">O Rastreador de erros parou</string>
+    <string name="app_self_crash_content">O Rastreador de erros encontrou um erro. Consulte os registros e informe o problema ao desenvolvedor.</string>
     <string name="mute_if_unlock_tip">Erros de \'%1$s\' silenciados até o dispositivo ser desbloqueado novamente</string>
     <string name="mute_if_restart_tip">Erros de \'%1$s\' silenciados até o dispositivo reiniciar</string>
     <string name="copy_error_stack">Copiar pilha de erros</string>
