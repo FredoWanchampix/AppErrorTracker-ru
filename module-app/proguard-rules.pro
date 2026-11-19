@@ -49,6 +49,10 @@
 }
 
 -keep class * extends android.app.Activity
+
+# ViewBindingBuilder.fromGeneric reads the binding type from the dialog's generic superclass
+-keep,allowobfuscation,allowshrinking,allowoptimization class com.fankes.apperrortracker.ui.dialog.base.BaseSystemDialog
+-keep,allowobfuscation,allowshrinking,allowoptimization class * extends com.fankes.apperrortracker.ui.dialog.base.BaseSystemDialog
 -keep class * implements androidx.viewbinding.ViewBinding {
     <init>();
     *** bind(android.view.View);

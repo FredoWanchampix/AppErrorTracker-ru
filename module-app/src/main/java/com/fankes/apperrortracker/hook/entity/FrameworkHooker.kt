@@ -142,9 +142,10 @@ object FrameworkHooker : YukiBaseHooker() {
         synchronized(muteLock) { updateCrashFloods(SystemClock.elapsedRealtime()) }
     }
 
-    private val mainHandler by lazy { Handler(Looper.getMainLooper()) }
+    private val hostMainHandler by lazy { Handler(Looper.getMainLooper()) }
 
     /** 由 [muteLock] 保护，释放后不再创建窗口宿主 */
+    @Suppress("StaticFieldLeak")
     private var errorDisplayDialog: ErrorDisplayDialog? = null
 
     @Suppress("StaticFieldLeak")
@@ -176,14 +177,14 @@ object FrameworkHooker : YukiBaseHooker() {
             val changed = apps.add(packageName to userId)
             val timed = crashFloods.resetApp(packageName, userId)
             if (timed != null) onTimedMutesRemoved(listOf(timed))
-            else if (changed) mainHandler.post { FrameworkTool.Host.notifyMutedAppsChanged() }
+            else if (changed) hostMainHandler.post { FrameworkTool.Host.notifyMutedAppsChanged() }
             scheduleFloodCleanup(SystemClock.elapsedRealtime())
         }
     }
 
     private fun scheduleFloodCleanup(now: Long) {
-        mainHandler.removeCallbacks(expireCrashFloods)
-        crashFloods.nextCleanupAt()?.let { mainHandler.postDelayed(expireCrashFloods, (it - now).coerceAtLeast(0L)) }
+        hostMainHandler.removeCallbacks(expireCrashFloods)
+        crashFloods.nextCleanupAt()?.let { hostMainHandler.postDelayed(expireCrashFloods, (it - now).coerceAtLeast(0L)) }
     }
 
     private fun updateCrashFloods(now: Long) {
@@ -192,7 +193,7 @@ object FrameworkHooker : YukiBaseHooker() {
     }
 
     private fun clearCrashFloods() {
-        mainHandler.removeCallbacks(expireCrashFloods)
+        hostMainHandler.removeCallbacks(expireCrashFloods)
         onTimedMutesRemoved(crashFloods.clear())
     }
 
@@ -201,7 +202,7 @@ object FrameworkHooker : YukiBaseHooker() {
     private fun onTimedMutesRemoved(apps: List<MutedAppBean>) {
         if (apps.isEmpty()) return
         val context = hostApplication ?: return
-        mainHandler.post {
+        hostMainHandler.post {
             apps.forEach { app ->
                 runCatching { context.notificationManager.cancel(app.floodNotificationTag(), 0) }
                     .onFailure { YLog.error("Cannot cancel crash flood notification", it) }
@@ -224,7 +225,7 @@ object FrameworkHooker : YukiBaseHooker() {
             if (crashFloods.isMuted(packageName, userId, now)) return@synchronized true
             val muted = crashFloods.recordCrash(packageName, userId, now)
             scheduleFloodCleanup(now)
-            if (muted != null) mainHandler.post { showCrashFloodNotification(context, muted) }
+            if (muted != null) hostMainHandler.post { showCrashFloodNotification(context, muted) }
             muted != null
         }
     }
@@ -475,7 +476,8 @@ object FrameworkHooker : YukiBaseHooker() {
             }
             // 刷新模块 Resources 缓存
             registerReceiver(Intent.ACTION_LOCALE_CHANGED) { _, _ ->
-                synchronized(muteLock) { errorDisplayDialog }?.dismiss()
+                val dialog = synchronized(muteLock) { errorDisplayDialog.also { errorDisplayDialog = null } }
+                dialog?.dismiss()
                 module.reloadResources()
             }
         }
@@ -544,7 +546,7 @@ object FrameworkHooker : YukiBaseHooker() {
                     }
                     if (removed) {
                         if (app.type == MutedAppBean.MuteType.TIMED) onTimedMutesRemoved(listOf(app))
-                        else mainHandler.post { FrameworkTool.Host.notifyMutedAppsChanged() }
+                        else hostMainHandler.post { FrameworkTool.Host.notifyMutedAppsChanged() }
                     }
                     updateCrashFloods(SystemClock.elapsedRealtime())
                 }
@@ -743,42 +745,39 @@ object FrameworkHooker : YukiBaseHooker() {
         }
         if (displayId != Display.DEFAULT_DISPLAY || fileName.isBlank()) return showFailure()
         val renderer = runCatching {
-            if (!ErrorDisplayDialog.canShow(context, userId)) return showFailure()
-            val existing = synchronized(muteLock) { errorDisplayDialog }
-            existing ?: ErrorDisplayDialog(requireNotNull(hostClassLoader)).let { created ->
-                synchronized(muteLock) {
-                    if (isReleased) return
-                    created.also { errorDisplayDialog = it }
-                }
+            val dialog = ErrorDisplayDialog(
+                hostClassLoader = requireNotNull(hostClassLoader),
+                userId = userId,
+                callbackHandler = hostMainHandler,
+                title = display.title,
+                resources = resources
+            )
+            if (!dialog.canShow()) return showFailure()
+            val previous = synchronized(muteLock) {
+                if (isReleased) return
+                errorDisplayDialog.also { errorDisplayDialog = dialog }
             }
+            previous?.dismiss()
+            dialog
         }.onFailure { YLog.warn("Cannot initialize system crash dialog", it) }.getOrNull() ?: return showFailure()
         renderer.show(
             display = display,
-            resources = resources,
-            useMaterial3 = ConfigData.isEnableMaterial3StyleAppErrorsDialog,
-            preventMisoperation = ConfigData.isEnablePreventMisoperation,
             isAllowed = ::isAllowed,
-            onFailure = { isCurrent -> mainHandler.post { if (isCurrent()) showFailure() } },
-            onAction = { action, isCurrent ->
-                mainHandler.post {
-                    if (!isCurrent()) return@post
-                    runCatching {
-                        if (!ErrorDisplayDialog.canShow(context, userId)) return@post
-                        when (action) {
-                            ErrorDisplayDialog.Action.APP_INFO -> context.openSelfSetting(packageName).getOrThrow()
-                            ErrorDisplayDialog.Action.REOPEN -> context.openApp(packageName, userId).getOrThrow()
-                            ErrorDisplayDialog.Action.REPORT -> context.startActivity(
-                                ErrorReportDetailActivity.intent(fileName).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                            )
-                            ErrorDisplayDialog.Action.MUTE_UNTIL_UNLOCK, ErrorDisplayDialog.Action.MUTE_UNTIL_RESTART -> {
-                                val untilUnlock = action == ErrorDisplayDialog.Action.MUTE_UNTIL_UNLOCK
-                                addManualMute(packageName, userId, if (untilUnlock) mutedErrorsIfUnlockApps else mutedErrorsIfRestartApps)
-                                val message = if (untilUnlock) R.string.mute_if_unlock_tip else R.string.mute_if_restart_tip
-                                context.toast(module.resources.getString(message, display.appName))
-                            }
-                            ErrorDisplayDialog.Action.CLOSE -> Unit
-                        }
-                    }.onFailure { YLog.error("Cannot handle system crash dialog action", it) }
+            onFailure = ::showFailure,
+            onAction = { action ->
+                when (action) {
+                    ErrorDisplayDialog.Action.APP_INFO -> context.openSelfSetting(packageName).getOrThrow()
+                    ErrorDisplayDialog.Action.REOPEN -> context.openApp(packageName, userId).getOrThrow()
+                    ErrorDisplayDialog.Action.REPORT -> context.startActivity(
+                        ErrorReportDetailActivity.intent(fileName).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    )
+                    ErrorDisplayDialog.Action.MUTE_UNTIL_UNLOCK, ErrorDisplayDialog.Action.MUTE_UNTIL_RESTART -> {
+                        val untilUnlock = action == ErrorDisplayDialog.Action.MUTE_UNTIL_UNLOCK
+                        addManualMute(packageName, userId, if (untilUnlock) mutedErrorsIfUnlockApps else mutedErrorsIfRestartApps)
+                        val message = if (untilUnlock) R.string.mute_if_unlock_tip else R.string.mute_if_restart_tip
+                        context.toast(module.resources.getString(message, display.appName))
+                    }
+                    ErrorDisplayDialog.Action.CLOSE -> Unit
                 }
             }
         )
@@ -857,7 +856,7 @@ object FrameworkHooker : YukiBaseHooker() {
         onRecorded(recorded.report)
         if (recorded.isNew && ConfigData.isAutoPrintErrorStackToLogcatEnabled) {
             val stackTrace = recorded.report.stackTrace
-            if (stackTrace.isNotBlank() && stackTrace != "unknown") mainHandler.post {
+            if (stackTrace.isNotBlank() && stackTrace != "unknown") hostMainHandler.post {
                 // 使用能拆分长消息的重载，只写入 logcat
                 Log.e(YLog.Config.tag, stackTrace, null)
             }
@@ -914,7 +913,7 @@ object FrameworkHooker : YukiBaseHooker() {
                 // 超出崩溃次数限制时系统直接返回 false，不再投递原生 UI 消息
                 snapshot.isRepeatingCrash = result<Boolean>() == false || repeatingField.copy().of(data).get<Boolean>() == true
                 // 此回调仍在系统进程锁内，展示时只使用清理前的快照
-                mainHandler.post {
+                hostMainHandler.post {
                     // 异步展示已离开 Hook 回调的异常边界，不能让展示失败终止 system_server
                     runCatching {
                         snapshot.handleShowAppErrorUi(context)
