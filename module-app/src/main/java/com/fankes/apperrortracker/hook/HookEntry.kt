@@ -22,19 +22,29 @@
 package com.fankes.apperrortracker.hook
 
 import com.fankes.apperrortracker.data.ConfigData
+import com.fankes.apperrortracker.data.DebugLogRecordData
 import com.fankes.apperrortracker.hook.entity.FrameworkHooker
 import com.highcapable.yukihookapi.hook.factory.configure
 import com.highcapable.yukihookapi.hook.factory.encase
 import com.highcapable.yukihookapi.hook.xposed.YukiHookXposedModule
+import com.highcapable.yukihookapi.hook.xposed.reload.lifecycle.registerModuleLifecycle
 
 object HookEntry : YukiHookXposedModule {
 
-    override fun onInit() = configure {
-        logging {
-            tag = "AppErrorTracker"
-            recording = true
+    override fun onInit() {
+        configure {
+            logging {
+                tag = "AppErrorTracker"
+                recording = true
+            }
+            debug = false
         }
-        debug = false
+        registerModuleLifecycle {
+            onDispose {
+                FrameworkHooker.release()
+                DebugLogRecordData.release()
+            }
+        }
     }
 
     override fun onHook() = encase {
