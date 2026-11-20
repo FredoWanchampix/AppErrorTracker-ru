@@ -80,8 +80,10 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
         private const val STATE_REPORT_FILE = "report_file"
         private const val STATE_ISSUE_KEY = "issue_key"
         private const val STATE_ISSUE_LIST = "issue_list"
-        private const val STATE_ISSUE_FILTER_NAME = "issue_filter_name"
-        private const val STATE_ISSUE_FILTER_TYPE = "issue_filter_type"
+        private const val STATE_FILTER_NAME = "issue_filter_name"
+        private const val STATE_FILTER_TYPE = "issue_filter_type"
+        private const val STATE_GROUP_MODE = "history_group_mode"
+        private const val STATE_FILTER_ENABLED_LAST = "filter_enabled_last"
         private const val PAYLOAD_GROUP_MODE = "group_mode"
     }
 
@@ -139,10 +141,18 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
     /** 当前是否设置了过滤条件 */
     private val isFiltering get() = appFilters.name.isNotBlank() || appFilters.type != AppFiltersType.ALL
 
-    /** 聚合或过滤状态下先恢复显示，再次返回才关闭界面 */
+    /** 过滤和聚合同时启用时，记录过滤是否后启用 */
+    private var filterEnabledLast = false
+
+    /** 先返回子页，再逐步撤销历史列表的显示设置 */
     private val restoreViewCallback = OnBackPressedCallback(false) {
-        appFilters = AppFiltersBean(type = AppFiltersType.ALL)
-        setGroupMode(false)
+        val pending = pendingIssueRestore
+        when {
+            pending?.reportFile != null -> pendingIssueRestore = pending.copy(reportFile = null)
+            pending != null -> pendingIssueRestore = null
+            isFiltering && (!isGroupMode || filterEnabledLast) -> clearAppFilters()
+            else -> setGroupMode(false)
+        }
     }
 
     private lateinit var reportAdapter: RecyclerAdapterBuilder<RecordItem>.Instance
@@ -187,13 +197,16 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
     override fun onCreate(savedInstanceState: Bundle?) {
         val reportFile = savedInstanceState?.getString(STATE_REPORT_FILE)
         val issueKey = savedInstanceState?.getString(STATE_ISSUE_KEY)
-        if (issueKey != null) {
-            val filterType = savedInstanceState.getString(STATE_ISSUE_FILTER_TYPE)
+        if (savedInstanceState != null) {
+            val filterType = savedInstanceState.getString(STATE_FILTER_TYPE)
             appFilters = AppFiltersBean(
-                name = savedInstanceState.getString(STATE_ISSUE_FILTER_NAME).orEmpty(),
+                name = savedInstanceState.getString(STATE_FILTER_NAME).orEmpty(),
                 type = AppFiltersType.entries.firstOrNull { it.name == filterType } ?: AppFiltersType.ALL
             )
-            isGroupMode = true
+            isGroupMode = savedInstanceState.getBoolean(STATE_GROUP_MODE, issueKey != null)
+            filterEnabledLast = savedInstanceState.getBoolean(STATE_FILTER_ENABLED_LAST)
+        }
+        if (issueKey != null) {
             pendingIssueRestore = IssueRestore(
                 issueKey,
                 savedInstanceState.getParcelableCompat(STATE_ISSUE_LIST),
@@ -208,10 +221,12 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
         super.onSaveInstanceState(outState)
         val pending = pendingIssueRestore
         (openedReportFile ?: pending?.reportFile)?.let { outState.putString(STATE_REPORT_FILE, it) }
+        outState.putString(STATE_FILTER_NAME, appFilters.name)
+        outState.putString(STATE_FILTER_TYPE, appFilters.type.name)
+        outState.putBoolean(STATE_GROUP_MODE, isGroupMode)
+        outState.putBoolean(STATE_FILTER_ENABLED_LAST, filterEnabledLast)
         val issueKey = issuePage?.key ?: pending?.key ?: return
         outState.putString(STATE_ISSUE_KEY, issueKey)
-        outState.putString(STATE_ISSUE_FILTER_NAME, appFilters.name)
-        outState.putString(STATE_ISSUE_FILTER_TYPE, appFilters.type.name)
         outState.putParcelable(STATE_ISSUE_LIST, issuePage?.binding?.history?.listView?.layoutManager?.onSaveInstanceState() ?: pending?.listState)
     }
 
@@ -220,6 +235,7 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
         binding.root.handleOnWindowInsetsChanged(animated = true) { root, insets ->
             root.setContentInsets(insets.safeDrawingIgnoringIme.toInsets())
         }
+        restoreViewCallback.isEnabled = isGroupMode || isFiltering
         onBackPressedDispatcher.addCallback(this, restoreViewCallback)
         onBackPressedDispatcher.addCallback(this, issueBackCallback)
         onBackPressedDispatcher.addCallback(this, reportBackCallback)
@@ -250,25 +266,16 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
                         setSelection(appFilters.name.length)
                     }
                 }
-                /** 设置 [AppFiltersBean.type] */
-                fun setAppFiltersType() {
-                    appFilters.type = when {
+                confirmButton {
+                    val type = when {
                         binding.filtersChipUser.isChecked -> AppFiltersType.USER
                         binding.filtersChipSystem.isChecked -> AppFiltersType.SYSTEM
                         else -> AppFiltersType.ALL
                     }
-                }
-                confirmButton {
-                    setAppFiltersType()
-                    appFilters.name = binding.appFiltersEdit.textToString().trim()
-                    updateList()
+                    applyAppFilters(appFilters.copy(name = binding.appFiltersEdit.textToString().trim(), type = type))
                 }
                 cancelButton()
-                if (isFiltering)
-                    neutralButton(getString(R.string.clear_filters)) {
-                        appFilters = AppFiltersBean(type = AppFiltersType.ALL)
-                        updateList()
-                    }
+                if (isFiltering) neutralButton(getString(R.string.clear_filters)) { clearAppFilters() }
             }
         }
         history.clearAllIcon.setOnClickListener {
@@ -443,10 +450,7 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
         }
         return AppPopupMenu(this, actions) { action ->
             when (action) {
-                R.string.filter -> {
-                    appFilters.name = bean.packageName
-                    updateList()
-                }
+                R.string.filter -> applyAppFilters(appFilters.copy(name = bean.packageName))
                 R.string.view_detail -> openReport(bean.fileName, anchor, sourceKey)
                 R.string.app_info -> FrameworkTool.fetchAppInfos(this, listOf(bean.packageName to bean.userId)) { infos ->
                     if (isDestroyed) return@fetchAppInfos
@@ -579,6 +583,15 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
         }
     }
 
+    private fun applyAppFilters(filters: AppFiltersBean) {
+        val wasFiltering = isFiltering
+        appFilters = filters
+        if (!wasFiltering && isFiltering) filterEnabledLast = true
+        updateList()
+    }
+
+    private fun clearAppFilters() = applyAppFilters(AppFiltersBean(type = AppFiltersType.ALL))
+
     /**
      * 切换是否按问题聚合显示
      * @param isEnabled 是否启用
@@ -587,6 +600,7 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
         if (isGroupMode != isEnabled) {
             history.listView.stopScroll()
             pendingHistoryAnchor = findListAnchor()
+            if (isEnabled) filterEnabledLast = false
         }
         isGroupMode = isEnabled
         updateList()
