@@ -21,11 +21,14 @@
  */
 package com.fankes.apperrortracker.ui.activity.error.controller
 
+import android.animation.ValueAnimator
 import android.content.Intent
 import android.content.res.ColorStateList
+import android.widget.ImageButton
 import android.widget.TextView
 import androidx.core.content.FileProvider
 import androidx.core.text.PrecomputedTextCompat
+import androidx.core.view.ViewCompat
 import androidx.core.view.isGone
 import androidx.core.view.isVisible
 import androidx.core.widget.TextViewCompat
@@ -60,6 +63,11 @@ class ErrorReportController(
     onBack: () -> Unit
 ) {
 
+    private companion object {
+        const val STACK_ACTION_FADE_DURATION = 150L
+        const val STACK_ACTION_FEEDBACK_DURATION = 1_000L
+    }
+
     private val iconLoader = AppIconLoader(activity)
     private val titleScrollThreshold get() = with(activity) { 30.dp }
     private var reportApp: Pair<String, Int>? = null
@@ -71,6 +79,9 @@ class ErrorReportController(
     private var isStackTraceReady = false
     private var stackJob: Job? = null
     private var onReady: (() -> Unit)? = null
+
+    private val printStackAction = StackActionFeedback(binding.printIcon, R.drawable.ic_print, R.string.print_to_logcat_success)
+    private val copyStackAction = StackActionFeedback(binding.copyStackIcon, R.drawable.ic_copy, R.string.copied)
 
     init {
         binding.titleBackIcon.setOnClickListener { onBack() }
@@ -87,10 +98,9 @@ class ErrorReportController(
         binding.detailTitleText.setOnClickListener { binding.appPanelScrollView.smoothScrollTo(0, 0) }
     }
 
-    private fun getString(id: Int, vararg args: Any) =
-        if (args.isEmpty())
-            activity.getString(id)
-        else activity.getString(id, *args)
+    private fun getString(id: Int, vararg args: Any) = if (args.isEmpty())
+        activity.getString(id)
+    else activity.getString(id, *args)
 
     /** 绑定完整报告；需要转场时，在名称、图标和堆栈就绪后回调 */
     fun show(appErrorReport: AppErrorReportBean, onReady: (() -> Unit)? = null) {
@@ -107,15 +117,11 @@ class ErrorReportController(
             binding.appInfoItem.isClickable = false
         }
         reportApp = app
-        binding.printIcon.setOnClickListener {
+        printStackAction.bind {
             YLog.error(msg = appErrorReport.stackTrace)
-            activity.toast(getString(R.string.print_to_logcat_success))
+            true
         }
-        binding.copyIcon.setOnClickListener {
-            StackTraceShareHelper.showChoose(context = activity, getString(R.string.copy_error_stack)) { sDeviceBrand, sDeviceModel, sDisplay, sPackageName ->
-                activity.copyToClipboard(appErrorReport.stackOutputShareContent(sDeviceBrand, sDeviceModel, sDisplay, sPackageName))
-            }
-        }
+        copyStackAction.bind { activity.copyToClipboard(appErrorReport.stackTrace, showSuccessToast = false) }
         /**
          * 选择要包含的内容后生成错误报告
          * @param title 对话框标题
@@ -235,8 +241,12 @@ class ErrorReportController(
         val alwaysDark = ConfigData.getBoolean(ConfigData.ALWAYS_USE_DARK_STACK_TRACE)
         val backgroundTint = ColorStateList.valueOf(activity.getColorCompat(if (alwaysDark) R.color.colorStackBackgroundDark else R.color.colorStackBackground))
         val textColor = activity.getColorCompat(if (alwaysDark) R.color.colorStackTextDark else R.color.colorStackText)
-        binding.errorStackTraceScrollView.backgroundTintList = backgroundTint
-        binding.errorStackTraceFixedText.backgroundTintList = backgroundTint
+        val headerTextColor = activity.getColorCompat(if (alwaysDark) R.color.white else R.color.colorTextGray)
+        binding.errorStackTracePanel.backgroundTintList = backgroundTint
+        binding.autoWrapErrorStackTraceSwitch.textColor = headerTextColor
+        binding.errorStackTraceDivider.setBackgroundColor(headerTextColor)
+        binding.printIcon.isActivated = alwaysDark
+        binding.copyStackIcon.isActivated = alwaysDark
         binding.errorStackTraceMovableText.textColor = textColor
         binding.errorStackTraceFixedText.textColor = textColor
         updateAppInfoItem()
@@ -255,6 +265,71 @@ class ErrorReportController(
         appInfoRequestId++
         onReady = null
         stackJob?.cancel()
+        printStackAction.cancelFeedback()
+        copyStackAction.cancelFeedback()
         iconLoader.release()
+    }
+
+    private inner class StackActionFeedback(
+        private val button: ImageButton,
+        private val defaultIconRes: Int,
+        private val successLabelRes: Int
+    ) {
+
+        private var currentIconRes = defaultIconRes
+        private var animator: ValueAnimator? = null
+        private val resetFeedback = Runnable { setFeedback(false) }
+
+        fun bind(action: () -> Boolean) {
+            cancelFeedback()
+            setFeedback(false, animated = false)
+            button.setOnClickListener {
+                if (!button.isEnabled) return@setOnClickListener
+                button.isEnabled = false
+                if (action()) {
+                    setFeedback(true)
+                    button.postDelayed(resetFeedback, STACK_ACTION_FEEDBACK_DURATION)
+                } else button.isEnabled = true
+            }
+        }
+
+        fun cancelFeedback() {
+            button.removeCallbacks(resetFeedback)
+            animator?.cancel()
+            animator = null
+        }
+
+        private fun setFeedback(succeeded: Boolean, animated: Boolean = true) {
+            val iconRes = if (succeeded) R.drawable.ic_check else defaultIconRes
+            animator?.cancel()
+            animator = null
+            ViewCompat.setStateDescription(button, if (succeeded) getString(successLabelRes) else null)
+            if (!animated || !button.isShown) {
+                setIcon(iconRes)
+                button.imageAlpha = 255
+                button.isEnabled = !succeeded
+                return
+            }
+            val changeIcon = currentIconRes != iconRes
+            animator = (if (changeIcon) ValueAnimator.ofInt(button.imageAlpha, 0, 255)
+            else ValueAnimator.ofInt(button.imageAlpha, 255)).apply {
+                duration = if (changeIcon) STACK_ACTION_FADE_DURATION else STACK_ACTION_FADE_DURATION / 2
+                addUpdateListener { animation ->
+                    if (currentIconRes != iconRes && animation.animatedFraction >= 0.5f) {
+                        // 旧图标完全透明后再替换，避免两张图标重叠
+                        button.imageAlpha = 0
+                        setIcon(iconRes)
+                    }
+                    button.imageAlpha = animation.animatedValue as Int
+                    if (!succeeded && animation.animatedFraction == 1f) button.isEnabled = true
+                }
+                start()
+            }
+        }
+
+        private fun setIcon(iconRes: Int) {
+            currentIconRes = iconRes
+            button.setImageResource(iconRes)
+        }
     }
 }

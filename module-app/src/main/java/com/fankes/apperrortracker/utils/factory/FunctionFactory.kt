@@ -52,6 +52,7 @@ import com.google.android.material.snackbar.Snackbar
 import com.highcapable.betterandroid.system.extension.component.Intent
 import com.highcapable.betterandroid.system.extension.component.clipboardManager
 import com.highcapable.betterandroid.system.extension.component.copy
+import com.highcapable.betterandroid.system.extension.component.firstPrimaryClipItemOrNull
 import com.highcapable.betterandroid.system.extension.component.getPackageInfoOrNull
 import com.highcapable.betterandroid.system.extension.component.hasLaunchActivity
 import com.highcapable.betterandroid.system.extension.component.isComponentEnabled
@@ -325,14 +326,17 @@ inline fun <reified T : Activity> Context.navigate(isOutSide: Boolean = false, o
 /**
  * 复制到剪贴板
  * @param content 要复制的文本
+ * @param showSuccessToast 是否提示复制成功
+ * @return [Boolean] 是否成功复制
  */
-fun Context.copyToClipboard(content: String) = runCatching {
-    clipboardManager.apply {
+fun Context.copyToClipboard(content: String, showSuccessToast: Boolean = true) = runCatching {
+    clipboardManager.run {
         copy(content)
-        (primaryClip?.getItemAt(0)?.text ?: "").also {
-            if (it != content) toast(getString(R.string.copy_fail)) else toast(getString(R.string.copied))
-        }
+        firstPrimaryClipItemOrNull?.text?.toString() == content
     }
+}.getOrDefault(false).also { copied ->
+    if (!copied) toast(getString(R.string.copy_fail))
+    else if (showSuccessToast) toast(getString(R.string.copied))
 }
 
 /**
