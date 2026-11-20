@@ -33,6 +33,7 @@ import androidx.core.view.doOnPreDraw
 import androidx.core.view.isVisible
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.repeatOnLifecycle
+import androidx.recyclerview.widget.RecyclerView
 import com.fankes.apperrortracker.R
 import com.fankes.apperrortracker.bean.AppErrorReportBean
 import com.fankes.apperrortracker.bean.AppFiltersBean
@@ -245,13 +246,7 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
             // 刷新球收起后再请求和提交数据，避免列表通知打断收起动画
             runDelayed(250) { refreshData(scrollToTop = true) }
         }
-        iconLoader.bindScrollState(history.listView)
-        VerticalFastScroller(
-            recyclerView = history.listView,
-            thumbDrawableRes = R.drawable.fast_scroll_vertical_thumb,
-            trackDrawableRes = R.drawable.fast_scroll_vertical_track,
-            onDraggingChanged = iconLoader::setFastScrolling
-        )
+        bindHistoryScrolling(history.listView)
         history.groupModeIcon.setOnClickListener { setGroupMode(isGroupMode.not()) }
         history.filterIcon.setOnClickListener {
             showDialog<DiaAppsFilterBinding> {
@@ -378,6 +373,16 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
         header.errorMsgText.text = message
     }
 
+    private fun bindHistoryScrolling(listView: RecyclerView) {
+        iconLoader.bindScrollState(listView)
+        VerticalFastScroller(
+            recyclerView = listView,
+            thumbDrawableRes = R.drawable.fast_scroll_vertical_thumb,
+            trackDrawableRes = R.drawable.fast_scroll_vertical_track,
+            onDraggingChanged = iconLoader::setFastScrolling
+        )
+    }
+
     private fun openIssue(item: RecordItem, row: View?, listState: Parcelable? = null) {
         if (issuePage != null || openedReportFile != null) return
         val page = ActivityErrorReportHistoryBinding.inflate(layoutInflater, binding.root, false)
@@ -393,7 +398,7 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
             titleErrorTypeIcon.isVisible = true
             titleBackIcon.setOnClickListener { onBackPressedDispatcher.onBackPressed() }
             swipeRefreshLayout.isEnabled = false
-            iconLoader.bindScrollState(listView)
+            bindHistoryScrolling(listView)
             listView.bindAdapter<AppErrorReportBean.SummaryBean> {
                 onBindData { reports }
                 onBindItemView<AdapterErrorReportListBinding> { header, report, _ ->
@@ -412,6 +417,7 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
         issueBackCallback.isEnabled = true
         binding.root.prepare(page.root) {
             page.root.release()
+            iconLoader.setFastScrolling(false)
             issuePage = null
             issueBackCallback.isEnabled = false
             resumeHistoryRefresh(active.historyAnchor)
