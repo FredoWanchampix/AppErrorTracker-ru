@@ -171,7 +171,7 @@ data class AppErrorReportBean(
          * 获取 APP 版本信息与版本号
          * @return [String]
          */
-        val versionBrand get() = if (versionName.isBlank()) "unknown" else "$versionName($versionCode)"
+        val versionBrand get() = if (versionName.isBlank()) "unknown" else "$versionName ($versionCode)"
 
         /**
          * 获取异常本地化经过时间
