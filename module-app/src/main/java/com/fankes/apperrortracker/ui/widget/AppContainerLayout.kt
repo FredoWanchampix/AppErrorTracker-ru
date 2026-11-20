@@ -36,11 +36,13 @@ import android.view.View
 import android.view.animation.LinearInterpolator
 import android.widget.FrameLayout
 import androidx.core.animation.doOnEnd
+import androidx.core.graphics.Insets
 import androidx.core.graphics.withSave
 import androidx.core.view.drawToBitmap
 import androidx.core.view.isInvisible
 import androidx.core.view.isVisible
 import com.fankes.apperrortracker.R
+import com.highcapable.betterandroid.ui.extension.insets.factory.setInsetsPadding
 import com.highcapable.betterandroid.ui.extension.view.firstChild
 import kotlin.math.PI
 import kotlin.math.cos
@@ -87,12 +89,26 @@ class AppContainerLayout(context: Context, attrs: AttributeSet? = null) : FrameL
     private var opening = false
     private var reversing = false
     private var onClosed: (() -> Unit)? = null
+    private var contentInsets = Insets.NONE
+
+    /** 安全区留白只加到页面内容，转场容器仍覆盖系统栏背后 */
+    fun setContentInsets(insets: Insets) {
+        contentInsets = insets
+        backgroundContent.applyContentInsets()
+        foregroundContent?.applyContentInsets()
+    }
+
+    private fun View.applyContentInsets() {
+        if (this is AppContainerLayout) setContentInsets(this@AppContainerLayout.contentInsets)
+        else setInsetsPadding(this@AppContainerLayout.contentInsets)
+    }
 
     /** 添加待展开的前景视图，展开前继续显示原内容 */
     fun prepare(view: View, onClosed: () -> Unit) {
         foregroundContent = view
         this.onClosed = onClosed
         view.isInvisible = true
+        view.applyContentInsets()
         addView(view)
     }
 

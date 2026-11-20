@@ -27,7 +27,6 @@
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_marginStart="10dp"
-        android:layout_marginEnd="10dp"
         android:layout_weight="1"
         android:gravity="center|start"
         android:orientation="vertical">
@@ -103,18 +102,7 @@
 
             <TextView
                 android:id="@+id/error_type_text"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginEnd="5dp"
-                android:background="@drawable/bg_red_round"
-                android:ellipsize="end"
-                android:paddingLeft="3dp"
-                android:paddingTop="0.5dp"
-                android:paddingRight="3dp"
-                android:paddingBottom="0.5dp"
-                android:singleLine="true"
-                android:textColor="@color/white"
-                android:textSize="9sp" />
+                style="@style/Widget.AppErrorTracker.ErrorTypeBadge" />
 
             <TextView
                 android:id="@+id/error_msg_text"
@@ -131,5 +119,6 @@
         android:id="@+id/error_type_icon"
         android:layout_width="25dp"
         android:layout_height="25dp"
+        android:layout_marginStart="10dp"
         android:layout_marginEnd="10dp" />
 </LinearLayout>

@@ -21,15 +21,11 @@
  */
 package com.fankes.apperrortracker.ui.activity.main
 
-import android.animation.ValueAnimator
 import android.content.Context
 import android.content.res.ColorStateList
 import android.view.View
 import android.view.ViewGroup
-import androidx.core.animation.doOnEnd
-import androidx.core.view.doOnNextLayout
 import androidx.core.view.isVisible
-import androidx.core.view.updateLayoutParams
 import com.fankes.apperrortracker.R
 import com.fankes.apperrortracker.bean.AppFiltersBean
 import com.fankes.apperrortracker.bean.AppInfoBean
@@ -41,6 +37,7 @@ import com.fankes.apperrortracker.databinding.AdapterAppConfigContentBinding
 import com.fankes.apperrortracker.databinding.AdapterAppInfoBinding
 import com.fankes.apperrortracker.databinding.DiaAppsFilterBinding
 import com.fankes.apperrortracker.ui.activity.base.BaseActivity
+import com.fankes.apperrortracker.ui.widget.ExpandableListPanel
 import com.fankes.apperrortracker.ui.widget.VerticalFastScroller
 import com.fankes.apperrortracker.ui.window.AppPopupMenu
 import com.fankes.apperrortracker.utils.factory.showDialog
@@ -58,7 +55,6 @@ import com.highcapable.betterandroid.ui.extension.view.layoutInflater
 import com.highcapable.betterandroid.ui.extension.view.layoutManager
 import com.highcapable.betterandroid.ui.extension.view.tag
 import com.highcapable.betterandroid.ui.extension.view.textToString
-import android.R as Android_R
 
 class ConfigureActivity : BaseActivity<ActivityConfigBinding>() {
 
@@ -66,76 +62,9 @@ class ConfigureActivity : BaseActivity<ActivityConfigBinding>() {
     private data class AppConfigItem(val app: AppInfoBean, var type: AppErrorConfigType)
 
     private inner class ConfigPanel(val binding: AdapterAppInfoBinding) {
-
-        private var animator: ValueAnimator? = null
-        private var expanded = false
-
-        var appKey: Pair<String, Int>? = null
-            private set
-
-        init {
-            binding.root.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
-                override fun onViewAttachedToWindow(view: View) = settle(appKey == expandedApp)
-                override fun onViewDetachedFromWindow(view: View) = settle(appKey == expandedApp)
-            })
-        }
-
-        fun bind(key: Pair<String, Int>) {
-            if (appKey == key) return
-            settle(false)
-            appKey = key
-        }
-
-        fun show(isExpanded: Boolean) {
-            if (expanded == isExpanded) return
-            if (binding.root.isAttachedToWindow.not()) {
-                settle(isExpanded)
-                return
-            }
-            cancelAnimation()
-            expanded = isExpanded
-            val content = binding.configContent
-            val startHeight = if (content.isVisible) content.height else 0
-            val startRotation = binding.configArrow.rotation
-            val endRotation = if (isExpanded) 90f else 0f
-            val endHeight = if (isExpanded) {
-                content.measure(
-                    View.MeasureSpec.makeMeasureSpec(binding.root.width, View.MeasureSpec.EXACTLY),
-                    View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
-                )
-                content.measuredHeight
-            } else 0
-            content.updateLayoutParams { height = startHeight }
-            content.isVisible = true
-            animator = ValueAnimator.ofFloat(0f, 1f).apply {
-                duration = resources.getInteger(Android_R.integer.config_shortAnimTime).toLong()
-                addUpdateListener { animator ->
-                    val progress = animator.animatedValue as Float
-                    content.updateLayoutParams { height = (startHeight + (endHeight - startHeight) * progress).toInt() }
-                    binding.configArrow.rotation = startRotation + (endRotation - startRotation) * progress
-                    if (isExpanded) this@ConfigureActivity.binding.listView.doOnNextLayout {
-                        if (expanded.not() || binding.root.isAttachedToWindow.not() || appKey != expandedApp) return@doOnNextLayout
-                        val overflow = binding.root.bottom - (it.height - it.paddingBottom)
-                        if (overflow > 0) it.scrollBy(0, overflow)
-                    }
-                }
-                doOnEnd { settle(isExpanded) }
-            }.also { it.start() }
-        }
-
-        private fun settle(isExpanded: Boolean) {
-            cancelAnimation()
-            expanded = isExpanded
-            binding.configContent.isVisible = isExpanded
-            binding.configContent.updateLayoutParams { height = ViewGroup.LayoutParams.WRAP_CONTENT }
-            binding.configArrow.rotation = if (isExpanded) 90f else 0f
-        }
-
-        private fun cancelAnimation() {
-            animator?.removeAllListeners()
-            animator?.cancel()
-            animator = null
-        }
+        val expansion = ExpandableListPanel<Pair<String, Int>>(
+            this@ConfigureActivity.binding.listView, binding.root, binding.configContent, binding.configArrow
+        ) { it == expandedApp }
     }
 
     private val configOptions = listOf(
@@ -276,7 +205,6 @@ class ConfigureActivity : BaseActivity<ActivityConfigBinding>() {
                     iconLoader.load(binding.appIcon, bean.packageName, bean.userId)
                     binding.appNameText.text = bean.name
                     val appKey = bean.packageName to bean.userId
-                    panel.bind(appKey)
                     fun bindOptions() {
                         val content = binding.configContent.tag<AdapterAppConfigContentBinding>()
                             ?: AdapterAppConfigContentBinding.inflate(layoutInflater, binding.configContent, true).also {
@@ -304,8 +232,7 @@ class ConfigureActivity : BaseActivity<ActivityConfigBinding>() {
                         }
                     }
                     binding.configTypeText.text = getString(configOptions.first { it.second == item.type }.first)
-                    if (appKey == expandedApp) bindOptions()
-                    panel.show(appKey == expandedApp)
+                    panel.expansion.bind(appKey, ::bindOptions)
                     binding.appHeader.setOnClickListener {
                         updateExpandedPanel(if (appKey != expandedApp) appKey else null)
                     }

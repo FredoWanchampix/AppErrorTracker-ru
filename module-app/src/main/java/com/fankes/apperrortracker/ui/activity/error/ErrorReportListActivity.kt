@@ -24,7 +24,9 @@
 package com.fankes.apperrortracker.ui.activity.error
 
 import android.content.res.ColorStateList
+import android.graphics.Rect
 import android.os.Bundle
+import android.os.Parcelable
 import android.view.View
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.view.doOnPreDraw
@@ -53,11 +55,17 @@ import com.fankes.apperrortracker.utils.tool.AppIconLoader
 import com.fankes.apperrortracker.utils.tool.FrameworkTool
 import com.fankes.apperrortracker.utils.tool.StackTraceShareHelper
 import com.fankes.apperrortracker.utils.tool.ZipFileTool
+import com.highcapable.betterandroid.system.extension.component.getParcelableCompat
+import com.highcapable.betterandroid.ui.component.adapter.RecyclerAdapterBuilder
 import com.highcapable.betterandroid.ui.component.adapter.factory.bindAdapter
 import com.highcapable.betterandroid.ui.component.adapter.recycler.factory.smoothScrollToFirstPosition
+import com.highcapable.betterandroid.ui.component.adapter.recycler.layoutmanager.LinearLayoutManager
 import com.highcapable.betterandroid.ui.extension.component.OnBackPressedCallback
+import com.highcapable.betterandroid.ui.extension.component.base.getColorCompat
 import com.highcapable.betterandroid.ui.extension.component.launch
 import com.highcapable.betterandroid.ui.extension.component.runDelayed
+import com.highcapable.betterandroid.ui.extension.insets.factory.handleOnWindowInsetsChanged
+import com.highcapable.betterandroid.ui.extension.view.layoutManager
 import com.highcapable.betterandroid.ui.extension.view.textToString
 import java.io.File
 import java.io.FileInputStream
@@ -70,21 +78,39 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
         private const val EXPORT_BATCH_SIZE = 10
 
         private const val STATE_REPORT_FILE = "report_file"
+        private const val STATE_ISSUE_KEY = "issue_key"
+        private const val STATE_ISSUE_LIST = "issue_list"
+        private const val STATE_ISSUE_FILTER_NAME = "issue_filter_name"
+        private const val STATE_ISSUE_FILTER_TYPE = "issue_filter_type"
+        private const val PAYLOAD_GROUP_MODE = "group_mode"
     }
 
     /**
      * 保存条目内容和本次刷新的相对时间，供差分比较
      * @param errors 异常报告 - 按问题聚合时为该问题最近的一条
-     * @param appName APP 名称快照
+     * @param rowTitle 条目标题，主列表为应用名称，问题子页为版本
      * @param timeText 相对时间
-     * @param reports 按问题聚合时该问题的全部报告 - 未聚合时为空
+     * @param reports 问题组中的全部报告 - 未聚合时为空
      */
     private data class RecordItem(
         val errors: AppErrorReportBean.SummaryBean,
-        val appName: String,
+        val rowTitle: String,
         val timeText: String,
         val reports: List<AppErrorReportBean.SummaryBean> = emptyList()
-    )
+    ) {
+        val isIssue get() = reports.isNotEmpty()
+
+        // 由指纹标识问题组，最新报告变化时仍保留同一个条目
+        val rowKey get() = if (reports.isEmpty()) errors.fileName else "issue:${errors.fingerprint}"
+
+        // 最新报告变化后，不再从同一个组头播放旧报告的转场
+        val sourceKey get() = if (reports.isEmpty()) errors.fileName else "$rowKey:${errors.fileName}"
+    }
+
+    private data class ListAnchor(val fileName: String, val fingerprint: String, val offset: Int)
+
+    private data class IssuePage(val key: String, val binding: ActivityErrorReportHistoryBinding, val historyAnchor: ListAnchor?)
+    private data class IssueRestore(val key: String, val listState: Parcelable?, val reportFile: String?)
 
     /** 当前导出文件的路径 */
     private var outPutFilePath = ""
@@ -101,6 +127,9 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
     /** 回调适配器改变 */
     private var onChanged: ((List<RecordItem>, scrollToTop: Boolean) -> Unit)? = null
 
+    // 差分可能被更新的列表提交取代，滚动锚点由实际提交成功的那次更新处理
+    private var pendingHistoryAnchor: ListAnchor? = null
+
     /** 是否按问题聚合显示 */
     private var isGroupMode = false
 
@@ -116,13 +145,28 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
         setGroupMode(false)
     }
 
-    private val reportBackCallback = OnBackPressedCallback(false) { binding.root.close() }
+    private lateinit var reportAdapter: RecyclerAdapterBuilder<RecordItem>.Instance
+
+    private var issuePage: IssuePage? = null
+    private var pendingIssueRestore: IssueRestore? = null
+    private val reportContainer get() = issuePage?.binding?.root ?: binding.root
+    private val reportList get() = issuePage?.binding?.history?.listView ?: history.listView
+
+    private val issueBackCallback = OnBackPressedCallback(false) {
+        reportList.stopScroll()
+        binding.root.close()
+    }
+
+    private val reportBackCallback = OnBackPressedCallback(false) { reportContainer.close() }
     private val reportLogExport = ReportLogExport(this)
     private var reportController: ErrorReportController? = null
+
     private var openedReportFile: String? = null
     private var pendingRefresh = false
     private var pendingScrollToTop = false
     private var activeRefreshScrollToTop: Boolean? = null
+    private var submittedScrollToTop: Boolean? = null
+
     private val history get() = binding.history
 
     /** 全部的 APP 异常信息 */
@@ -141,17 +185,43 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
     private var reportsVersion = FrameworkTool.appErrorReportsVersion.value
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        val reportFile = savedInstanceState?.getString(STATE_REPORT_FILE)
+        val issueKey = savedInstanceState?.getString(STATE_ISSUE_KEY)
+        if (issueKey != null) {
+            val filterType = savedInstanceState.getString(STATE_ISSUE_FILTER_TYPE)
+            appFilters = AppFiltersBean(
+                name = savedInstanceState.getString(STATE_ISSUE_FILTER_NAME).orEmpty(),
+                type = AppFiltersType.entries.firstOrNull { it.name == filterType } ?: AppFiltersType.ALL
+            )
+            isGroupMode = true
+            pendingIssueRestore = IssueRestore(
+                issueKey,
+                savedInstanceState.getParcelableCompat(STATE_ISSUE_LIST),
+                reportFile
+            )
+        }
         super.onCreate(savedInstanceState)
-        savedInstanceState?.getString(STATE_REPORT_FILE)?.let { openReport(it, row = null) }
+        if (issueKey == null && reportFile != null) openReport(reportFile, row = null)
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
-        openedReportFile?.let { outState.putString(STATE_REPORT_FILE, it) }
+        val pending = pendingIssueRestore
+        (openedReportFile ?: pending?.reportFile)?.let { outState.putString(STATE_REPORT_FILE, it) }
+        val issueKey = issuePage?.key ?: pending?.key ?: return
+        outState.putString(STATE_ISSUE_KEY, issueKey)
+        outState.putString(STATE_ISSUE_FILTER_NAME, appFilters.name)
+        outState.putString(STATE_ISSUE_FILTER_TYPE, appFilters.type.name)
+        outState.putParcelable(STATE_ISSUE_LIST, issuePage?.binding?.history?.listView?.layoutManager?.onSaveInstanceState() ?: pending?.listState)
     }
 
     override fun onCreate() {
+        // 两层转场都覆盖完整窗口，系统栏留白由各自的页面内容处理
+        binding.root.handleOnWindowInsetsChanged(animated = true) { root, insets ->
+            root.setContentInsets(insets.safeDrawingIgnoringIme.toInsets())
+        }
         onBackPressedDispatcher.addCallback(this, restoreViewCallback)
+        onBackPressedDispatcher.addCallback(this, issueBackCallback)
         onBackPressedDispatcher.addCallback(this, reportBackCallback)
         history.titleBackIcon.setOnClickListener { onBackPressedDispatcher.onBackPressed() }
         history.swipeRefreshLayout.setOnRefreshListener {
@@ -227,74 +297,42 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
                 cancelButton()
             }
         }
-        // 设置列表元素和 Adapter
         history.listView.apply {
-            bindAdapter<RecordItem> {
+            reportAdapter = bindAdapter<RecordItem> {
                 onBindDiffer(
-                    areItemsTheSame = { oldItem, newItem -> oldItem.errors.fileName == newItem.errors.fileName },
-                    areContentsTheSame = { oldItem, newItem -> oldItem == newItem }
+                    areItemsTheSame = { oldItem, newItem ->
+                        if (oldItem.isIssue && newItem.isIssue) oldItem.rowKey == newItem.rowKey
+                        else oldItem.errors.fileName == newItem.errors.fileName
+                    },
+                    areContentsTheSame = { oldItem, newItem -> oldItem == newItem },
+                    // 切换聚合时复用条目视图，保留列表移动动画
+                    getChangePayload = { oldItem, newItem ->
+                        PAYLOAD_GROUP_MODE.takeIf { oldItem.isIssue != newItem.isIssue }
+                    }
                 )
-                onBindItemView<AdapterErrorReportListBinding> { binding, item, _ ->
-                    val bean = item.errors
-                    binding.root.setTag(R.id.report_file_name, bean.fileName)
-                    this@ErrorReportListActivity.binding.root.onSourceChanged(binding.root)
-                    iconLoader.load(binding.appIcon, bean.packageName, bean.userId)
-                    binding.appNameText.text = item.appName
-                    binding.appUserIdText.isVisible = bean.userId > 0
-                    binding.appUserIdText.text = getString(R.string.user_id, bean.userId.toString())
-                    binding.errorsTimeText.text = item.timeText
-                    binding.errorTypeIcon.setImageResource(if (bean.isNativeCrash) R.drawable.ic_cpp else R.drawable.ic_java)
-                    binding.errorTypeText.text = if (bean.isNativeCrash) "Native crash" else bean.exceptionClassName.simpleThwName()
-                    binding.errorCountText.isVisible = item.reports.isNotEmpty()
-                    binding.errorCountText.text = getString(R.string.issue_occurrences, item.reports.size)
-                    binding.errorMsgText.text = if (item.reports.isNotEmpty()) item.issueSummary() else bean.exceptionMessage
+                onBindItemView<AdapterErrorReportListBinding> { header, item, _ ->
+                    bindRecordHeader(header, item, if (item.isIssue) item.issueSummary() else item.errors.exceptionMessage)
+                    binding.root.onSourceChanged(header.root)
                 }
-                onItemViewClick { view, item, _ -> openReport(item.errors.fileName, view) }
-                AppPopupMenu.create(this, history.listView) { item, itemView ->
-                    val bean = item.errors
-                    val actions = listOf(
-                        R.string.filter to R.string.filter,
-                        R.string.view_detail to R.string.view_detail,
-                        R.string.app_info to R.string.app_info,
-                        R.string.remove_record to R.string.remove_record
-                    ).filter {
-                        when (it.second) {
-                            R.string.filter -> appFilters.name.equals(bean.packageName, ignoreCase = true).not()
-                            R.string.app_info -> appInfos[bean.packageName to bean.userId]?.isInstalled == true
-                            else -> true
-                        }
-                    }
-                    AppPopupMenu(context, actions) { action ->
-                        when (action) {
-                            R.string.filter -> {
-                                appFilters.name = bean.packageName
-                                updateList()
-                            }
-                            R.string.view_detail -> openReport(bean.fileName, itemView)
-                            R.string.app_info -> FrameworkTool.fetchAppInfos(this@ErrorReportListActivity, listOf(bean.packageName to bean.userId)) { infos ->
-                                if (isDestroyed) return@fetchAppInfos
-                                val info = infos.firstOrNull { it.packageName == bean.packageName && it.userId == bean.userId } ?: return@fetchAppInfos
-                                appInfos[info.packageName to info.userId] = info
-                                updateList()
-                                if (info.isInstalled) openSelfSetting(bean.packageName)
-                            }
-                            R.string.remove_record ->
-                                showDialog {
-                                    title = getString(R.string.notice)
-                                    msg = if (item.reports.isNotEmpty())
-                                        getString(R.string.are_you_sure_remove_issue, item.reports.size)
-                                    else getString(R.string.are_you_sure_remove_record)
-                                    confirmButton { FrameworkTool.removeAppErrorReportsData(context, item.reports.ifEmpty { listOf(bean) }.map { it.fileName }) { if (it) refreshData() } }
-                                    cancelButton()
-                                }
-                        }
-                    }
+                onItemViewClick { view, item, _ ->
+                    if (item.isIssue) openIssue(item, view)
+                    else openReport(item.errors.fileName, view, item.sourceKey)
+                }
+                AppPopupMenu.create(this, history.listView) { item, view ->
+                    reportMenu(item.errors, view, item.reports, item.sourceKey)
                 }
             }.apply {
                 onChanged = { items, scrollToTop ->
+                    submittedScrollToTop = scrollToTop
                     submitList(items) {
-                        if (scrollToTop && !isDestroyed) {
-                            if (openedReportFile == null) history.listView.smoothScrollToFirstPosition()
+                        if (isDestroyed) return@submitList
+                        submittedScrollToTop = null
+                        val anchor = pendingHistoryAnchor
+                        pendingHistoryAnchor = null
+                        if (anchor != null && !scrollToTop) restoreListAnchor(items, anchor)
+                        restoreIssue(items)
+                        if (scrollToTop) {
+                            if (openedReportFile == null && issuePage == null) history.listView.smoothScrollToFirstPosition()
                             else pendingScrollToTop = true
                         }
                     }
@@ -311,29 +349,143 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
         }
     }
 
-    private fun openReport(fileName: String, row: View?) {
+    private fun AppErrorReportBean.SummaryBean.errorTypeLabel() = if (isNativeCrash) "Native crash" else exceptionClassName.simpleThwName()
+    private fun AppErrorReportBean.SummaryBean.errorTypeIcon() = if (isNativeCrash) R.drawable.ic_cpp else R.drawable.ic_java
+
+    private fun bindRecordHeader(header: AdapterErrorReportListBinding, item: RecordItem, message: String, showErrorType: Boolean = true) {
+        val bean = item.errors
+        header.root.setTag(R.id.report_file_name, item.sourceKey)
+        iconLoader.load(header.appIcon, bean.packageName, bean.userId)
+        header.appNameText.text = item.rowTitle
+        header.appUserIdText.isVisible = bean.userId > 0
+        header.appUserIdText.text = getString(R.string.user_id, bean.userId.toString())
+        header.errorsTimeText.text = item.timeText
+        header.errorTypeIcon.isVisible = showErrorType
+        header.errorTypeText.isVisible = showErrorType
+        if (showErrorType) {
+            header.errorTypeIcon.setImageResource(bean.errorTypeIcon())
+            header.errorTypeText.text = bean.errorTypeLabel()
+        }
+        header.errorCountText.isVisible = item.isIssue
+        header.errorCountText.text = getString(R.string.issue_occurrences, item.reports.size)
+        header.errorMsgText.text = message
+    }
+
+    private fun openIssue(item: RecordItem, row: View?, listState: Parcelable? = null) {
+        if (issuePage != null || openedReportFile != null) return
+        val page = ActivityErrorReportHistoryBinding.inflate(layoutInflater, binding.root, false)
+        // 两个列表使用同一布局，子页滚动位置单独保存
+        page.root.isSaveFromParentEnabled = false
+        val reports = item.reports
+        page.history.apply {
+            titleText.text = item.rowTitle
+            titleCountText.text = resources.getQuantityString(R.plurals.record_count, reports.size, reports.size)
+            titleErrorTypeText.text = item.errors.errorTypeLabel()
+            titleErrorTypeText.isVisible = true
+            titleErrorTypeIcon.setImageResource(item.errors.errorTypeIcon())
+            titleErrorTypeIcon.isVisible = true
+            titleBackIcon.setOnClickListener { onBackPressedDispatcher.onBackPressed() }
+            swipeRefreshLayout.isEnabled = false
+            iconLoader.bindScrollState(listView)
+            listView.bindAdapter<AppErrorReportBean.SummaryBean> {
+                onBindData { reports }
+                onBindItemView<AdapterErrorReportListBinding> { header, report, _ ->
+                    val record = RecordItem(report, report.versionBrand, report.crossTime(this@ErrorReportListActivity))
+                    bindRecordHeader(header, record, report.exceptionMessage, showErrorType = false)
+                    page.root.onSourceChanged(header.root)
+                }
+                onItemViewClick { view, report, _ -> openReport(report.fileName, view) }
+            }
+            if (listState != null) listView.layoutManager?.onRestoreInstanceState(listState)
+        }
+        history.listView.stopScroll()
+        val active = IssuePage(item.rowKey, page, findListAnchor())
+        deferHistoryRefresh()
+        issuePage = active
+        issueBackCallback.isEnabled = true
+        binding.root.prepare(page.root) {
+            page.root.release()
+            issuePage = null
+            issueBackCallback.isEnabled = false
+            resumeHistoryRefresh(active.historyAnchor)
+        }
+        if (row == null) binding.root.open(null)
+        else binding.root.doOnPreDraw {
+            if (issuePage === active) binding.root.open(row) { it.getTag(R.id.report_file_name) == item.sourceKey }
+        }
+    }
+
+    private fun restoreIssue(items: List<RecordItem>) {
+        val pending = pendingIssueRestore ?: return
+        pendingIssueRestore = null
+        val item = items.firstOrNull { it.rowKey == pending.key } ?: return
+        openIssue(item, row = null, listState = pending.listState)
+        pending.reportFile?.takeIf { file -> item.reports.any { it.fileName == file } }?.let { openReport(it, row = null) }
+    }
+
+    private fun reportMenu(
+        bean: AppErrorReportBean.SummaryBean,
+        anchor: View,
+        reports: List<AppErrorReportBean.SummaryBean>,
+        sourceKey: String
+    ): AppPopupMenu<Int> {
+        val actions = listOf(
+            R.string.filter to R.string.filter,
+            R.string.view_detail to R.string.view_detail,
+            R.string.app_info to R.string.app_info,
+            R.string.remove_record to R.string.remove_record
+        ).filter {
+            when (it.second) {
+                R.string.filter -> appFilters.name.equals(bean.packageName, ignoreCase = true).not()
+                R.string.app_info -> appInfos[bean.packageName to bean.userId]?.isInstalled == true
+                else -> true
+            }
+        }
+        return AppPopupMenu(this, actions) { action ->
+            when (action) {
+                R.string.filter -> {
+                    appFilters.name = bean.packageName
+                    updateList()
+                }
+                R.string.view_detail -> openReport(bean.fileName, anchor, sourceKey)
+                R.string.app_info -> FrameworkTool.fetchAppInfos(this, listOf(bean.packageName to bean.userId)) { infos ->
+                    if (isDestroyed) return@fetchAppInfos
+                    val info = infos.firstOrNull { it.packageName == bean.packageName && it.userId == bean.userId } ?: return@fetchAppInfos
+                    appInfos[info.packageName to info.userId] = info
+                    updateList()
+                    if (info.isInstalled) openSelfSetting(bean.packageName)
+                }
+                R.string.remove_record -> showDialog {
+                    title = getString(R.string.notice)
+                    msg = if (reports.isNotEmpty()) getString(R.string.are_you_sure_remove_issue, reports.size)
+                    else getString(R.string.are_you_sure_remove_record)
+                    confirmButton {
+                        FrameworkTool.removeAppErrorReportsData(context, reports.ifEmpty { listOf(bean) }
+                            .map { it.fileName }) { if (it) refreshData() }
+                    }
+                    cancelButton()
+                }
+            }
+        }
+    }
+
+    private fun openReport(fileName: String, row: View?, sourceKey: String = fileName) {
         if (openedReportFile != null) return
         openedReportFile = fileName
         reportBackCallback.isEnabled = true
-        history.listView.stopScroll()
-        activeRefreshScrollToTop?.let { scrollToTop ->
-            // 已发出的请求等报告关闭后再重新请求，避免替换动画中的条目
-            refreshRequestId++
-            pendingRefresh = true
-            pendingScrollToTop = pendingScrollToTop || scrollToTop
-            activeRefreshScrollToTop = null
-            history.swipeRefreshLayout.isRefreshing = false
-        }
-        val detailBinding = ActivityErrorReportDetailBinding.inflate(layoutInflater, binding.root, false)
-        val controller = ErrorReportController(this, detailBinding, reportLogExport) { binding.root.close() }
+        reportList.stopScroll()
+        deferHistoryRefresh()
+        val container = reportContainer
+        val detailBinding = ActivityErrorReportDetailBinding.inflate(layoutInflater, container, false)
+        val controller = ErrorReportController(this, detailBinding, reportLogExport) { container.close() }
         reportController = controller
-        binding.root.prepare(detailBinding.root, onClosed = ::onReportClosed)
+        container.prepare(detailBinding.root, onClosed = ::onReportClosed)
         controller.onResume()
         FrameworkTool.fetchAppErrorReportsDetail(this, listOf(fileName)) { reports ->
             if (isDestroyed || reportController !== controller) return@fetchAppErrorReportsDetail
             val report = reports?.firstOrNull()
             if (report == null || report.isEmpty) {
-                binding.root.close()
+                container.close()
                 showDialog {
                     title = getString(R.string.notice)
                     msg = getString(R.string.unable_get_app_errors_record_tip)
@@ -342,11 +494,13 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
                 return@fetchAppErrorReportsDetail
             }
             controller.show(report) {
-                binding.root.doOnPreDraw {
-                    if (reportController === controller) binding.root.open(row) { it.getTag(R.id.report_file_name) == fileName }
+                container.doOnPreDraw {
+                    if (reportController === controller) container.open(row) {
+                        it.getTag(R.id.report_file_name) == sourceKey
+                    }
                 }
                 // 最后返回的元数据可能为空，没有任何视图更新触发下一帧
-                binding.root.invalidate()
+                container.invalidate()
             }
         }
     }
@@ -356,17 +510,39 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
         reportController = null
         openedReportFile = null
         reportBackCallback.isEnabled = false
+        if (issuePage == null) resumeHistoryRefresh()
+    }
+
+    private fun deferHistoryRefresh() {
+        activeRefreshScrollToTop?.let { scrollToTop ->
+            refreshRequestId++
+            pendingRefresh = true
+            pendingScrollToTop = pendingScrollToTop || scrollToTop
+            activeRefreshScrollToTop = null
+            history.swipeRefreshLayout.isRefreshing = false
+        }
+        submittedScrollToTop?.let { scrollToTop ->
+            // 用当前列表取代尚未提交的差分，保留转场来源
+            reportAdapter.differ?.currentList?.let { reportAdapter.submitList(it) }
+            submittedScrollToTop = null
+            pendingRefresh = true
+            pendingScrollToTop = pendingScrollToTop || scrollToTop
+        }
+    }
+
+    private fun resumeHistoryRefresh(anchor: ListAnchor? = null) {
         val scrollToTop = pendingScrollToTop
         pendingScrollToTop = false
         if (pendingRefresh) {
             pendingRefresh = false
+            if (!scrollToTop && anchor != null) pendingHistoryAnchor = anchor
             refreshData(scrollToTop)
         } else if (scrollToTop) history.listView.smoothScrollToFirstPosition()
     }
 
     /** 更新列表数据，仅手动下拉时在提交后回顶 */
     private fun refreshData(scrollToTop: Boolean = false) {
-        if (openedReportFile != null) {
+        if (openedReportFile != null || issuePage != null) {
             pendingRefresh = true
             pendingScrollToTop = pendingScrollToTop || scrollToTop
             return
@@ -381,7 +557,7 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
                 activeRefreshScrollToTop = null
                 reportsVersion = -1L
                 history.swipeRefreshLayout.isRefreshing = false
-                updateList()
+                if (pendingIssueRestore == null) updateList()
                 return@fetchAppErrorReportsData
             }
             /** 元数据返回后再提交列表，空响应保留已有快照 */
@@ -408,9 +584,27 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
      * @param isEnabled 是否启用
      */
     private fun setGroupMode(isEnabled: Boolean) {
+        if (isGroupMode != isEnabled) {
+            history.listView.stopScroll()
+            pendingHistoryAnchor = findListAnchor()
+        }
         isGroupMode = isEnabled
-        history.groupModeIcon.imageTintList = ColorStateList.valueOf(getColor(if (isEnabled) R.color.colorGroupActive else R.color.colorTextGray))
         updateList()
+    }
+
+    private fun findListAnchor(): ListAnchor? {
+        val list = history.listView
+        val layout = list.layoutManager<LinearLayoutManager>() ?: return null
+        val view = layout.findViewByPosition(layout.findFirstVisibleItemPosition()) ?: return null
+        val item = reportAdapter.differ?.currentList?.getOrNull(list.getChildAdapterPosition(view)) ?: return null
+        val bounds = Rect().also { layout.getDecoratedBoundsWithMargins(view, it) }
+        return ListAnchor(item.errors.fileName, item.errors.fingerprint, bounds.top - list.paddingTop)
+    }
+
+    private fun restoreListAnchor(items: List<RecordItem>, anchor: ListAnchor) {
+        val position = items.indexOfFirst { it.errors.fileName == anchor.fileName }
+            .takeIf { it >= 0 } ?: items.indexOfFirst { it.errors.fingerprint == anchor.fingerprint }
+        if (position >= 0) history.listView.layoutManager<LinearLayoutManager>()?.scrollToPositionWithOffset(position, anchor.offset)
     }
 
     /**
@@ -441,7 +635,8 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
         val items = if (isGroupMode)
             data.groupBy { it.fingerprint }.values.map { reports ->
                 val sorted = reports.sortedByDescending { it.timestamp }
-                RecordItem(sorted.first().copy(), appNameOfReport(sorted.first()), sorted.first().crossTime(this), sorted)
+                val latest = sorted.first()
+                RecordItem(latest.copy(), appNameOfReport(latest), latest.crossTime(this), sorted)
             }.sortedByDescending { it.errors.timestamp }
         else data.map { RecordItem(it.copy(), appNameOfReport(it), it.crossTime(this)) }
         history.titleCountText.text = when {
@@ -450,7 +645,8 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
             else -> resources.getQuantityString(R.plurals.record_count, listData.size, listData.size)
         }
         restoreViewCallback.isEnabled = isGroupMode || isFiltering
-        history.filterIcon.imageTintList = ColorStateList.valueOf(getColor(if (isFiltering) R.color.colorGroupActive else R.color.colorTextGray))
+        history.filterIcon.imageTintList = ColorStateList.valueOf(getColorCompat(if (isFiltering) R.color.colorGroupActive else R.color.colorTextGray))
+        history.groupModeIcon.imageTintList = ColorStateList.valueOf(getColorCompat(if (isGroupMode) R.color.colorGroupActive else R.color.colorTextGray))
         history.groupModeIcon.isVisible = items.isNotEmpty()
         history.clearAllIcon.isVisible = items.isNotEmpty()
         history.exportAllIcon.isVisible = items.isNotEmpty()
@@ -506,7 +702,9 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
                     cancel()
                     outPutFilePath = "${cacheDir.absolutePath}/temp_${System.currentTimeMillis()}.zip"
                     ZipFileTool.zipMultiFile(path, outPutFilePath)
-                    runCatching { exportLauncher.launch("app_error_reports_${System.currentTimeMillis().toFileTime()}.zip") }.onFailure { toast(msg = "Start Android SAF failed") }
+                    runCatching {
+                        exportLauncher.launch("app_error_reports_${System.currentTimeMillis().toFileTime()}.zip")
+                    }.onFailure { toast(msg = "Start Android SAF failed") }
                 }
             }
         }
@@ -557,6 +755,7 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
 
     override fun onDestroy() {
         reportController?.release()
+        issuePage?.binding?.root?.release()
         binding.root.release()
         super.onDestroy()
         iconLoader.release()
