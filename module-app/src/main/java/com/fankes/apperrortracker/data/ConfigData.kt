@@ -69,7 +69,7 @@ object ConfigData {
     val ALWAYS_USE_DARK_STACK_TRACE = PreferenceData("_always_use_dark_stack_trace", false)
 
     /** 异常堆栈内容自动换行 */
-    val ENABLE_AUTO_WRAP_ERROR_STACK_TRACE = PreferenceData("_enable_auto_wrap_error_stack_trace", true)
+    val ENABLE_AUTO_WRAP_ERROR_STACK_TRACE = PreferenceData("_enable_auto_wrap_error_stack_trace", false)
 
     /** 当前实例 - [Context] or [PackageParam] */
     private var instance: Any? = null
