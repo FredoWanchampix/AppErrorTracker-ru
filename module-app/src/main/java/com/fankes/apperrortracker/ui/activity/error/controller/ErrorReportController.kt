@@ -244,6 +244,7 @@ class ErrorReportController(
         val headerTextColor = activity.getColorCompat(if (alwaysDark) R.color.white else R.color.colorTextGray)
         binding.errorStackTracePanel.backgroundTintList = backgroundTint
         binding.autoWrapErrorStackTraceSwitch.textColor = headerTextColor
+        binding.autoWrapErrorStackTraceSwitch.useDarkTrackColors(alwaysDark)
         binding.errorStackTraceDivider.setBackgroundColor(headerTextColor)
         binding.printIcon.isActivated = alwaysDark
         binding.copyStackIcon.isActivated = alwaysDark

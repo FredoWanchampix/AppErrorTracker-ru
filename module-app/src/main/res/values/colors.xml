@@ -10,4 +10,8 @@
     <color name="colorLegacyRibbonText">#FF4A2B00</color>
     <color name="colorStackBackgroundDark">#FF14171F</color>
     <color name="colorStackTextDark">#FFB65B57</color>
+    <color name="colorTextDarkNight">#FFCFCFCF</color>
+    <color name="colorSwitchTrackCheckedDark">#FF999999</color>
+    <color name="colorSwitchTrackNormalDark">#FF555555</color>
+    <color name="colorPrimaryTintDark">#A6AAAAAA</color>
 </resources>

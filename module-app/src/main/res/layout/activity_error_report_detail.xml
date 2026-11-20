@@ -540,7 +540,7 @@
                         android:scaleType="fitCenter"
                         android:src="@drawable/ic_print"
                         android:tooltipText="@string/print_to_logcat"
-                        app:tint="@color/colorTextDark" />
+                        app:tint="@color/stack_button_icon" />
 
                     <ImageButton
                         android:id="@+id/copy_stack_icon"
@@ -552,7 +552,7 @@
                         android:scaleType="fitCenter"
                         android:src="@drawable/ic_copy"
                         android:tooltipText="@string/copy_error_stack"
-                        app:tint="@color/colorTextDark" />
+                        app:tint="@color/stack_button_icon" />
                 </LinearLayout>
 
                 <View

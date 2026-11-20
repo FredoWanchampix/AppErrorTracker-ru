@@ -65,11 +65,7 @@ class AppSwitch(context: Context, attrs: AttributeSet?) : SwitchCompat(context, 
             .strokeColor(Color.TRANSPARENT)
             .build()
         thumbTintList = ColorStateList.valueOf(Color.WHITE)
-        trackTintList = toColors(
-            context.getColorCompat(R.color.colorSwitchTrackChecked),
-            context.getColorCompat(R.color.colorSwitchTrackNormal),
-            context.getColorCompat(R.color.colorSwitchTrackNormal)
-        )
+        useDarkTrackColors(false)
         maxLines = 1
         switchPadding = 10.dp
         ellipsize = TextUtils.TruncateAt.END
@@ -84,5 +80,12 @@ class AppSwitch(context: Context, attrs: AttributeSet?) : SwitchCompat(context, 
         // Material3 主题的开关样式自带 48dp 最小高度，会把一行撑高，这里去掉让高度跟随内容
         minHeight = 0
         minimumHeight = 0
+    }
+
+    /** 在深色面板上使用夜间轨道配色，否则跟随应用主题 */
+    fun useDarkTrackColors(isDark: Boolean) {
+        val checked = context.getColorCompat(if (isDark) R.color.colorSwitchTrackCheckedDark else R.color.colorSwitchTrackChecked)
+        val normal = context.getColorCompat(if (isDark) R.color.colorSwitchTrackNormalDark else R.color.colorSwitchTrackNormal)
+        trackTintList = toColors(checked, normal, normal)
     }
 }
