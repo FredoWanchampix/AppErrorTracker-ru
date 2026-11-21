@@ -42,7 +42,7 @@
             <TextView
                 android:id="@+id/title_text"
                 android:layout_width="match_parent"
-                android:layout_height="wrap_content"
+                android:layout_height="24sp"
                 android:layout_marginBottom="5dp"
                 android:ellipsize="end"
                 android:gravity="center_vertical|start"
@@ -70,7 +70,8 @@
                 <TextView
                     android:id="@+id/title_count_text"
                     android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
+                    android:layout_height="18sp"
+                    android:gravity="center_vertical|start"
                     android:singleLine="true"
                     android:text="@string/loading"
                     android:textColor="@color/colorTextDark"
