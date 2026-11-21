@@ -152,7 +152,6 @@ class UnreportedErrorRecorder(private val context: Context) {
                             if (isCurrent(current)) YLog.error("Cannot read logcat stderr", error)
                         }
                 }
-                YLog.info("Started supplemental error recording")
                 DataInputStream(process.inputStream).use { input ->
                     while (isCurrent(current)) {
                         val prefix = ByteArray(4)
