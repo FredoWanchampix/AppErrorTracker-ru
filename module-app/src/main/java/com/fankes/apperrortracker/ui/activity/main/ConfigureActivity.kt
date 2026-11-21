@@ -120,6 +120,9 @@ class ConfigureActivity : BaseActivity<ActivityConfigBinding>() {
     /** 已安装的 APP 信息快照 - 进入页面或下拉刷新时获取，过滤都在快照上进行 */
     private val allApps = ArrayList<AppInfoBean>()
 
+    /** 是否已收到应用列表请求的结果 */
+    private var hasFetchedApps = false
+
     /** 当前列表刷新请求，忽略较早返回的数据 */
     private var refreshRequestId = 0
 
@@ -319,6 +322,7 @@ class ConfigureActivity : BaseActivity<ActivityConfigBinding>() {
 
     private fun updateSelectionViews() {
         restoreViewCallback.isEnabled = isFiltering || selection.isActive
+        binding.globalIcon.isVisible = hasFetchedApps && !selection.isActive
         binding.multiSelectIcon.isVisible = listData.isNotEmpty() || selection.isActive
         binding.multiSelectIcon.imageTintList = ColorStateList.valueOf(
             getColorCompat(if (selection.isActive) R.color.colorGroupActive else R.color.colorTextGray)
@@ -381,7 +385,7 @@ class ConfigureActivity : BaseActivity<ActivityConfigBinding>() {
                 allApps.addAll(it)
                 if (selection.count > 0) selection.retainKeys(it.mapTo(HashSet()) { app -> app.packageName to app.userId })
             }
-            binding.globalIcon.isVisible = true
+            hasFetchedApps = true
             binding.filterIcon.isVisible = true
             updateList(scrollToTop = scrollToTop && it != null)
         }

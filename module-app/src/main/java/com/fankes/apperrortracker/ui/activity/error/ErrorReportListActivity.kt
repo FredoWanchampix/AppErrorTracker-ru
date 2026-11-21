@@ -27,6 +27,10 @@ import android.content.res.ColorStateList
 import android.graphics.Rect
 import android.os.Bundle
 import android.os.Parcelable
+import android.transition.ChangeBounds
+import android.transition.Fade
+import android.transition.TransitionManager
+import android.transition.TransitionSet
 import android.view.View
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.view.doOnPreDraw
@@ -337,8 +341,14 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
                     }
                 )
                 onBindItemView<AdapterErrorReportListBinding> { header, item, position ->
-                    header.root.layoutTransition?.setAnimateParentHierarchy(false)
                     bindRecordHeader(header, item, if (item.isIssue) item.issueSummary() else item.errors.exceptionMessage)
+                    if (header.root.isAttachedToWindow && header.itemCheck.isVisible != selection.isActive) {
+                        // 卡片和内部内容一起过渡，保持右侧图标与文字对齐
+                        TransitionManager.beginDelayedTransition(header.root, TransitionSet().apply {
+                            addTransition(ChangeBounds())
+                            addTransition(Fade().addTarget(R.id.item_check))
+                        })
+                    }
                     selection.bind(header.root, header.itemCheck, item)
                     header.itemCheck.setOnClickListener { toggleSelection(item, position.value) }
                     header.itemCheck.setOnLongClickListener {
