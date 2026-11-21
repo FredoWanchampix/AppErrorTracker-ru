@@ -3,6 +3,5 @@
     <item android:color="?attr/colorPrimary" android:state_pressed="true" />
     <item android:color="?attr/colorPrimary" android:state_focused="true" />
     <item android:color="?attr/colorPrimary" android:state_hovered="true" />
-    <item android:color="?attr/colorPrimary" android:state_selected="true" />
     <item android:color="@color/colorTextGray" />
 </selector>

@@ -175,6 +175,7 @@ class LoggerActivity : BaseActivity<ActivityLoggerBinding>() {
                 onItemViewLongClick { itemView, bean, _ ->
                     AppPopupMenu(context, listOf(R.string.copy to Unit)) {
                         copyToClipboard(bean.let { e -> e.toString() + (e.stackTrace.takeIf { t -> t.isNotBlank() }?.let { t -> "\n$t" } ?: "") })
+                        true
                     }.show(itemView)
                     true
                 }

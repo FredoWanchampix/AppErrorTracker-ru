@@ -363,7 +363,10 @@ class ConfigureActivity : BaseActivity<ActivityConfigBinding>() {
         val items = configOptions.filter { isShowGlobalConfig || it.second != AppErrorConfigType.GLOBAL }
         val selectedItem = if (isNotSetDefaultValue) null
         else items.first { AppErrorConfigData.isAppShowingType(it.second, packageName) }.second
-        AppPopupMenu(this, items, selectedItem, onItemSelected = result).show(anchor, verticalOffsetDp = verticalOffsetDp)
+        AppPopupMenu(this, items, selectedItem = selectedItem) { type ->
+            result(type)
+            true
+        }.show(anchor, verticalOffsetDp = verticalOffsetDp)
     }
 
     /** 获取已安装应用快照，仅手动下拉时在提交后回顶 */

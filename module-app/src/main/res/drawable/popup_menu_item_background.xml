@@ -15,12 +15,6 @@
                     <solid android:color="?attr/colorSecondaryContainer" />
                 </shape>
             </item>
-            <item android:state_selected="true">
-                <shape android:shape="rectangle">
-                    <corners android:radius="10dp" />
-                    <solid android:color="?attr/colorSecondaryContainer" />
-                </shape>
-            </item>
             <item android:drawable="@android:color/transparent" />
         </selector>
     </item>

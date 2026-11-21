@@ -80,6 +80,7 @@ class ListSelection<K : Any, E : Any>(private val keyOf: (E) -> K) {
                 R.string.invert_selection -> listItems().forEach(::toggle)
             }
             onChanged()
+            true
         }.show(anchor, verticalOffsetDp = 16)
     }
 }
