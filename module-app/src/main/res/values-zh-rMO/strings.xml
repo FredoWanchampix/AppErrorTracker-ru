@@ -140,7 +140,6 @@
     <string name="export_all_logs_fail">匯出全部偵錯日誌失敗</string>
     <string name="are_you_sure_clear_logs">你確定要清空全部偵錯日誌嗎？日誌檔案將被刪除且無法還原。</string>
     <string name="all_logs_clear_success">全部偵錯日誌已清空</string>
-    <string name="when_logger_how_to_show_tip">你可以設定當前偵錯日誌顯示的優先級篩選條件。</string>
     <string name="go_now">現在前往</string>
     <string name="access_root_fail_tip">當前無法獲取 Root 權限，請確認你的裝置已經被 Root 且同意授予 Root 權限。\n如果你正在使用 Magisk 並安裝了 Shamiko 模組，請確認當前是否正處於白名單模式。 (白名單模式將導致無法申請 Root 權限)</string>
     <string name="global_config">全域設定</string>

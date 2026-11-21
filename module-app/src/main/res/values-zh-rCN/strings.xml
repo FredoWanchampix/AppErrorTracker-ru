@@ -140,7 +140,6 @@
     <string name="export_all_logs_fail">导出全部调试日志失败</string>
     <string name="are_you_sure_clear_logs">你确定要清空全部调试日志吗？日志文件将被删除且无法恢复。</string>
     <string name="all_logs_clear_success">全部调试日志已清空</string>
-    <string name="when_logger_how_to_show_tip">你可以配置当前调试日志显示的优先级过滤条件。</string>
     <string name="go_now">现在前往</string>
     <string name="access_root_fail_tip">当前无法获取 Root 权限，请确认你的设备已经被 Root 且同意授予 Root 权限。\n如果你正在使用 Magisk 并安装了 Shamiko 模块，请确认当前是否正处于白名单模式。 (白名单模式将导致无法申请 Root 权限)</string>
     <string name="global_config">全局配置</string>

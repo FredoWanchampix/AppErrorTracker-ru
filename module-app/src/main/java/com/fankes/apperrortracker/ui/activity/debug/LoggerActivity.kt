@@ -30,7 +30,6 @@ import com.fankes.apperrortracker.bean.DebugLogBean
 import com.fankes.apperrortracker.const.MimeType
 import com.fankes.apperrortracker.databinding.ActivityLoggerBinding
 import com.fankes.apperrortracker.databinding.AdapterLoggerBinding
-import com.fankes.apperrortracker.databinding.DiaLoggerFilterBinding
 import com.fankes.apperrortracker.ui.activity.base.BaseActivity
 import com.fankes.apperrortracker.ui.widget.VerticalFastScroller
 import com.fankes.apperrortracker.ui.window.AppPopupMenu
@@ -63,15 +62,22 @@ class LoggerActivity : BaseActivity<ActivityLoggerBinding>() {
     /** 回调适配器改变 */
     private var onChanged: ((isScrollToFirst: Boolean) -> Unit)? = null
 
+    private val priorityOptions = listOf(
+        R.string.logger_priority_debug to "D",
+        R.string.logger_priority_info to "I",
+        R.string.logger_priority_warn to "W",
+        R.string.logger_priority_error to "E"
+    )
+
     /** 过滤条件 */
-    private var filters = arrayListOf("D", "I", "W", "E")
+    private val filters = priorityOptions.mapTo(mutableSetOf()) { it.second }
 
     /** 当前是否设置了过滤条件 */
-    private val isFiltering get() = filters.size < 4
+    private val isFiltering get() = filters.size < priorityOptions.size
 
     /** 过滤状态下先恢复过滤条件，再次返回才关闭界面 */
     private val restoreFilterCallback = OnBackPressedCallback(false) {
-        filters = arrayListOf("D", "I", "W", "E")
+        filters.addAll(priorityOptions.map { it.second })
         updateList()
     }
 
@@ -105,23 +111,12 @@ class LoggerActivity : BaseActivity<ActivityLoggerBinding>() {
             thumbDrawableRes = R.drawable.fast_scroll_vertical_thumb,
             trackDrawableRes = R.drawable.fast_scroll_vertical_track
         )
-        binding.filterIcon.setOnClickListener {
-            showDialog<DiaLoggerFilterBinding> {
-                title = getString(R.string.filter_by_condition)
-                binding.configCheck0.isChecked = filters.any { it == "D" }
-                binding.configCheck1.isChecked = filters.any { it == "I" }
-                binding.configCheck2.isChecked = filters.any { it == "W" }
-                binding.configCheck3.isChecked = filters.any { it == "E" }
-                confirmButton {
-                    filters.clear()
-                    if (binding.configCheck0.isChecked) filters.add("D")
-                    if (binding.configCheck1.isChecked) filters.add("I")
-                    if (binding.configCheck2.isChecked) filters.add("W")
-                    if (binding.configCheck3.isChecked) filters.add("E")
-                    updateList()
-                }
-                cancelButton()
-            }
+        binding.filterIcon.setOnClickListener { anchor ->
+            AppPopupMenu(this, priorityOptions, isMultiSelectEnabled = true, initialSelectedItems = filters) { priority ->
+                if (!filters.add(priority)) filters.remove(priority)
+                updateList()
+                false
+            }.show(anchor, verticalOffsetDp = 16)
         }
         binding.clearAllIcon.setOnClickListener {
             showDialog {
@@ -210,7 +205,7 @@ class LoggerActivity : BaseActivity<ActivityLoggerBinding>() {
      */
     private fun updateList(isScrollToFirst: Boolean = false) {
         listData.clear()
-        allData.filter { filters.any { e -> it.priority == e } }.forEach { listData.add(it) }
+        allData.filterTo(listData) { it.priority in filters }
         onChanged?.invoke(isScrollToFirst)
         restoreFilterCallback.isEnabled = isFiltering
         binding.filterIcon.imageTintList = ColorStateList.valueOf(getColor(if (isFiltering) R.color.colorGroupActive else R.color.colorTextGray))

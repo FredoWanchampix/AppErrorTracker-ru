@@ -140,7 +140,6 @@
     <string name="export_all_logs_fail">すべてのデバッグログのエクスポートに失敗しました</string>
     <string name="are_you_sure_clear_logs">すべてのデバッグログをクリアしてよろしいですか？ログファイルは削除され、元に戻せません。</string>
     <string name="all_logs_clear_success">すべてのデバッグログをクリアしました</string>
-    <string name="when_logger_how_to_show_tip">現在のデバッグログ表示の優先度のフィルタ条件を設定できます。</string>
     <string name="go_now">今すぐ開く</string>
     <string name="access_root_fail_tip">現在、root 権限を取得できません。デバイスが root 化されていて、root 権限の付与を許可している事を確認してください。\nMagisk と Shamiko モジュールを使用している場合は、ホワイトリストモードになっていないか確認してください。(ホワイトリストモードでは root 権限を取得できません)</string>
     <string name="global_config">グローバル構成</string>

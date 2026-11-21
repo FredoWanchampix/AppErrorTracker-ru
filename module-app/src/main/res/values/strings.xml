@@ -141,7 +141,10 @@
     <string name="export_all_logs_fail">Failed to export all debug logs</string>
     <string name="are_you_sure_clear_logs">Are you sure you want to clear all debug logs? The log files will be deleted and cannot be restored.</string>
     <string name="all_logs_clear_success">All debug logs cleared</string>
-    <string name="when_logger_how_to_show_tip">You can configure the priority filter conditions for the current debug log display.</string>
+    <string name="logger_priority_debug" translatable="false">DEBUG</string>
+    <string name="logger_priority_info" translatable="false">INFO</string>
+    <string name="logger_priority_warn" translatable="false">WARN</string>
+    <string name="logger_priority_error" translatable="false">ERROR</string>
     <string name="go_now">Go Now</string>
     <string name="access_root_fail_tip">Root access is unavailable. Please make sure your device is rooted and that you have granted root access.\nIf you are using Magisk with the Shamiko module, check whether it is in whitelist mode, which makes root access unavailable.</string>
     <string name="global_config">Global Config</string>

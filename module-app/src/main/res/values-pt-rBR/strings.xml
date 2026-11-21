@@ -142,7 +142,6 @@
     <string name="export_all_logs_fail">Falha ao exportar todos os registros de depuração</string>
     <string name="are_you_sure_clear_logs">Tem certeza que deseja limpar todos os registros de depuração? Os arquivos serão excluídos e não poderão ser recuperados.</string>
     <string name="all_logs_clear_success">Todos os registros de depuração foram limpos</string>
-    <string name="when_logger_how_to_show_tip">Você pode filtrar os registros de depuração por prioridade.</string>
     <string name="go_now">Ir agora</string>
     <string name="access_root_fail_tip">Não foi possível acessar o root. Certifique-se de que o dispositivo tem root e de que você concedeu a permissão.\nSe você estiver usando o Magisk com o módulo Shamiko, verifique se ele está no modo de lista branca. Esse modo impede o acesso ao root.</string>
     <string name="global_config">Configuração global</string>
