@@ -1,12 +1,12 @@
 <resources>
     <string name="app_name">App Error Demo</string>
     <string name="back">Back</string>
-    <string name="function_desc">This app provides business exception logic for common scenarios.\nAfter activating the Xposed module, you can test here whether exceptions are caught.\nTo verify that the Xposed module works, this app has no code that handles exceptions manually.</string>
+    <string name="app_description">This app simulates common exception scenarios.\nAfter activating the Xposed module, you can test whether exceptions are caught here.\nTo verify that the Xposed module is working, this app has no manual exception-handling code.</string>
     <string name="throw_runtime">Throw RuntimeException</string>
     <string name="throw_illegalstate">Throw IllegalStateException</string>
     <string name="throw_nullpointer">Throw NullPointerException</string>
     <string name="throw_exception">Throw Exception</string>
-    <string name="throw_native_error">Throw Native Error</string>
-    <string name="throw_multi_process_error">Throw Multi-Process Exception</string>
-    <string name="suicide_in_progress">Suicide in progress</string>
+    <string name="trigger_native_error">Trigger Native Error</string>
+    <string name="throw_separate_process_error">Throw Separate-Process Exception</string>
+    <string name="crashing_the_app">App is about to crash</string>
 </resources>

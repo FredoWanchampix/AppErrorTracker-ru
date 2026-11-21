@@ -52,7 +52,7 @@
         android:background="@drawable/bg_permotion_round"
         android:lineSpacingExtra="6dp"
         android:padding="15dp"
-        android:text="@string/function_desc"
+        android:text="@string/app_description"
         android:textColor="@color/colorTextDark"
         android:textSize="13sp" />
 
@@ -136,7 +136,7 @@
                 android:gravity="center"
                 android:padding="10dp"
                 android:singleLine="true"
-                android:text="@string/throw_native_error"
+                android:text="@string/trigger_native_error"
                 android:textColor="@color/colorTextGray"
                 android:textSize="15sp" />
 
@@ -148,7 +148,7 @@
                 android:gravity="center"
                 android:padding="10dp"
                 android:singleLine="true"
-                android:text="@string/throw_multi_process_error"
+                android:text="@string/throw_separate_process_error"
                 android:textColor="@color/colorTextGray"
                 android:textSize="15sp" />
         </LinearLayout>
