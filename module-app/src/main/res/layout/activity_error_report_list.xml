@@ -10,8 +10,10 @@
     tools:ignore="ContentDescription,UseCompoundDrawables,UnusedAttribute">
 
     <LinearLayout
+        android:id="@+id/title_bar"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:animateLayoutChanges="true"
         android:elevation="0dp"
         android:gravity="center|start"
         android:paddingStart="15dp"
@@ -96,7 +98,7 @@
             android:visibility="gone" />
 
         <androidx.constraintlayout.utils.widget.ImageFilterView
-            android:id="@+id/clear_all_icon"
+            android:id="@+id/remove_records_icon"
             android:layout_width="21dp"
             android:layout_height="21dp"
             android:layout_marginStart="15dp"
@@ -107,7 +109,7 @@
             android:visibility="gone" />
 
         <androidx.constraintlayout.utils.widget.ImageFilterView
-            android:id="@+id/export_all_icon"
+            android:id="@+id/export_records_icon"
             android:layout_width="22dp"
             android:layout_height="22dp"
             android:layout_marginStart="15dp"
@@ -126,6 +128,18 @@
             android:src="@drawable/ic_filter"
             android:tint="@color/colorTextGray"
             android:tooltipText="@string/filter_by_condition"
+            android:visibility="gone" />
+
+        <androidx.constraintlayout.utils.widget.ImageFilterView
+            android:id="@+id/multi_select_icon"
+            android:layout_width="23dp"
+            android:layout_height="23dp"
+            android:layout_marginStart="15dp"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/multi_select"
+            android:src="@drawable/ic_multi_select"
+            android:tint="@color/colorTextGray"
+            android:tooltipText="@string/multi_select"
             android:visibility="gone" />
     </LinearLayout>
 

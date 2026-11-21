@@ -24,14 +24,11 @@ package com.fankes.apperrortracker.ui.window
 import android.content.Context
 import android.graphics.Rect
 import android.view.Gravity
-import android.view.MotionEvent
 import android.view.View
 import android.widget.PopupWindow
-import androidx.recyclerview.widget.RecyclerView
 import com.fankes.apperrortracker.R
 import com.fankes.apperrortracker.databinding.AdapterPopupMenuBinding
 import com.fankes.apperrortracker.databinding.PopupMenuBinding
-import com.highcapable.betterandroid.ui.component.adapter.RecyclerAdapterBuilder
 import com.highcapable.betterandroid.ui.component.adapter.factory.bindAdapter
 import com.highcapable.betterandroid.ui.component.adapter.recycler.cosmetic.RecyclerCosmetic
 import com.highcapable.betterandroid.ui.extension.component.base.toPx
@@ -52,42 +49,9 @@ class AppPopupMenu<T>(
     items: List<Pair<Int, T>>,
     selectedItem: T? = null,
     private val widthMatchedToAnchor: Boolean = false,
-    minWidthDp: Int = 168,
+    minWidthDp: Int = 144,
     onItemSelected: (T) -> Unit
 ) : PopupWindow(context, null, AppCompat_R.attr.popupMenuStyle) {
-
-    companion object {
-
-        private const val SCREEN_MARGIN_DP = 8
-
-        /**
-         * 为列表创建长按菜单，在手指按下的位置显示
-         * @param adapter 当前适配器构建器
-         * @param recyclerView 当前列表
-         * @param menu 根据当前条目及其视图创建菜单
-         */
-        fun <E> create(
-            adapter: RecyclerAdapterBuilder<E>,
-            recyclerView: RecyclerView,
-            menu: (E, View) -> AppPopupMenu<*>
-        ) {
-            var touchX = 0
-            var touchY = 0
-            recyclerView.addOnItemTouchListener(object : RecyclerView.SimpleOnItemTouchListener() {
-                override fun onInterceptTouchEvent(rv: RecyclerView, event: MotionEvent): Boolean {
-                    if (event.actionMasked == MotionEvent.ACTION_DOWN) {
-                        touchX = event.rawX.toInt()
-                        touchY = event.rawY.toInt()
-                    }
-                    return false
-                }
-            })
-            adapter.onItemViewLongClick { itemView, entity, _ ->
-                menu(entity, itemView).showAt(itemView, touchX, touchY)
-                true
-            }
-        }
-    }
 
     init {
         isFocusable = true
@@ -130,27 +94,5 @@ class AppPopupMenu<T>(
         animationStyle = if (horizontalGravity == Gravity.RIGHT) R.style.Animation_AppErrorTracker_PopupMenu_Right
         else R.style.Animation_AppErrorTracker_PopupMenu_Left
         showAsDropDown(anchor, 0, verticalOffsetDp.toPx(anchor.context), gravity)
-    }
-
-    /**
-     * 在屏幕指定位置显示，超出屏幕时调整位置
-     * @param anchor 用于获取窗口的视图
-     * @param x 屏幕 X 坐标
-     * @param y 屏幕 Y 坐标
-     */
-    fun showAt(anchor: View, x: Int, y: Int) {
-        val display = anchor.resources.displayMetrics
-        val margin = SCREEN_MARGIN_DP.toPx(anchor.context)
-        val padding = Rect().also { background?.getPadding(it) }
-        contentView.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
-        width = contentView.measuredWidth + padding.left + padding.right
-        height = contentView.measuredHeight + padding.top + padding.bottom
-        val left = x.coerceIn(margin, (display.widthPixels - width - margin).coerceAtLeast(margin))
-        val top = (if (y + height > display.heightPixels - margin) y - height else y).coerceAtLeast(margin)
-        // popupMenuStyle 自带独立的 transition，触点菜单只使用窗口动画
-        enterTransition = null
-        exitTransition = null
-        animationStyle = R.style.Animation_AppErrorTracker_PopupMenu
-        showAtLocation(anchor, Gravity.NO_GRAVITY, left, top)
     }
 }

@@ -512,9 +512,8 @@ object FrameworkHooker : YukiBaseHooker() {
                 YLog.info("Removed ${it.size} app error reports")
                 AppErrorRecordData.remove(it)
             }
-            onClearAppErrorReportsData {
-                YLog.info("Cleared all app error reports, size ${AppErrorRecordData.allData.size}")
-                AppErrorRecordData.clearAll()
+            onClearAppErrorReportsData { digest ->
+                AppErrorRecordData.clearAll(digest).also { if (it) YLog.info("Cleared all app error reports") }
             }
             onPushDebugLogData { DebugLogRecordData.readLatest(it) }
             onClearDebugLogData { DebugLogRecordData.clearAll() }

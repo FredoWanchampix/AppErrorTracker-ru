@@ -37,6 +37,7 @@ import com.fankes.apperrortracker.databinding.AdapterAppConfigContentBinding
 import com.fankes.apperrortracker.databinding.AdapterAppInfoBinding
 import com.fankes.apperrortracker.databinding.DiaAppsFilterBinding
 import com.fankes.apperrortracker.ui.activity.base.BaseActivity
+import com.fankes.apperrortracker.ui.activity.controller.ListSelection
 import com.fankes.apperrortracker.ui.widget.ExpandableListPanel
 import com.fankes.apperrortracker.ui.widget.VerticalFastScroller
 import com.fankes.apperrortracker.ui.window.AppPopupMenu
@@ -58,13 +59,22 @@ import com.highcapable.betterandroid.ui.extension.view.textToString
 
 class ConfigureActivity : BaseActivity<ActivityConfigBinding>() {
 
-    /** 保存应用及其显示配置，避免差分时读取已经变化的偏好值 */
-    private data class AppConfigItem(val app: AppInfoBean, var type: AppErrorConfigType)
+    /**
+     * 保存应用及其显示配置，避免差分时读取已经变化的偏好值
+     */
+    private data class AppConfigItem(val app: AppInfoBean, var type: AppErrorConfigType) {
+        val key get() = app.packageName to app.userId
+    }
 
     private inner class ConfigPanel(val binding: AdapterAppInfoBinding) {
         val expansion = ExpandableListPanel<Pair<String, Int>>(
             this@ConfigureActivity.binding.listView, binding.root, binding.configContent, binding.configArrow
         ) { it == expandedApp }
+
+        init {
+            binding.root.layoutTransition?.setAnimateParentHierarchy(false)
+            binding.appHeader.layoutTransition?.setAnimateParentHierarchy(false)
+        }
     }
 
     private val configOptions = listOf(
@@ -81,15 +91,20 @@ class ConfigureActivity : BaseActivity<ActivityConfigBinding>() {
     /** 当前是否设置了过滤条件 */
     private val isFiltering get() = appFilters.name.isNotBlank() || appFilters.type != AppFiltersType.ALL
 
-    /** 过滤状态下先恢复过滤条件，再次返回才关闭界面 */
-    private val restoreFilterCallback = OnBackPressedCallback(false) {
-        appFilters = AppFiltersBean(type = AppFiltersType.ALL)
-        updateList()
+    private val selection = ListSelection(AppConfigItem::key)
+
+    /** 记录筛选是否在进入多选后启用 */
+    private var filterEnabledLast = false
+
+    /** 按启用顺序逐步退出多选或清除筛选 */
+    private val restoreViewCallback = OnBackPressedCallback(false) {
+        if (selection.isActive && (!isFiltering || !filterEnabledLast)) setSelecting(false)
+        else applyAppFilters(AppFiltersBean(type = AppFiltersType.ALL))
     }
 
     /** 返回时收起屏幕内的展开条目，条目不可见时直接继续返回 */
     private val collapsePanelCallback = OnBackPressedCallback(false) {
-        val index = configAdapter.differ?.currentList?.indexOfFirst { (it.app.packageName to it.app.userId) == expandedApp } ?: -1
+        val index = configAdapter.differ?.currentList?.indexOfFirst { it.key == expandedApp } ?: -1
         val layoutManager = binding.listView.layoutManager<LinearLayoutManager>()
         val isExpandedItemVisible = index >= 0 && layoutManager != null &&
             index >= layoutManager.findFirstVisibleItemPosition() && index <= layoutManager.findLastVisibleItemPosition()
@@ -118,7 +133,8 @@ class ConfigureActivity : BaseActivity<ActivityConfigBinding>() {
     private val iconLoader = AppIconLoader(this)
 
     override fun onCreate() {
-        onBackPressedDispatcher.addCallback(this, restoreFilterCallback)
+        binding.titleBar.layoutTransition?.setAnimateParentHierarchy(false)
+        onBackPressedDispatcher.addCallback(this, restoreViewCallback)
         onBackPressedDispatcher.addCallback(this, collapsePanelCallback)
         binding.titleBackIcon.setOnClickListener { onBackPressedDispatcher.onBackPressed() }
         binding.swipeRefreshLayout.setOnRefreshListener {
@@ -141,18 +157,27 @@ class ConfigureActivity : BaseActivity<ActivityConfigBinding>() {
             }
         }
         binding.batchIcon.setOnClickListener { anchor ->
+            if (!selection.isActive) return@setOnClickListener
+            val packageNames = selection.items.map { it.app.packageName }.distinct()
+            if (packageNames.isEmpty()) return@setOnClickListener
             showAppConfigMenu(anchor, isNotSetDefaultValue = true, verticalOffsetDp = 16) { type ->
                 showDialog {
                     title = getString(R.string.notice)
-                    msg = resources.getQuantityString(R.plurals.are_you_sure_apply_site_apps, listData.size, listData.size)
+                    msg = resources.getQuantityString(R.plurals.are_you_sure_apply_site_apps, packageNames.size, packageNames.size)
                     confirmButton {
-                        AppErrorConfigData.putAppsShowingType(type, listData.map { it.packageName })
+                        AppErrorConfigData.putAppsShowingType(type, packageNames)
                         FrameworkTool.refreshFrameworkPrefsData(this@ConfigureActivity)
                         onChanged?.invoke(false)
                     }
                     cancelButton()
                 }
             }
+        }
+        binding.multiSelectIcon.setOnClickListener { anchor ->
+            if (selection.isActive) selection.showMenu(anchor, { configAdapter.differ?.currentList.orEmpty() }) {
+                updateSelectionViews()
+                configAdapter.wrapper.notifyItemRangeChanged(0, configAdapter.itemCount, selection)
+            } else setSelecting(true)
         }
         binding.filterIcon.setOnClickListener {
             showDialog<DiaAppsFilterBinding> {
@@ -167,31 +192,23 @@ class ConfigureActivity : BaseActivity<ActivityConfigBinding>() {
                         setSelection(appFilters.name.length)
                     }
                 }
-                /** 设置 [AppFiltersBean.type] */
-                fun setAppFiltersType() {
-                    appFilters.type = when {
+                confirmButton {
+                    val type = when {
                         binding.filtersChipUser.isChecked -> AppFiltersType.USER
                         binding.filtersChipSystem.isChecked -> AppFiltersType.SYSTEM
                         else -> AppFiltersType.ALL
                     }
-                }
-                confirmButton {
-                    setAppFiltersType()
-                    appFilters.name = binding.appFiltersEdit.textToString().trim()
-                    updateList()
+                    applyAppFilters(AppFiltersBean(name = binding.appFiltersEdit.textToString().trim(), type = type))
                 }
                 cancelButton()
                 if (isFiltering)
-                    neutralButton(getString(R.string.clear_filters)) {
-                        appFilters = AppFiltersBean(type = AppFiltersType.ALL)
-                        updateList()
-                    }
+                    neutralButton(getString(R.string.clear_filters)) { applyAppFilters(AppFiltersBean(type = AppFiltersType.ALL)) }
             }
         }
         binding.listView.apply {
             configAdapter = bindAdapter<AppConfigItem> {
                 onBindDiffer(
-                    areItemsTheSame = { oldItem, newItem -> oldItem.app.packageName == newItem.app.packageName },
+                    areItemsTheSame = { oldItem, newItem -> oldItem.key == newItem.key },
                     areContentsTheSame = { oldItem, newItem -> oldItem == newItem }
                 )
                 onBindItemView(object : ViewHolderDelegate<ConfigPanel>() {
@@ -199,12 +216,11 @@ class ConfigureActivity : BaseActivity<ActivityConfigBinding>() {
                         ConfigPanel(AdapterAppInfoBinding.inflate(context.layoutInflater, parent, false))
 
                     override fun getView(instance: ConfigPanel) = instance.binding.root
-                }) { panel, item, _ ->
+                }) { panel, item, position ->
                     val binding = panel.binding
                     val bean = item.app
                     iconLoader.load(binding.appIcon, bean.packageName, bean.userId)
                     binding.appNameText.text = bean.name
-                    val appKey = bean.packageName to bean.userId
                     fun bindOptions() {
                         val content = binding.configContent.tag<AdapterAppConfigContentBinding>()
                             ?: AdapterAppConfigContentBinding.inflate(layoutInflater, binding.configContent, true).also {
@@ -224,6 +240,7 @@ class ConfigureActivity : BaseActivity<ActivityConfigBinding>() {
                             val (label, type) = config
                             option.optionText.setText(label)
                             option.root.setOnClickListener {
+                                if (selection.isActive) return@setOnClickListener
                                 AppErrorConfigData.putAppShowingType(type, bean.packageName)
                                 FrameworkTool.refreshFrameworkPrefsData(this@ConfigureActivity)
                                 item.type = type
@@ -232,10 +249,23 @@ class ConfigureActivity : BaseActivity<ActivityConfigBinding>() {
                         }
                     }
                     binding.configTypeText.text = getString(configOptions.first { it.second == item.type }.first)
-                    panel.expansion.bind(appKey, ::bindOptions)
-                    binding.appHeader.setOnClickListener {
-                        updateExpandedPanel(if (appKey != expandedApp) appKey else null)
+                    panel.expansion.bind(item.key, ::bindOptions)
+                    selection.bind(binding.root, binding.itemCheck, item)
+                    binding.itemCheck.setOnClickListener { toggleSelection(item, position.value) }
+                    binding.itemCheck.setOnLongClickListener {
+                        if (selection.isActive) setSelecting(false)
+                        true
                     }
+                    binding.configArrow.isVisible = !selection.isActive
+                }
+                onItemViewClick { _, item, position ->
+                    if (selection.isActive) toggleSelection(item, position)
+                    else updateExpandedPanel(item.key.takeUnless { it == expandedApp })
+                }
+                onItemViewLongClick { _, item, _ ->
+                    if (selection.isActive) setSelecting(false)
+                    else if (expandedApp == null) setSelecting(true, item)
+                    true
                 }
             }.apply {
                 onChanged = { scrollToTop ->
@@ -262,13 +292,53 @@ class ConfigureActivity : BaseActivity<ActivityConfigBinding>() {
         fetchData()
     }
 
+    private fun applyAppFilters(filters: AppFiltersBean) {
+        val wasFiltering = isFiltering
+        appFilters = filters
+        if (!wasFiltering && isFiltering) filterEnabledLast = true
+        updateList()
+    }
+
+    private fun toggleSelection(item: AppConfigItem, position: Int) {
+        if (!selection.isActive || position < 0) return
+        selection.toggle(item)
+        updateSelectionViews()
+        configAdapter.wrapper.notifyItemChanged(position, selection)
+    }
+
+    private fun setSelecting(isEnabled: Boolean, initialItem: AppConfigItem? = null) {
+        selection.isActive = isEnabled
+        if (isEnabled) {
+            filterEnabledLast = false
+            initialItem?.let(selection::toggle)
+            updateExpandedPanel(null)
+        }
+        updateSelectionViews()
+        configAdapter.wrapper.notifyItemRangeChanged(0, configAdapter.itemCount, selection)
+    }
+
+    private fun updateSelectionViews() {
+        restoreViewCallback.isEnabled = isFiltering || selection.isActive
+        binding.multiSelectIcon.isVisible = listData.isNotEmpty() || selection.isActive
+        binding.multiSelectIcon.imageTintList = ColorStateList.valueOf(
+            getColorCompat(if (selection.isActive) R.color.colorGroupActive else R.color.colorTextGray)
+        )
+        binding.batchIcon.apply {
+            isEnabled = selection.isActive && selection.count > 0
+            imageAlpha = if (isEnabled) 255 else 128
+            isVisible = selection.isActive
+        }
+        binding.titleCountText.text = if (selection.isActive) getString(R.string.selected_count, selection.count)
+        else resources.getQuantityString(R.plurals.result_count, listData.size, listData.size)
+    }
+
     private fun updateExpandedPanel(appKey: Pair<String, Int>?) {
         val previousApp = expandedApp
         expandedApp = appKey
         collapsePanelCallback.isEnabled = appKey != null
         val items = configAdapter.differ?.currentList.orEmpty()
         listOfNotNull(previousApp, appKey).distinct().forEach { key ->
-            val index = items.indexOfFirst { (it.app.packageName to it.app.userId) == key }
+            val index = items.indexOfFirst { it.key == key }
             if (index >= 0) configAdapter.wrapper.notifyItemChanged(index, key)
         }
     }
@@ -293,7 +363,7 @@ class ConfigureActivity : BaseActivity<ActivityConfigBinding>() {
         val items = configOptions.filter { isShowGlobalConfig || it.second != AppErrorConfigType.GLOBAL }
         val selectedItem = if (isNotSetDefaultValue) null
         else items.first { AppErrorConfigData.isAppShowingType(it.second, packageName) }.second
-        AppPopupMenu(this, items, selectedItem, minWidthDp = 144, onItemSelected = result).show(anchor, verticalOffsetDp = verticalOffsetDp)
+        AppPopupMenu(this, items, selectedItem, onItemSelected = result).show(anchor, verticalOffsetDp = verticalOffsetDp)
     }
 
     /** 获取已安装应用快照，仅手动下拉时在提交后回顶 */
@@ -306,6 +376,7 @@ class ConfigureActivity : BaseActivity<ActivityConfigBinding>() {
             if (it != null) {
                 allApps.clear()
                 allApps.addAll(it)
+                if (selection.count > 0) selection.retainKeys(it.mapTo(HashSet()) { app -> app.packageName to app.userId })
             }
             binding.globalIcon.isVisible = true
             binding.filterIcon.isVisible = true
@@ -320,7 +391,6 @@ class ConfigureActivity : BaseActivity<ActivityConfigBinding>() {
 
     /** 按过滤条件从快照更新列表 */
     private fun updateList(scrollToTop: Boolean = false) {
-        restoreFilterCallback.isEnabled = isFiltering
         binding.filterIcon.imageTintList = ColorStateList.valueOf(getColorCompat(if (isFiltering) R.color.colorGroupActive else R.color.colorTextGray))
         listData.clear()
         listData.addAll(allApps.filter { app ->
@@ -333,8 +403,7 @@ class ConfigureActivity : BaseActivity<ActivityConfigBinding>() {
             }
         })
         onChanged?.invoke(scrollToTop)
-        binding.batchIcon.isVisible = listData.isNotEmpty()
         binding.listNoDataView.isVisible = listData.isEmpty()
-        binding.titleCountText.text = resources.getQuantityString(R.plurals.result_count, listData.size, listData.size)
+        updateSelectionViews()
     }
 }

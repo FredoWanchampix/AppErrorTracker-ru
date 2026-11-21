@@ -218,12 +218,17 @@ object AppErrorRecordData {
         if (isChanged) FrameworkTool.Host.notifyAppErrorReportsChanged()
     }
 
-    /** 清除全部异常记录数据 */
+    /**
+     * 校验当前报告范围后清空历史
+     * @param expectedFileNamesDigest 已选报告文件名的摘要
+     */
     @Synchronized
-    fun clearAll() {
+    fun clearAll(expectedFileNamesDigest: String): Boolean {
+        if (FrameworkTool.reportFileNamesDigest(allData.map { it.jsonFileName }) != expectedFileNamesDigest) return false
         allData.clear()
         runCatching { errorReportsDataFolder.deleteRecursively() }
         initializeDataDirectory()
         FrameworkTool.Host.notifyAppErrorReportsChanged()
+        return true
     }
 }

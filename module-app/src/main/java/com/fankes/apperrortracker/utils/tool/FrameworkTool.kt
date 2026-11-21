@@ -46,6 +46,7 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
+import java.security.MessageDigest
 import java.util.UUID
 import kotlin.concurrent.thread
 import kotlin.coroutines.resume
@@ -62,11 +63,9 @@ object FrameworkTool {
     private const val CALL_APP_ERROR_REPORTS_COUNT_GET = "call_app_error_reports_count_get"
     private const val CALL_MUTED_ERRORS_APPS_COUNT_GET = "call_muted_errors_apps_count_get"
     private const val CALL_MUTED_ERRORS_APP_DATA_GET = "call_muted_app_error_reports_data_get"
-    private const val CALL_APP_ERROR_REPORTS_DATA_CLEAR = "call_app_error_reports_data_clear"
     private const val CALL_DEBUG_LOG_DATA_CLEAR = "call_debug_log_data_clear"
     private const val CALL_UNMUTE_ALL_ERRORS_APPS_DATA = "call_unmute_all_errors_apps_data"
     private const val CALL_APP_ERROR_REPORTS_DATA_REMOVE_RESULT = "call_app_error_reports_data_remove_result"
-    private const val CALL_APP_ERROR_REPORTS_DATA_CLEAR_RESULT = "call_app_error_reports_data_clear_result"
     private const val CALL_DEBUG_LOG_DATA_CLEAR_RESULT = "call_debug_log_data_clear_result"
     private const val CALL_UNMUTE_ERRORS_APP_DATA_RESULT = "call_unmute_errors_app_data_result"
     private const val CALL_UNMUTE_ALL_ERRORS_APPS_DATA_RESULT = "call_unmute_all_errors_apps_data_result"
@@ -76,6 +75,8 @@ object FrameworkTool {
     private val CALL_DEBUG_LOG_DATA_GET = ChannelData<Int>("call_debug_log_data_get")
     private val CALL_APP_LIST_DATA_GET = ChannelData<AppFiltersBean>("call_app_info_list_data_get")
     private val CALL_APP_ERROR_REPORTS_DATA_REMOVE = ChannelData<ArrayList<String>>("call_app_error_reports_data_remove")
+    private val CALL_APP_ERROR_REPORTS_DATA_CLEAR = ChannelData<String>("call_app_error_reports_data_clear")
+    private val CALL_APP_ERROR_REPORTS_DATA_CLEAR_RESULT = ChannelData<Boolean>("call_app_error_reports_data_clear_result")
     private val CALL_APP_LIST_DATA_GET_RESULT = ChannelData<ArrayList<AppInfoBean>>("call_app_info_list_data_get_result")
     private val CALL_APP_ERROR_REPORT_DATA_GET_RESULT = ChannelData<AppErrorReportBean>("call_app_error_report_data_get_result")
     private val CALL_APP_ERROR_REPORTS_DATA_GET_RESULT = ChannelData<ArrayList<AppErrorReportBean.SummaryBean>>("call_app_error_reports_data_get_result")
@@ -210,15 +211,12 @@ object FrameworkTool {
         }
 
         /**
-         * 监听清空 APP 异常信息数组
-         * @param callback 回调
+         * 监听按报告文件名摘要清空异常历史
+         * @param result 校验摘要并返回清空结果
          */
-        fun onClearAppErrorReportsData(callback: () -> Unit) {
+        fun onClearAppErrorReportsData(result: (String) -> Boolean) {
             instance?.dataChannel?.with {
-                wait(CALL_APP_ERROR_REPORTS_DATA_CLEAR) {
-                    callback()
-                    put(CALL_APP_ERROR_REPORTS_DATA_CLEAR_RESULT)
-                }
+                wait(CALL_APP_ERROR_REPORTS_DATA_CLEAR) { put(CALL_APP_ERROR_REPORTS_DATA_CLEAR_RESULT, result(it)) }
             }
         }
 
@@ -488,15 +486,19 @@ object FrameworkTool {
         }
 
     /**
-     * 清空 APP 异常信息数组
+     * 校验报告范围并清空历史，范围变化时按文件名移除选中的报告
      * @param context 实例
-     * @param callback 是否收到宿主确认，超时为 false
+     * @param fileNames 已选报告文件名
+     * @param callback 是否完成删除
      */
-    fun clearAppErrorReportsData(context: Context, callback: (Boolean) -> Unit) =
-        request(context, CALL_APP_ERROR_REPORTS_DATA_CLEAR_RESULT, { callback(it != null) }) { receive ->
+    fun clearAppErrorReportsData(context: Context, fileNames: List<String>, callback: (Boolean) -> Unit) =
+        request(context, CALL_APP_ERROR_REPORTS_DATA_CLEAR_RESULT.key, { cleared: Boolean? ->
+            if (cleared == false) removeAppErrorReportsData(context, fileNames, callback)
+            else callback(cleared == true)
+        }) { receive ->
             context.systemDataChannel().with {
-                wait(CALL_APP_ERROR_REPORTS_DATA_CLEAR_RESULT) { receive(Unit) }
-                put(CALL_APP_ERROR_REPORTS_DATA_CLEAR)
+                wait(CALL_APP_ERROR_REPORTS_DATA_CLEAR_RESULT, result = receive)
+                put(CALL_APP_ERROR_REPORTS_DATA_CLEAR, reportFileNamesDigest(fileNames))
             }
         }
 
@@ -645,4 +647,11 @@ object FrameworkTool {
                 put(CALL_DEBUG_LOG_DATA_CLEAR)
             }
         }
+
+    /**
+     * 计算报告文件名的摘要，文件名顺序不影响校验
+     * @param fileNames 报告文件名
+     */
+    fun reportFileNamesDigest(fileNames: List<String>) = MessageDigest.getInstance("SHA-256")
+        .digest(fileNames.sorted().joinToString("") { "${it.length}:$it" }.encodeToByteArray()).toHexString()
 }

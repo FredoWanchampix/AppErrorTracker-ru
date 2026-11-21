@@ -50,13 +50,9 @@
     <string name="are_you_sure_clear_error_reports">Are you sure you want to clear these error reports?</string>
     <string name="error_reports_clear_success">Error reports cleared</string>
     <string name="are_you_sure_export_error_reports">Are you sure you want to export these error reports? The packaging process may take a while.</string>
-    <string name="filter">Show Only This App</string>
-    <string name="view_detail">View Detail</string>
     <string name="export_error_reports_success">Error reports exported</string>
     <string name="export_error_reports_fail">Failed to export error reports</string>
     <string name="no_cpu_abi">No ABI</string>
-    <string name="remove_record">Remove Record</string>
-    <string name="are_you_sure_remove_record">Are you sure you want to remove this record?</string>
     <string name="got_it">Got It</string>
     <string name="restart_system">Restart System</string>
     <string name="project_page">Project Page</string>
@@ -99,6 +95,11 @@
     <string name="no_list_result">No matching results found</string>
     <string name="enter_app_name_or_package_name">Enter app name or package name</string>
     <string name="clear_filters">Clear Filters</string>
+    <string name="multi_select">Multi-select</string>
+    <string name="select_all">Select All</string>
+    <string name="deselect_all">Deselect All</string>
+    <string name="invert_selection">Invert Selection</string>
+    <string name="selected_count">%1$d selected</string>
     <plurals name="result_count">
         <item quantity="one">%1$d result found</item>
         <item quantity="other">%1$d results found</item>
@@ -162,7 +163,6 @@
         <item quantity="one">%1$d issue</item>
         <item quantity="other">%1$d issues</item>
     </plurals>
-    <string name="are_you_sure_remove_issue">Are you sure you want to remove all %1$d records of this issue?</string>
     <plurals name="clear_records">
         <item quantity="one">Clear %1$d Record</item>
         <item quantity="other">Clear %1$d Records</item>

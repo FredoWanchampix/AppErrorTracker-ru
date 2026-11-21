@@ -52,13 +52,9 @@
     <string name="are_you_sure_clear_error_reports">你确定要清空这些错误报告吗？</string>
     <string name="error_reports_clear_success">错误报告已清空</string>
     <string name="are_you_sure_export_error_reports">你确定要导出这些错误报告吗？打包过程可能会花费一点时间。</string>
-    <string name="filter">只看此应用</string>
-    <string name="view_detail">查看详情</string>
     <string name="export_error_reports_success">已导出错误报告</string>
     <string name="export_error_reports_fail">导出错误报告失败</string>
     <string name="no_cpu_abi">无原生库</string>
-    <string name="remove_record">移除记录</string>
-    <string name="are_you_sure_remove_record">你确定要移除这条记录吗？</string>
     <string name="got_it">我知道了</string>
     <string name="restart_system">重启系统</string>
     <string name="project_page">项目地址</string>
@@ -101,6 +97,11 @@
     <string name="no_list_result">没有匹配到任何结果</string>
     <string name="enter_app_name_or_package_name">可输入应用名称、包名</string>
     <string name="clear_filters">清除条件</string>
+    <string name="multi_select">多选</string>
+    <string name="select_all">全选</string>
+    <string name="deselect_all">全不选</string>
+    <string name="invert_selection">反选</string>
+    <string name="selected_count">已选 %1$d 项</string>
     <plurals name="result_count">
         <item quantity="other">共 %1$d 个结果</item>
     </plurals>
@@ -158,7 +159,6 @@
     <plurals name="issue_count">
         <item quantity="other">共 %1$d 个问题</item>
     </plurals>
-    <string name="are_you_sure_remove_issue">你确定要移除这个问题的全部 %1$d 条记录吗？</string>
     <plurals name="clear_records">
         <item quantity="other">清空 %1$d 条记录</item>
     </plurals>
