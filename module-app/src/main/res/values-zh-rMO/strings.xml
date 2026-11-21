@@ -27,7 +27,7 @@
     <string name="copy_error_stack">複製異常堆棧</string>
     <string name="export_to_file">匯出到檔案</string>
     <string name="error_process">進程名稱</string>
-    <string name="error_info">異常資訊</string>
+    <string name="error_info">異常資料</string>
     <string name="error_type">異常類型</string>
     <string name="error_file_name">文件名</string>
     <string name="error_throw_class">拋出 Class</string>
@@ -83,7 +83,7 @@
     <string name="preference_settings">偏好設定</string>
     <string name="only_show_errors_in_front">僅顯示前景應用發生的異常</string>
     <string name="only_show_errors_in_main_process">僅顯示應用主進程發生的異常</string>
-    <string name="only_show_errors_in_front_tip">啟用後，只有應用處於前景 (正在使用中) 時才會顯示其發生的異常，發生異常的背景應用雖然不會有任何提醒資訊，但是它們都會被記錄到異常歷史中。</string>
+    <string name="only_show_errors_in_front_tip">啟用後，只有應用處於前景 (正在使用中) 時才會顯示其發生的異常，發生異常的背景應用雖然不會有任何提醒資料，但是它們都會被記錄到異常歷史中。</string>
     <string name="only_show_errors_in_main_process_tip">啟用後，只有應用位於主進程 (第一個 Application 實例物件) 時才會顯示其發生的異常。</string>
     <string name="auto_mute_crash_floods">自動忽略高頻異常的應用</string>
     <string name="auto_mute_crash_floods_tip">啟用後，當同一應用在 10 秒內連續發生 5 次異常時，將暫時忽略該應用的異常提醒 3 分鐘。期間發生的異常不會發出任何提醒，但仍會記錄到異常歷史中。</string>
@@ -104,7 +104,7 @@
         <item quantity="other">共 %1$d 個結果</item>
     </plurals>
     <string name="loading">載入中</string>
-    <string name="when_errors_how_to_show_tip">你可以設定當應用閃退時，系統將如何向你顯示異常提醒資訊。</string>
+    <string name="when_errors_how_to_show_tip">你可以設定當應用閃退時，系統將如何向你顯示異常提醒資料。</string>
     <string name="show_errors_dialog">顯示對話框</string>
     <string name="show_errors_toast">Toast 提醒</string>
     <string name="show_nothing">不提醒</string>
@@ -120,7 +120,7 @@
     <string name="crash_dialog_prevent_accidental_taps">防止誤觸閃退對話框</string>
     <string name="crash_dialog_prevent_accidental_taps_tip">啟用後，閃退對話框彈出 0.5 秒內將不會回應輕按事件。</string>
     <string name="developer_notice">使用說明</string>
-    <string name="developer_notice_tip">此模組專為 Android 開發者而打造。\n\n在無法連接電腦、不能進行 ADB 偵錯的時候，可透過此模組快速捕獲任意已安裝應用的任意異常，以便快速定位問題。\n\n應用閃退時產生的錯誤日誌對開發者來說是無價的財富，若你不是開發者，你依然可以安裝此模組，以便為開發者提供更多異常資訊，快速解決問題。</string>
+    <string name="developer_notice_tip">此模組專為 Android 開發者而打造。\n\n在無法連接電腦、不能進行 ADB 偵錯的時候，可透過此模組快速捕獲任意已安裝應用的任意異常，以便快速定位問題。\n\n應用閃退時產生的錯誤日誌對開發者來說是無價的財富，若你不是開發者，你依然可以安裝此模組，以便為開發者提供更多異常資料，快速解決問題。</string>
     <string name="warning">警告</string>
     <string name="fast_restart_problem">部分定制系統使用快速重新啟動後可能會發生錯誤，仍然要繼續嗎？</string>
     <string name="theme_settings">主題設定</string>
@@ -191,7 +191,7 @@
     <string name="about_telegram_ci">CI 自動建置</string>
     <string name="about_telegram_ci_desc">獲取 CI 自動建置的測試版</string>
     <string name="about_telegram_official_channel">關注官方頻道</string>
-    <string name="about_telegram_official_channel_desc">獲取最新動態與資訊</string>
+    <string name="about_telegram_official_channel_desc">獲取最新動態與資料</string>
     <string name="about_telegram_channel">關注我的頻道</string>
     <string name="about_telegram_channel_desc">取得我的最新日常動態</string>
     <string name="about_telegram_group">加入討論群組</string>
