@@ -22,7 +22,8 @@
 
         <activity
             android:name=".ui.activity.MainActivity"
-            android:exported="true">
+            android:exported="true"
+            android:theme="@style/Theme.AppErrorDemo.Starting">
 
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -32,8 +33,9 @@
         </activity>
 
         <activity
-            android:name=".ui.activity.MainActivity$MultiProcessActivity"
+            android:name=".ui.activity.MainActivity$SeparateProcessActivity"
             android:exported="false"
-            android:process=":multi_process" />
+            android:process=":separate"
+            android:theme="@style/Theme.AppErrorDemo" />
     </application>
 </manifest>

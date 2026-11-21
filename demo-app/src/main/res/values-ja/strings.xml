@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">エラーデモ</string>
-    <string name="back">戻る</string>
     <string name="app_description">一般的なシナリオで発生する例外を用意しています。\nXposed モジュールを有効にした後、ここで例外を捕捉できるかテストできます。\nXposed モジュールが正しく動作するか検証するため、このアプリには例外を手動で処理するコードは含まれていません。</string>
     <string name="throw_runtime">RuntimeException をスロー</string>
     <string name="throw_illegalstate">IllegalStateException をスロー</string>

@@ -22,12 +22,14 @@
 package com.fankes.apperrortracker.demo.ui.activity.base
 
 import android.os.Bundle
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.viewbinding.ViewBinding
 import com.highcapable.betterandroid.ui.component.activity.AppBindingActivity
 
 abstract class BaseActivity<VB : ViewBinding> : AppBindingActivity<VB>() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        installSplashScreen()
         super.onCreate(savedInstanceState)
         // 装载子类
         onCreate()

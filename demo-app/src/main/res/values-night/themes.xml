@@ -11,6 +11,7 @@
         <item name="colorOnSecondary">@color/colorPrimaryAccent</item>
         <!-- Status bar color. -->
         <item name="android:statusBarColor">@color/colorThemeBackground</item>
+        <item name="android:windowBackground">@color/colorThemeBackground</item>
         <item name="android:windowLightStatusBar">false</item>
         <!-- Dialog background color. -->
         <item name="colorSurfaceContainerHigh">@color/colorCard</item>

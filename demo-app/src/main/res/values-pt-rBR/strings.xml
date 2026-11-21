@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Demo de erros</string>
-    <string name="back">Voltar</string>
     <string name="app_description">Este app simula cenários comuns de exceções.\nApós ativar o módulo Xposed, você pode testar aqui se as exceções são capturadas.\nPara verificar se o módulo Xposed está funcionando, este app não possui código para tratar exceções manualmente.</string>
     <string name="throw_runtime">Lançar RuntimeException</string>
     <string name="throw_illegalstate">Lançar IllegalStateException</string>

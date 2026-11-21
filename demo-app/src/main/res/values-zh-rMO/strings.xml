@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">異常示例</string>
-    <string name="back">返回</string>
     <string name="app_description">這裡提供常見場景下的業務異常邏輯。\n啟用 Xposed 模組後，可在此測試異常是否能被捕獲。\n為了驗證 Xposed 模組是否生效，目前應用沒有任何手動處理異常的程式碼。</string>
     <string name="throw_runtime">拋出 RuntimeException</string>
     <string name="throw_illegalstate">拋出 IllegalStateException</string>

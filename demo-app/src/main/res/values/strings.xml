@@ -1,6 +1,5 @@
 <resources>
     <string name="app_name">App Error Demo</string>
-    <string name="back">Back</string>
     <string name="app_description">This app simulates common exception scenarios.\nAfter activating the Xposed module, you can test whether exceptions are caught here.\nTo verify that the Xposed module is working, this app has no manual exception-handling code.</string>
     <string name="throw_runtime">Throw RuntimeException</string>
     <string name="throw_illegalstate">Throw IllegalStateException</string>

@@ -26,7 +26,7 @@ package com.fankes.apperrortracker.demo.ui.activity
 import android.os.SystemClock
 import com.fankes.apperrortracker.demo.R
 import com.fankes.apperrortracker.demo.databinding.ActivityMainBinding
-import com.fankes.apperrortracker.demo.databinding.ActivityMultiProcessBinding
+import com.fankes.apperrortracker.demo.databinding.ActivitySeparateProcessBinding
 import com.fankes.apperrortracker.demo.generated.DemoAppProperties
 import com.fankes.apperrortracker.demo.native.Channel
 import com.fankes.apperrortracker.demo.ui.activity.base.BaseActivity
@@ -44,15 +44,15 @@ class MainActivity : BaseActivity<ActivityMainBinding>() {
         binding.throwNullPointerButton.setOnClickListener { Channel.throwNullPointerException() }
         binding.throwExceptionButton.setOnClickListener { Channel.throwException() }
         binding.throwNativeErrorButton.setOnClickListener { Channel.throwNativeException() }
-        binding.throwMultiProcessErrorButton.setOnClickListener { startActivity<MultiProcessActivity>() }
+        binding.throwMultiProcessErrorButton.setOnClickListener { startActivity<SeparateProcessActivity>() }
     }
 
-    class MultiProcessActivity : BaseActivity<ActivityMultiProcessBinding>() {
+    class SeparateProcessActivity : BaseActivity<ActivitySeparateProcessBinding>() {
 
         override fun onCreate() {
             thread {
                 SystemClock.sleep(600)
-                error("Throw in multi-process")
+                error("Throw in separate-process")
             }
         }
     }
