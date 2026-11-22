@@ -84,6 +84,7 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -97,6 +98,8 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
         private const val PAGE_PREFETCH = 8
 
         private const val GROUP_PRE_LAYOUT_MAX_ROWS = 1_000
+
+        private const val REFRESH_INDICATOR_DELAY_MS = 500L
 
         private const val STATE_REPORT_FILE = "report_file"
         private const val STATE_ISSUE_KEY = "issue_key"
@@ -382,12 +385,13 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
         bindHistoryScrolling(history.listView, { totalRows }, { pageOffset }) { target ->
             loadHistoryPage(target, mode = PageLoadMode.JUMP)
         }
-        history.groupModeIcon.setOnClickListener { setGroupMode(isGroupMode.not()) }
+        history.groupModeIcon.setOnClickListener { if (it.isEnabled) setGroupMode(isGroupMode.not()) }
         history.multiSelectIcon.setOnClickListener { anchor ->
             if (pendingIssueRestore != null) return@setOnClickListener
             if (selection.isActive) showSelectionMenu(anchor) else setSelecting(true)
         }
         history.filterIcon.setOnClickListener {
+            if (!it.isEnabled) return@setOnClickListener
             showDialog<DiaAppsFilterBinding> {
                 title = getString(R.string.filter_by_condition)
                 binding.filtersChipUser.isChecked = appFilters.type == AppFiltersType.USER
@@ -739,11 +743,12 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
         isLoadingPage = false
         pendingPageTarget = null
         refreshRequestId++
+        setHistoryViewControlsEnabled(true)
+        history.swipeRefreshLayout.isRefreshing = false
         activeRefreshScrollToTop?.let { scrollToTop ->
             pendingRefresh = true
             pendingScrollToTop = pendingScrollToTop || scrollToTop
             activeRefreshScrollToTop = null
-            history.swipeRefreshLayout.isRefreshing = false
         }
         submittedScrollToTop?.let { scrollToTop ->
             // 作废尚未提交的更新，保留详情转场来源
@@ -800,8 +805,14 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
         isLoadingPage = false
         pendingPageTarget = null
         activeRefreshScrollToTop = scrollToTop
+        setHistoryViewControlsEnabled(false)
         reportsVersion = FrameworkTool.appErrorReportsVersion.value
-        history.swipeRefreshLayout.isRefreshing = !scrollToTop
+        if (scrollToTop) history.swipeRefreshLayout.isRefreshing = false
+        else if (!history.swipeRefreshLayout.isRefreshing) launch {
+            delay(REFRESH_INDICATOR_DELAY_MS)
+            if (requestId == refreshRequestId && (activeRefreshScrollToTop != null || submittedScrollToTop != null))
+                history.swipeRefreshLayout.isRefreshing = true
+        }
         val request = ReportHistoryBean.Request(
             query = query,
             anchorFile = anchor?.fileName,
@@ -810,9 +821,10 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
         FrameworkTool.fetchAppErrorReportsData(this, request) { result ->
             if (isDestroyed || requestId != refreshRequestId) return@fetchAppErrorReportsData
             activeRefreshScrollToTop = null
-            history.swipeRefreshLayout.isRefreshing = false
             val data = result.value
             if (data == null) {
+                setHistoryViewControlsEnabled(true)
+                history.swipeRefreshLayout.isRefreshing = false
                 if (displayedItems.isEmpty() && result.status != ReportStorageResult.Status.BUSY) {
                     history.titleCountText.text = getString(result.status.storageStatusMessageRes())
                     history.listNoDataView.text = getString(result.status.storageStatusMessageRes())
@@ -827,6 +839,8 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
                 pageOffset = data.offset
                 pageRevision = data.revision
                 committedQuery = query
+                setHistoryViewControlsEnabled(true)
+                history.swipeRefreshLayout.isRefreshing = false
                 updateHistoryIndicators()
             }
         }
@@ -1104,6 +1118,11 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
             }
             commit(updates)
         }
+    }
+
+    private fun setHistoryViewControlsEnabled(isEnabled: Boolean) {
+        history.groupModeIcon.isEnabled = isEnabled
+        history.filterIcon.isEnabled = isEnabled
     }
 
     private fun updateHistoryIndicators() {
