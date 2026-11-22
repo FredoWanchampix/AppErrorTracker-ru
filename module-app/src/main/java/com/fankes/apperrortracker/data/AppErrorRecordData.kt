@@ -370,11 +370,12 @@ object AppErrorRecordData {
     }
 
     private fun buildReportIndex(context: Context): ReportIndexDatabase {
-        // FrameworkSQLiteOpenHelper 需要锁文件目录，system_server 没有应用私有缓存目录
+        // system_server 没有应用私有缓存目录，锁文件按数据库名放在报告存储目录
         val hostContext = object : ContextWrapper(context) {
             override fun getCacheDir() = reportStorageFolder
+            override fun getDatabasePath(name: String) = if (name == reportIndexFile.name) reportIndexFile else super.getDatabasePath(name)
         }
-        return Room.databaseBuilder<ReportIndexDatabase>(hostContext, reportIndexFile.path)
+        return Room.databaseBuilder<ReportIndexDatabase>(hostContext, reportIndexFile.name)
             .setJournalMode(RoomDatabase.JournalMode.TRUNCATE)
             .fallbackToDestructiveMigration(true)
             .build()
