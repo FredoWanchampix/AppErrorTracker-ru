@@ -28,12 +28,14 @@ import android.content.Intent
 import androidx.core.view.isVisible
 import com.fankes.apperrortracker.R
 import com.fankes.apperrortracker.bean.AppErrorReportBean
+import com.fankes.apperrortracker.bean.ReportStorageResult
 import com.fankes.apperrortracker.databinding.ActivityErrorReportDetailBinding
 import com.fankes.apperrortracker.ui.activity.base.BaseActivity
 import com.fankes.apperrortracker.ui.activity.error.controller.ErrorReportController
 import com.fankes.apperrortracker.ui.activity.error.controller.ReportLogExport
 import com.fankes.apperrortracker.utils.factory.navigate
 import com.fankes.apperrortracker.utils.factory.showDialog
+import com.fankes.apperrortracker.utils.factory.showReportStorageNotice
 import com.fankes.apperrortracker.utils.tool.FrameworkTool
 import com.fankes.apperrortracker.wrapper.BuildConfigWrapper
 import com.highcapable.betterandroid.system.extension.component.getSerializableExtraCompat
@@ -88,26 +90,57 @@ class ErrorReportDetailActivity : BaseActivity<ActivityErrorReportDetailBinding>
         loadReport(intent)
     }
 
+    override fun onResume() {
+        super.onResume()
+        report.onResume()
+    }
+
+    override fun onDestroy() {
+        report.release()
+        super.onDestroy()
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        loadReport(intent)
+    }
+
     private fun loadReport(intent: Intent) {
         val requestId = ++reportRequestId
         val pid = intent.getIntExtra(EXTRA_APP_ERROR_PID, -1)
         val fileName = intent.getStringExtra(EXTRA_APP_ERROR_FILE_NAME)
         fun show(bean: AppErrorReportBean, extra: String) {
             if (isDestroyed || requestId != reportRequestId) return
-            intent.removeExtra(extra)
-            intent.putExtra(EXTRA_APP_ERROR_REPORT, bean)
+            if (!bean.isEmpty) {
+                intent.removeExtra(extra)
+                intent.putExtra(EXTRA_APP_ERROR_REPORT, bean)
+            }
             showReport(bean)
         }
+        fun showFailure(status: ReportStorageResult.Status) {
+            if (isDestroyed || requestId != reportRequestId) return
+            binding.appPanelScrollView.isVisible = false
+            showReportStorageNotice(status, ::finish)
+        }
+        fun showResult(status: ReportStorageResult.Status, bean: AppErrorReportBean?, extra: String) {
+            if (status == ReportStorageResult.Status.READY) show(bean ?: AppErrorReportBean(), extra)
+            else showFailure(status)
+        }
         when {
-            pid >= 0 -> FrameworkTool.fetchAppErrorReportData(this, pid) {
-                show(it ?: AppErrorReportBean(), EXTRA_APP_ERROR_PID)
+            pid >= 0 -> FrameworkTool.fetchAppErrorReportData(this, pid) { result ->
+                showResult(result.status, result.value, EXTRA_APP_ERROR_PID)
             }
-            fileName != null -> FrameworkTool.fetchAppErrorReportsDetail(this, listOf(fileName)) {
-                show(it?.firstOrNull() ?: AppErrorReportBean(), EXTRA_APP_ERROR_FILE_NAME)
+            fileName != null -> FrameworkTool.fetchAppErrorReportsDetail(this, listOf(fileName)) { result ->
+                showResult(result.status, result.value?.firstOrNull(), EXTRA_APP_ERROR_FILE_NAME)
             }
             else -> {
                 val bean = runCatching { intent.getSerializableExtraCompat<AppErrorReportBean>(EXTRA_APP_ERROR_REPORT) }.getOrNull()
-                if (bean == null) toastAndFinish(name = "AppErrorReport") else showReport(bean)
+                if (bean == null) toastAndFinish(name = "AppErrorReport")
+                else FrameworkTool.fetchAppErrorCount(this) {
+                    if (isDestroyed || requestId != reportRequestId) return@fetchAppErrorCount
+                    if (it.status == ReportStorageResult.Status.READY) showReport(bean) else showFailure(it.status)
+                }
             }
         }
     }
@@ -132,21 +165,5 @@ class ErrorReportDetailActivity : BaseActivity<ActivityErrorReportDetailBinding>
             }
             noCancelable()
         }
-    }
-
-    override fun onResume() {
-        super.onResume()
-        report.onResume()
-    }
-
-    override fun onDestroy() {
-        report.release()
-        super.onDestroy()
-    }
-
-    override fun onNewIntent(intent: Intent) {
-        super.onNewIntent(intent)
-        setIntent(intent)
-        loadReport(intent)
     }
 }

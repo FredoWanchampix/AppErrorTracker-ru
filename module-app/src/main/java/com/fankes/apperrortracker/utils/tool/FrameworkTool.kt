@@ -28,11 +28,13 @@ import com.fankes.apperrortracker.bean.AppFiltersBean
 import com.fankes.apperrortracker.bean.AppInfoBean
 import com.fankes.apperrortracker.bean.DebugLogBean
 import com.fankes.apperrortracker.bean.MutedAppBean
+import com.fankes.apperrortracker.bean.ReportHistoryBean
+import com.fankes.apperrortracker.bean.ReportStorageResult
+import com.fankes.apperrortracker.data.AppErrorRecordData
 import com.fankes.apperrortracker.utils.factory.currentUserId
 import com.fankes.apperrortracker.utils.factory.execShell
 import com.fankes.apperrortracker.utils.factory.isRootAccess
 import com.fankes.apperrortracker.utils.factory.showDialog
-import com.fankes.apperrortracker.utils.tool.FrameworkTool.fetchAppErrorReportsDetail
 import com.highcapable.betterandroid.ui.extension.component.launch
 import com.highcapable.betterandroid.ui.extension.component.requireLifecycleOwner
 import com.highcapable.yukihookapi.hook.factory.systemDataChannel
@@ -45,9 +47,16 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import java.io.ByteArrayOutputStream
+import java.io.DataInputStream
+import java.io.DataOutputStream
+import java.io.Serializable
 import java.security.MessageDigest
 import java.util.UUID
+import java.util.zip.GZIPInputStream
+import java.util.zip.GZIPOutputStream
 import kotlin.concurrent.thread
 import kotlin.coroutines.resume
 import kotlin.time.Duration.Companion.milliseconds
@@ -58,83 +67,64 @@ import kotlin.time.Duration.Companion.milliseconds
 object FrameworkTool {
 
     private const val CALL_REFRESH_HOST_PREFS_DATA = "call_refresh_host_prefs_data"
-    private const val CALL_APP_ERROR_REPORTS_DATA_GET = "call_app_error_reports_data_get"
     private const val CALL_APP_ERROR_REPORTS_CHANGED = "call_app_error_reports_changed"
-    private const val CALL_APP_ERROR_REPORTS_COUNT_GET = "call_app_error_reports_count_get"
-    private const val CALL_MUTED_ERRORS_APPS_COUNT_GET = "call_muted_errors_apps_count_get"
-    private const val CALL_MUTED_ERRORS_APP_DATA_GET = "call_muted_app_error_reports_data_get"
+    private const val CALL_MUTED_APPS_CHANGED = "call_muted_apps_changed"
     private const val CALL_DEBUG_LOG_DATA_CLEAR = "call_debug_log_data_clear"
-    private const val CALL_UNMUTE_ALL_ERRORS_APPS_DATA = "call_unmute_all_errors_apps_data"
-    private const val CALL_APP_ERROR_REPORTS_DATA_REMOVE_RESULT = "call_app_error_reports_data_remove_result"
     private const val CALL_DEBUG_LOG_DATA_CLEAR_RESULT = "call_debug_log_data_clear_result"
-    private const val CALL_UNMUTE_ERRORS_APP_DATA_RESULT = "call_unmute_errors_app_data_result"
-    private const val CALL_UNMUTE_ALL_ERRORS_APPS_DATA_RESULT = "call_unmute_all_errors_apps_data_result"
 
-    private val CALL_APP_ERROR_REPORT_DATA_GET = ChannelData<Int>("call_app_error_report_data_get")
-    private val CALL_APP_ERROR_REPORTS_DETAIL_GET = ChannelData<ArrayList<String>>("call_app_error_reports_detail_get")
     private val CALL_DEBUG_LOG_DATA_GET = ChannelData<Int>("call_debug_log_data_get")
     private val CALL_APP_LIST_DATA_GET = ChannelData<AppFiltersBean>("call_app_info_list_data_get")
-    private val CALL_APP_ERROR_REPORTS_DATA_REMOVE = ChannelData<ArrayList<String>>("call_app_error_reports_data_remove")
-    private val CALL_APP_ERROR_REPORTS_DATA_CLEAR = ChannelData<String>("call_app_error_reports_data_clear")
-    private val CALL_APP_ERROR_REPORTS_DATA_CLEAR_RESULT = ChannelData<Boolean>("call_app_error_reports_data_clear_result")
     private val CALL_APP_LIST_DATA_GET_RESULT = ChannelData<ArrayList<AppInfoBean>>("call_app_info_list_data_get_result")
-    private val CALL_APP_ERROR_REPORT_DATA_GET_RESULT = ChannelData<AppErrorReportBean>("call_app_error_report_data_get_result")
-    private val CALL_APP_ERROR_REPORTS_DATA_GET_RESULT = ChannelData<ArrayList<AppErrorReportBean.SummaryBean>>("call_app_error_reports_data_get_result")
-    private val CALL_APP_ERROR_REPORTS_DETAIL_GET_RESULT = ChannelData<ArrayList<AppErrorReportBean>>("call_app_error_reports_detail_get_result")
-    private val CALL_APP_ERROR_REPORTS_COUNT_GET_RESULT = ChannelData<Int>("call_app_error_reports_count_get_result")
-    private val CALL_MUTED_ERRORS_APPS_COUNT_GET_RESULT = ChannelData<Int>("call_muted_errors_apps_count_get_result")
-    private val CALL_MUTED_ERRORS_APP_DATA_GET_RESULT = ChannelData<ArrayList<MutedAppBean>>("call_muted_app_error_reports_data_get_result")
     private val CALL_DEBUG_LOG_DATA_GET_RESULT = ChannelData<ArrayList<DebugLogBean>>("call_debug_log_data_get_result")
-    private val CALL_UNMUTE_ERRORS_APP_DATA = ChannelData<MutedAppBean>("call_unmute_errors_app_data")
 
     private val CALL_APP_INFOS_GET = ChannelData<Pair<String, ArrayList<Pair<String, Int>>>>("call_app_infos_get")
     private val CALL_APP_INFOS_RESULT = ChannelData<Pair<String, ArrayList<AppInfoBean>>>("call_app_infos_result")
     private val CALL_APP_ICON_GET = ChannelData<Pair<String, Pair<String, Int>>>("call_app_icon_get")
     private val CALL_APP_ICON_RESULT = ChannelData<Pair<String, ByteArray?>>("call_app_icon_result")
 
+    private val CALL_APP_ERROR_REPORT_HISTORY_REQUEST = ChannelData<Pair<String, Any>>("report_history_request")
+    private val CALL_APP_ERROR_REPORT_HISTORY_RESULT = ChannelData<ArrayList<Any>>("report_history_response")
+    private val CALL_APP_ERROR_REPORT_HISTORY_EXPORT_CANCEL = ChannelData<String>("cancel_history_export")
+
     private const val REQUEST_TIMEOUT_MS = 10000L
-    private const val CALL_MUTED_APPS_CHANGED = "call_muted_apps_changed"
+    private const val CLEAR_REPORTS_TIMEOUT_MS = 120000L
 
-    /** 通过请求 ID 区分并发请求 */
-    private val appInfoCallbacks = mutableMapOf<String, (ArrayList<AppInfoBean>) -> Unit>()
+    private data class HistoryAction(
+        val type: Type,
+        val names: ArrayList<String> = arrayListOf(),
+        val digest: String = "",
+        val compressedNames: ByteArray? = null
+    ) : Serializable {
 
-    private val appIconCallbacks = mutableMapOf<String, (ByteArray?) -> Unit>()
-    private val mutedAppsVersion = MutableStateFlow(0L)
-    private val reportsVersion = MutableStateFlow(0L)
-    private val requestLocks = mutableMapOf<String, Mutex>()
+        enum class Type { COUNT, DETAIL, EXISTING, REMOVE, CLEAR }
 
-    /** 当前模块进程收到的异常记录变更次数 */
-    val appErrorReportsVersion = reportsVersion.asStateFlow()
+        override fun equals(other: Any?): Boolean {
+            if (this === other) return true
+            if (javaClass != other?.javaClass) return false
 
-    /** 当前模块进程收到的限时忽略变更次数 */
-    val mutedErrorAppsVersion = mutedAppsVersion.asStateFlow()
+            other as HistoryAction
 
-    private fun <T> request(
-        context: Context,
-        name: String,
-        result: (T?) -> Unit,
-        onFinish: () -> Unit = {},
-        isConcurrent: Boolean = false,
-        send: ((T) -> Unit) -> Unit
-    ) {
-        context.requireLifecycleOwner().launch {
-            var receive: ((T) -> Unit)?
-            suspend fun awaitResult() = suspendCancellableCoroutine { continuation ->
-                receive = { if (continuation.isActive) continuation.resume(it) }
-                send { receive?.invoke(it) }
-            }
-            val data = try {
-                withTimeoutOrNull(REQUEST_TIMEOUT_MS.milliseconds) {
-                    if (isConcurrent) awaitResult()
-                    else requestLocks.getOrPut(name) { Mutex() }.withLock { awaitResult() }
-                }
-            } finally {
-                receive = null
-                onFinish()
-            }
-            if (data == null) YLog.error("Framework request timed out: $name")
-            result(data)
+            if (type != other.type) return false
+            if (names != other.names) return false
+            if (digest != other.digest) return false
+            if (!compressedNames.contentEquals(other.compressedNames)) return false
+
+            return true
         }
+
+        override fun hashCode(): Int {
+            var result = type.hashCode()
+            result = 31 * result + names.hashCode()
+            result = 31 * result + digest.hashCode()
+            result = 31 * result + (compressedNames?.contentHashCode() ?: 0)
+            return result
+        }
+    }
+
+    private data class ExportBatch(val names: ArrayList<String>) : Serializable
+
+    private data class MuteAction(val type: Type, val app: MutedAppBean? = null) : Serializable {
+        enum class Type { LIST, COUNT, UNMUTE, CLEAR }
     }
 
     /**
@@ -159,105 +149,34 @@ object FrameworkTool {
          */
         fun onRefreshFrameworkPrefsData(callback: () -> Unit) = instance?.dataChannel?.wait(CALL_REFRESH_HOST_PREFS_DATA) { callback() }
 
-        /**
-         * 监听发送指定 APP 异常信息
-         * @param result 回调数据
-         */
-        fun onPushAppErrorReportData(result: (Int) -> AppErrorReportBean) {
-            instance?.dataChannel?.with { wait(CALL_APP_ERROR_REPORT_DATA_GET) { put(CALL_APP_ERROR_REPORT_DATA_GET_RESULT, result(it)) } }
-        }
-
-        /** 通知模块异常记录已经变更 */
+        /** 通知模块异常记录或索引状态已变更 */
         fun notifyAppErrorReportsChanged() = instance?.dataChannel?.put(CALL_APP_ERROR_REPORTS_CHANGED)
 
         /** 通知模块限时忽略已经变更 */
         fun notifyMutedAppsChanged() = instance?.dataChannel?.put(CALL_MUTED_APPS_CHANGED)
 
-        /**
-         * 监听发送 APP 异常信息摘要数组
-         * @param result 回调数据
-         */
-        fun onPushAppErrorReportsData(result: () -> ArrayList<AppErrorReportBean.SummaryBean>) {
-            instance?.dataChannel?.with { wait(CALL_APP_ERROR_REPORTS_DATA_GET) { put(CALL_APP_ERROR_REPORTS_DATA_GET_RESULT, result()) } }
-        }
-
-        /**
-         * 监听发送指定的 APP 异常信息数组
-         * @param result 回调要获取的异常信息文件名，回调数据
-         */
-        fun onPushAppErrorReportsDetailData(result: (ArrayList<String>) -> ArrayList<AppErrorReportBean>) {
-            instance?.dataChannel?.with { wait(CALL_APP_ERROR_REPORTS_DETAIL_GET) { put(CALL_APP_ERROR_REPORTS_DETAIL_GET_RESULT, result(it)) } }
-        }
-
-        /**
-         * 监听发送 APP 异常信息数量
-         * @param result 回调数据
-         */
-        fun onPushAppErrorCount(result: () -> Int) {
-            instance?.dataChannel?.with { wait(CALL_APP_ERROR_REPORTS_COUNT_GET) { put(CALL_APP_ERROR_REPORTS_COUNT_GET_RESULT, result()) } }
-        }
-
-        /**
-         * 监听移除指定 APP 异常信息
-         * @param result 回调要移除的异常信息文件名
-         */
-        fun onRemoveAppErrorReportsData(result: (ArrayList<String>) -> Unit) {
+        /** 监听异常历史与限时忽略请求，未就绪时立即回复 */
+        fun onReportHistoryRequest(
+            appInfo: (String, Int) -> AppInfoBean,
+            mutedApps: () -> List<MutedAppBean>,
+            mutedCount: () -> Int,
+            unmute: (MutedAppBean) -> Unit,
+            unmuteAll: () -> Unit
+        ) {
             instance?.dataChannel?.with {
-                wait(CALL_APP_ERROR_REPORTS_DATA_REMOVE) {
-                    result(it)
-                    put(CALL_APP_ERROR_REPORTS_DATA_REMOVE_RESULT)
-                }
-            }
-        }
-
-        /**
-         * 监听按报告文件名摘要清空异常历史
-         * @param result 校验摘要并返回清空结果
-         */
-        fun onClearAppErrorReportsData(result: (String) -> Boolean) {
-            instance?.dataChannel?.with {
-                wait(CALL_APP_ERROR_REPORTS_DATA_CLEAR) { put(CALL_APP_ERROR_REPORTS_DATA_CLEAR_RESULT, result(it)) }
-            }
-        }
-
-        /**
-         * 监听发送已忽略异常的 APP 信息数组
-         * @param result 回调数据
-         */
-        fun onPushMutedErrorAppsData(result: () -> ArrayList<MutedAppBean>) {
-            instance?.dataChannel?.with { wait(CALL_MUTED_ERRORS_APP_DATA_GET) { put(CALL_MUTED_ERRORS_APP_DATA_GET_RESULT, result()) } }
-        }
-
-        /**
-         * 监听发送已忽略异常的 APP 数量
-         * @param result 回调数据
-         */
-        fun onPushMutedErrorAppsCount(result: () -> Int) {
-            instance?.dataChannel?.with { wait(CALL_MUTED_ERRORS_APPS_COUNT_GET) { put(CALL_MUTED_ERRORS_APPS_COUNT_GET_RESULT, result()) } }
-        }
-
-        /**
-         * 监听取消指定已忽略异常的 APP
-         * @param result 回调数据
-         */
-        fun onUnmuteErrorApp(result: (MutedAppBean) -> Unit) {
-            instance?.dataChannel?.with {
-                wait(CALL_UNMUTE_ERRORS_APP_DATA) {
-                    result(it)
-                    put(CALL_UNMUTE_ERRORS_APP_DATA_RESULT)
-                }
-            }
-        }
-
-        /**
-         * 监听取消全部已忽略异常的 APP
-         * @param callback 回调
-         */
-        fun onUnmuteAllErrorApps(callback: () -> Unit) {
-            instance?.dataChannel?.with {
-                wait(CALL_UNMUTE_ALL_ERRORS_APPS_DATA) {
-                    callback()
-                    put(CALL_UNMUTE_ALL_ERRORS_APPS_DATA_RESULT)
+                wait(CALL_APP_ERROR_REPORT_HISTORY_EXPORT_CANCEL, result = AppErrorRecordData::cancelExport)
+                wait(CALL_APP_ERROR_REPORT_HISTORY_REQUEST) { (id, payload) ->
+                    fun reply(result: ReportStorageResult<List<Any>?>) {
+                        val status = if (result.status == ReportStorageResult.Status.READY && result.value == null)
+                            ReportStorageResult.Status.CHANGED else result.status
+                        // 正文是顶层列表元素，由 DataChannel 拆分，而不是嵌进一个结果对象
+                        put(CALL_APP_ERROR_REPORT_HISTORY_RESULT, arrayListOf<Any>(id, status).apply { result.value?.let(::addAll) })
+                    }
+                    when (payload) {
+                        is ExportBatch -> AppErrorRecordData.readReportsForExport(id, payload.names, ::reply)
+                        is MuteAction -> reply(handleMutedAppsRequest(payload, mutedApps, mutedCount, unmute, unmuteAll))
+                        else -> AppErrorRecordData.request({ handleReportHistoryRequest(payload, appInfo) }, ::reply)
+                    }
                 }
             }
         }
@@ -342,7 +261,74 @@ object FrameworkTool {
                 }
             }
         }
+        private fun handleMutedAppsRequest(
+            action: MuteAction,
+            mutedApps: () -> List<MutedAppBean>,
+            mutedCount: () -> Int,
+            unmute: (MutedAppBean) -> Unit,
+            unmuteAll: () -> Unit
+        ): ReportStorageResult<List<Any>> {
+            val status = AppErrorRecordData.currentStatus
+            if (status != ReportStorageResult.Status.READY) return ReportStorageResult(status)
+            return runCatching {
+                val value = when (action.type) {
+                    MuteAction.Type.LIST -> mutedApps()
+                    MuteAction.Type.COUNT -> listOf(mutedCount())
+                    MuteAction.Type.UNMUTE -> {
+                        unmute(checkNotNull(action.app))
+                        emptyList()
+                    }
+                    MuteAction.Type.CLEAR -> {
+                        unmuteAll()
+                        emptyList()
+                    }
+                }
+                ReportStorageResult(status, value)
+            }.getOrElse {
+                YLog.error("Cannot handle muted apps request", it)
+                ReportStorageResult(ReportStorageResult.Status.FAILED)
+            }
+        }
+
+        private fun handleReportHistoryRequest(payload: Any, appInfo: (String, Int) -> AppInfoBean): List<Any>? = when (payload) {
+            is Int -> listOf(AppErrorRecordData.readLatestReport(payload))
+            is ReportHistoryBean.Request -> AppErrorRecordData.readHistoryPage(payload, appInfo)?.let {
+                listOf(it.copy(rows = arrayListOf())) + it.rows
+            }
+            is ReportHistoryBean.ScopeRequest -> AppErrorRecordData.readSelectionScope(payload, appInfo)?.let {
+                listOf(ReportHistoryBean.ScopeHeader(it.revision, it.nextKey), encodeScope(it.keys))
+            }
+            is HistoryAction -> when (payload.type) {
+                HistoryAction.Type.COUNT -> listOf(AppErrorRecordData.countReports())
+                HistoryAction.Type.DETAIL -> AppErrorRecordData.readReportDetails(payload.names)
+                HistoryAction.Type.EXISTING -> {
+                    val names = decodeNames(payload.compressedNames)
+                    listOf(encodeNames(AppErrorRecordData.findExistingFileNames(names)))
+                }
+                HistoryAction.Type.REMOVE -> {
+                    AppErrorRecordData.remove(decodeNames(payload.compressedNames))
+                    emptyList()
+                }
+                HistoryAction.Type.CLEAR -> listOf(AppErrorRecordData.clearAll(payload.digest))
+            }
+            else -> error("Unknown error history request")
+        }
     }
+
+    /** 通过请求 ID 区分并发请求 */
+    private val appInfoCallbacks = mutableMapOf<String, (ArrayList<AppInfoBean>) -> Unit>()
+    private val appIconCallbacks = mutableMapOf<String, (ByteArray?) -> Unit>()
+    private val historyCallbacks = mutableMapOf<String, (ArrayList<Any>) -> Unit>()
+    private val requestLocks = mutableMapOf<String, Mutex>()
+
+    private val reportsVersion = MutableStateFlow(0L)
+    private val mutedAppsVersion = MutableStateFlow(0L)
+
+    /** 当前模块进程收到的异常记录变更次数 */
+    val appErrorReportsVersion = reportsVersion.asStateFlow()
+
+    /** 当前模块进程收到的限时忽略变更次数 */
+    val mutedErrorAppsVersion = mutedAppsVersion.asStateFlow()
 
     /**
      * 重启系统
@@ -401,7 +387,77 @@ object FrameworkTool {
      * @param context 实例
      */
     fun observeAppErrorReportsChanges(context: Context) {
-        context.applicationContext.systemDataChannel().wait(CALL_APP_ERROR_REPORTS_CHANGED) { reportsVersion.value++ }
+        context.applicationContext.systemDataChannel().with {
+            wait(CALL_APP_ERROR_REPORTS_CHANGED) { reportsVersion.value++ }
+            wait(CALL_APP_ERROR_REPORT_HISTORY_RESULT) { response ->
+                (response.firstOrNull() as? String)?.let { historyCallbacks.remove(it)?.invoke(response) }
+            }
+        }
+    }
+
+    /** 获取指定进程最近的异常报告 */
+    fun fetchAppErrorReportData(context: Context, pid: Int, result: (ReportStorageResult<AppErrorReportBean>) -> Unit) =
+        requestHistory(context, pid, { it.single() as AppErrorReportBean }, result)
+
+    /** 获取完整匹配范围的一页和总数 */
+    fun fetchAppErrorReportsData(context: Context, page: ReportHistoryBean.Request,
+        result: (ReportStorageResult<ReportHistoryBean.Page>) -> Unit) =
+        requestHistory(context, page, {
+            (it.first() as ReportHistoryBean.Page).copy(rows = ArrayList(it.filterIsInstance<ReportHistoryBean.Row>()))
+        }, result)
+
+    /** 分批获取完整范围的选择标识 */
+    fun fetchReportSelectionScope(context: Context, scope: ReportHistoryBean.ScopeRequest,
+        result: (ReportStorageResult<ReportHistoryBean.Scope>) -> Unit) = requestHistory(context, scope, {
+        val header = it.first() as ReportHistoryBean.ScopeHeader
+        ReportHistoryBean.Scope(decodeScope(it[1] as ByteArray), header.revision, header.nextKey)
+    }, result)
+
+    /** 按文件名分批获取完整报告 */
+    fun fetchAppErrorReportsDetail(context: Context, fileNames: List<String>, result: (ReportStorageResult<List<AppErrorReportBean>>) -> Unit) =
+        requestHistory(
+            context, HistoryAction(HistoryAction.Type.DETAIL, ArrayList(fileNames)), { it.filterIsInstance<AppErrorReportBean>() }, result
+        )
+
+    /** 读取一批导出原件，取消调用协程时中止宿主查询 */
+    suspend fun fetchExportReports(context: Context, fileNames: List<String>) = withContext(Dispatchers.Main.immediate) {
+        awaitHistoryResponse(context, ExportBatch(ArrayList(fileNames)), REQUEST_TIMEOUT_MS) { it.filterIsInstance<AppErrorReportBean>() }
+    }
+
+    /** 获取异常记录总数，不传输正文 */
+    fun fetchAppErrorCount(context: Context, result: (ReportStorageResult<Int>) -> Unit) =
+        requestHistory(context, HistoryAction(HistoryAction.Type.COUNT), { it.single() as Int }, result)
+
+    /** 查找尚未被删除的文件名，不读取正文 */
+    fun fetchExistingReportNames(context: Context, names: List<String>, result: (ReportStorageResult<List<String>>) -> Unit) =
+        requestHistory(context, HistoryAction(HistoryAction.Type.EXISTING, compressedNames = encodeNames(names)),
+            { decodeNames(it.single() as ByteArray) }, result)
+
+    /** 分批移除指定文件；收到 Busy 或失败即停止 */
+    fun removeAppErrorReportsData(context: Context, fileNames: List<String>, callback: (ReportStorageResult<Unit>) -> Unit) {
+        fun remove(offset: Int) {
+            if (offset >= fileNames.size) return callback(ReportStorageResult(ReportStorageResult.Status.READY, Unit))
+            val end = (offset + ReportHistoryBean.FILE_NAME_BATCH_SIZE).coerceAtMost(fileNames.size)
+            val action = HistoryAction(HistoryAction.Type.REMOVE, compressedNames = encodeNames(fileNames.subList(offset, end)))
+            requestHistory(context, action, {}) {
+                if (it.status == ReportStorageResult.Status.READY) remove(end) else callback(it)
+            }
+        }
+        remove(0)
+    }
+
+    /** 全量校验未通过时，仍只删除已确认的文件 */
+    fun clearAppErrorReportsData(context: Context, fileNames: List<String>, callback: (ReportStorageResult<Boolean>) -> Unit) {
+        val action = HistoryAction(HistoryAction.Type.CLEAR, digest = reportFileNamesDigest(fileNames))
+        requestHistory(context, action, { it.single() as Boolean }, CLEAR_REPORTS_TIMEOUT_MS) {
+            when {
+                it.status != ReportStorageResult.Status.READY -> callback(ReportStorageResult(it.status))
+                it.value == true -> callback(ReportStorageResult(it.status, true))
+                else -> removeAppErrorReportsData(context, fileNames) { removed ->
+                    callback(ReportStorageResult(removed.status, false))
+                }
+            }
+        }
     }
 
     /** 在模块进程中监听限时忽略变更 */
@@ -409,151 +465,21 @@ object FrameworkTool {
         context.applicationContext.systemDataChannel().wait(CALL_MUTED_APPS_CHANGED) { mutedAppsVersion.value++ }
     }
 
-    /**
-     * 获取指定 APP 异常信息
-     * @param context 实例
-     * @param pid 当前进程 ID
-     * @param result 回调数据
-     */
-    fun fetchAppErrorReportData(context: Context, pid: Int, result: (AppErrorReportBean?) -> Unit) =
-        request(context, CALL_APP_ERROR_REPORT_DATA_GET_RESULT.key, result) { receive ->
-            context.systemDataChannel().with {
-                wait(CALL_APP_ERROR_REPORT_DATA_GET_RESULT, result = receive)
-                put(CALL_APP_ERROR_REPORT_DATA_GET, pid)
-            }
-        }
+    /** 获取已忽略异常的应用 */
+    fun fetchMutedErrorAppsData(context: Context, result: (ReportStorageResult<List<MutedAppBean>>) -> Unit) =
+        requestHistory(context, MuteAction(MuteAction.Type.LIST), { it.filterIsInstance<MutedAppBean>() }, result)
 
-    /**
-     * 获取 APP 异常信息摘要数组
-     *
-     * 摘要不包含异常堆栈，避免记录较多时通过广播传回的数据占满 Binder 缓冲区，完整内容使用 [fetchAppErrorReportsDetail] 获取
-     * @param context 实例
-     * @param result 回调数据
-     */
-    fun fetchAppErrorReportsData(context: Context, result: (ArrayList<AppErrorReportBean.SummaryBean>?) -> Unit) =
-        request(context, CALL_APP_ERROR_REPORTS_DATA_GET_RESULT.key, result) { receive ->
-            context.systemDataChannel().with {
-                wait(CALL_APP_ERROR_REPORTS_DATA_GET_RESULT, result = receive)
-                put(CALL_APP_ERROR_REPORTS_DATA_GET)
-            }
-        }
+    /** 获取已忽略异常的应用数量 */
+    fun fetchMutedErrorAppsCount(context: Context, result: (ReportStorageResult<Int>) -> Unit) =
+        requestHistory(context, MuteAction(MuteAction.Type.COUNT), { it.single() as Int }, result)
 
-    /**
-     * 获取指定的 APP 异常信息数组
-     *
-     * 每次传回的数据量随数量增长，数量较多时需要分批获取
-     * @param context 实例
-     * @param fileNames 异常信息文件名 - [AppErrorReportBean.SummaryBean.fileName]
-     * @param result 回调数据 - 已被移除的异常信息不会包含在内
-     */
-    fun fetchAppErrorReportsDetail(context: Context, fileNames: List<String>, result: (ArrayList<AppErrorReportBean>?) -> Unit) =
-        request(context, CALL_APP_ERROR_REPORTS_DETAIL_GET_RESULT.key, result) { receive ->
-            context.systemDataChannel().with {
-                wait(CALL_APP_ERROR_REPORTS_DETAIL_GET_RESULT, result = receive)
-                put(CALL_APP_ERROR_REPORTS_DETAIL_GET, ArrayList(fileNames))
-            }
-        }
+    /** 取消指定应用的异常忽略 */
+    fun unmuteErrorApp(context: Context, mutedErrorApp: MutedAppBean, callback: (ReportStorageResult<Unit>) -> Unit) =
+        requestHistory(context, MuteAction(MuteAction.Type.UNMUTE, mutedErrorApp), {}, callback)
 
-    /**
-     * 获取 APP 异常信息数量
-     *
-     * 只传回数量，不传回记录内容
-     * @param context 实例
-     * @param result 回调数据
-     */
-    fun fetchAppErrorCount(context: Context, result: (Int?) -> Unit) =
-        request(context, CALL_APP_ERROR_REPORTS_COUNT_GET_RESULT.key, result) { receive ->
-            context.systemDataChannel().with {
-                wait(CALL_APP_ERROR_REPORTS_COUNT_GET_RESULT, result = receive)
-                put(CALL_APP_ERROR_REPORTS_COUNT_GET)
-            }
-        }
-
-    /**
-     * 移除指定 APP 异常信息
-     *
-     * 只传回文件名，避免把整份异常信息再传一遍
-     * @param context 实例
-     * @param fileNames 指定 APP 异常信息文件名 - [AppErrorReportBean.SummaryBean.fileName]
-     * @param callback 是否收到宿主确认，超时为 false
-     */
-    fun removeAppErrorReportsData(context: Context, fileNames: List<String>, callback: (Boolean) -> Unit) =
-        request(context, CALL_APP_ERROR_REPORTS_DATA_REMOVE_RESULT, { callback(it != null) }) { receive ->
-            context.systemDataChannel().with {
-                wait(CALL_APP_ERROR_REPORTS_DATA_REMOVE_RESULT) { receive(Unit) }
-                put(CALL_APP_ERROR_REPORTS_DATA_REMOVE, ArrayList(fileNames))
-            }
-        }
-
-    /**
-     * 校验报告范围并清空历史，范围变化时按文件名移除选中的报告
-     * @param context 实例
-     * @param fileNames 已选报告文件名
-     * @param callback 是否完成删除
-     */
-    fun clearAppErrorReportsData(context: Context, fileNames: List<String>, callback: (Boolean) -> Unit) =
-        request(context, CALL_APP_ERROR_REPORTS_DATA_CLEAR_RESULT.key, { cleared: Boolean? ->
-            if (cleared == false) removeAppErrorReportsData(context, fileNames, callback)
-            else callback(cleared == true)
-        }) { receive ->
-            context.systemDataChannel().with {
-                wait(CALL_APP_ERROR_REPORTS_DATA_CLEAR_RESULT, result = receive)
-                put(CALL_APP_ERROR_REPORTS_DATA_CLEAR, reportFileNamesDigest(fileNames))
-            }
-        }
-
-    /**
-     * 获取已忽略异常的 APP 信息数组
-     * @param context 实例
-     * @param result 回调数据
-     */
-    fun fetchMutedErrorAppsData(context: Context, result: (ArrayList<MutedAppBean>?) -> Unit) =
-        request(context, CALL_MUTED_ERRORS_APP_DATA_GET_RESULT.key, result) { receive ->
-            context.systemDataChannel().with {
-                wait(CALL_MUTED_ERRORS_APP_DATA_GET_RESULT, result = receive)
-                put(CALL_MUTED_ERRORS_APP_DATA_GET)
-            }
-        }
-
-    /**
-     * 取消指定已忽略异常的 APP
-     * @param context 实例
-     * @param mutedErrorApp 指定已忽略异常的 APP 信息
-     * @param callback 是否收到宿主确认，超时为 false
-     */
-    fun unmuteErrorApp(context: Context, mutedErrorApp: MutedAppBean, callback: (Boolean) -> Unit) =
-        request(context, CALL_UNMUTE_ERRORS_APP_DATA_RESULT, { callback(it != null) }) { receive ->
-            context.systemDataChannel().with {
-                wait(CALL_UNMUTE_ERRORS_APP_DATA_RESULT) { receive(Unit) }
-                put(CALL_UNMUTE_ERRORS_APP_DATA, mutedErrorApp)
-            }
-        }
-
-    /**
-     * 获取已忽略异常的 APP 数量
-     * @param context 实例
-     * @param result 回调数据
-     */
-    fun fetchMutedErrorAppsCount(context: Context, result: (Int?) -> Unit) =
-        request(context, CALL_MUTED_ERRORS_APPS_COUNT_GET_RESULT.key, result) { receive ->
-            context.systemDataChannel().with {
-                wait(CALL_MUTED_ERRORS_APPS_COUNT_GET_RESULT, result = receive)
-                put(CALL_MUTED_ERRORS_APPS_COUNT_GET)
-            }
-        }
-
-    /**
-     * 取消全部已忽略异常的 APP
-     * @param context 实例
-     * @param callback 是否收到宿主确认，超时为 false
-     */
-    fun unmuteAllErrorApps(context: Context, callback: (Boolean) -> Unit) =
-        request(context, CALL_UNMUTE_ALL_ERRORS_APPS_DATA_RESULT, { callback(it != null) }) { receive ->
-            context.systemDataChannel().with {
-                wait(CALL_UNMUTE_ALL_ERRORS_APPS_DATA_RESULT) { receive(Unit) }
-                put(CALL_UNMUTE_ALL_ERRORS_APPS_DATA)
-            }
-        }
+    /** 取消全部异常忽略 */
+    fun unmuteAllErrorApps(context: Context, callback: (ReportStorageResult<Unit>) -> Unit) =
+        requestHistory(context, MuteAction(MuteAction.Type.CLEAR), {}, callback)
 
     /**
      * 获取已安装 APP 列表数组
@@ -652,6 +578,123 @@ object FrameworkTool {
      * 计算报告文件名的摘要，文件名顺序不影响校验
      * @param fileNames 报告文件名
      */
-    fun reportFileNamesDigest(fileNames: List<String>) = MessageDigest.getInstance("SHA-256")
-        .digest(fileNames.sorted().joinToString("") { "${it.length}:$it" }.encodeToByteArray()).toHexString()
+    fun reportFileNamesDigest(fileNames: List<String>) = reportFileNamesDigest(fileNames.sorted().asSequence())
+
+    /** 按已排序的文件名顺序计算范围摘要，无需拼接完整字符串 */
+    fun reportFileNamesDigest(sortedNames: Sequence<String>): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        sortedNames.forEach { digest.update("${it.length}:$it".encodeToByteArray()) }
+        return digest.digest().toHexString()
+    }
+
+    private fun <T> request(
+        context: Context,
+        name: String,
+        result: (T?) -> Unit,
+        onFinish: () -> Unit = {},
+        isConcurrent: Boolean = false,
+        timeoutMs: Long = REQUEST_TIMEOUT_MS,
+        send: ((T) -> Unit) -> Unit
+    ) {
+        context.requireLifecycleOwner().launch {
+            var receive: ((T) -> Unit)?
+            suspend fun awaitResult() = suspendCancellableCoroutine { continuation ->
+                receive = { if (continuation.isActive) continuation.resume(it) }
+                send { receive?.invoke(it) }
+            }
+            val data = try {
+                withTimeoutOrNull(timeoutMs.milliseconds) {
+                    if (isConcurrent) awaitResult()
+                    else requestLocks.getOrPut(name) { Mutex() }.withLock { awaitResult() }
+                }
+            } finally {
+                receive = null
+                onFinish()
+            }
+            if (data == null) YLog.error("Framework request timed out: $name")
+            result(data)
+        }
+    }
+
+    private fun <T> requestHistory(
+        context: Context,
+        payload: Any,
+        decode: (List<Any>) -> T,
+        result: (ReportStorageResult<T>) -> Unit
+    ) = requestHistory(context, payload, decode, REQUEST_TIMEOUT_MS, result)
+
+    private fun <T> requestHistory(
+        context: Context,
+        payload: Any,
+        decode: (List<Any>) -> T,
+        timeoutMs: Long,
+        result: (ReportStorageResult<T>) -> Unit
+    ) {
+        context.requireLifecycleOwner().launch { result(awaitHistoryResponse(context, payload, timeoutMs, decode)) }
+    }
+
+    private suspend fun <T> awaitHistoryResponse(
+        context: Context,
+        payload: Any,
+        timeoutMs: Long,
+        decode: (List<Any>) -> T
+    ): ReportStorageResult<T> {
+        val id = UUID.randomUUID().toString()
+        val channel = context.systemDataChannel()
+        var awaitingReply = false
+        val response = try {
+            withTimeoutOrNull(timeoutMs.milliseconds) {
+                suspendCancellableCoroutine { continuation ->
+                    historyCallbacks[id] = { reply ->
+                        awaitingReply = false
+                        continuation.resume(reply)
+                    }
+                    awaitingReply = true
+                    channel.put(CALL_APP_ERROR_REPORT_HISTORY_REQUEST, id to payload)
+                }
+            }
+        } finally {
+            historyCallbacks.remove(id)
+            if (awaitingReply && payload is ExportBatch) channel.put(CALL_APP_ERROR_REPORT_HISTORY_EXPORT_CANCEL, id)
+        }
+        if (response == null) YLog.error("Framework request timed out: ${CALL_APP_ERROR_REPORT_HISTORY_RESULT.key}")
+        val status = response?.getOrNull(1) as? ReportStorageResult.Status ?: ReportStorageResult.Status.TIMEOUT
+        return if (status != ReportStorageResult.Status.READY) ReportStorageResult(status)
+        else runCatching { ReportStorageResult(status, decode(response.orEmpty().drop(2))) }.getOrElse {
+            YLog.error("Cannot decode error history response", it)
+            ReportStorageResult(ReportStorageResult.Status.FAILED)
+        }
+    }
+
+    // 全选会传输大量重复包名和指纹，先压缩单批标识，避免每行序列化和传输重复字段
+    private fun encodeScope(keys: List<ReportHistoryBean.Key>): ByteArray {
+        val bytes = ByteArrayOutputStream()
+        DataOutputStream(GZIPOutputStream(bytes)).use { output ->
+            output.writeInt(keys.size)
+            keys.forEach { key ->
+                output.writeUTF(key.fileName)
+                output.writeUTF(key.fingerprint)
+            }
+        }
+        return bytes.toByteArray()
+    }
+
+    private fun decodeScope(bytes: ByteArray) = DataInputStream(GZIPInputStream(bytes.inputStream())).use { input ->
+        List(input.readInt().also { require(it in 0..ReportHistoryBean.SELECTION_PAGE_SIZE) }) {
+            ReportHistoryBean.Key(input.readUTF(), input.readUTF())
+        }
+    }
+
+    private fun encodeNames(names: List<String>): ByteArray {
+        val bytes = ByteArrayOutputStream()
+        DataOutputStream(GZIPOutputStream(bytes)).use { output ->
+            output.writeInt(names.size)
+            names.forEach(output::writeUTF)
+        }
+        return bytes.toByteArray()
+    }
+
+    private fun decodeNames(bytes: ByteArray?) = DataInputStream(GZIPInputStream(checkNotNull(bytes).inputStream())).use { input ->
+        List(input.readInt().also { require(it in 0..ReportHistoryBean.FILE_NAME_BATCH_SIZE) }) { input.readUTF() }
+    }
 }

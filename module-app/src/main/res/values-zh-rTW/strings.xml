@@ -43,16 +43,24 @@
     <string name="export">匯出</string>
     <string name="clear">清空</string>
     <string name="error_history">異常歷史</string>
+    <string name="history_optimizing">正在最佳化資料</string>
+    <string name="history_optimizing_notice">正在進行資料最佳化，請稍候</string>
+    <string name="history_storage_failed">無法存取異常歷史</string>
+    <string name="history_request_timeout">請求異常歷史逾時</string>
+    <string name="history_result_changed">異常歷史已變更，請重新整理後再試</string>
     <string name="no_list_data">暫時沒有紀錄</string>
     <string name="confirm">確認</string>
     <string name="cancel">取消</string>
     <string name="more">更多</string>
     <string name="notice">提醒</string>
-    <string name="are_you_sure_clear_error_reports">你確定要清空這些錯誤報告嗎？</string>
-    <string name="error_reports_clear_success">錯誤報告已清空</string>
+    <string name="are_you_sure_delete_error_reports">你確定要刪除這些錯誤報告嗎？</string>
+    <string name="all_error_reports_delete_success">已刪除全部錯誤報告</string>
+    <string name="error_reports_delete_success">已刪除選取的錯誤報告</string>
     <string name="are_you_sure_export_error_reports">你確定要匯出這些錯誤報告嗎？打包過程可能會花費一點時間。</string>
     <string name="export_error_reports_success">已匯出錯誤報告</string>
     <string name="export_error_reports_fail">匯出錯誤報告失敗</string>
+    <string name="please_wait">請稍候</string>
+    <string name="export_processing_progress">處理中 %1$d/%2$d</string>
     <string name="no_cpu_abi">無原生庫</string>
     <string name="got_it">我知道了</string>
     <string name="restart_system">重新啟動系統</string>
@@ -158,8 +166,8 @@
     <plurals name="issue_count">
         <item quantity="other">共 %1$d 個問題</item>
     </plurals>
-    <plurals name="clear_records">
-        <item quantity="other">清空 %1$d 條紀錄</item>
+    <plurals name="delete_records">
+        <item quantity="other">刪除 %1$d 條紀錄</item>
     </plurals>
     <plurals name="export_records">
         <item quantity="other">匯出 %1$d 條紀錄</item>

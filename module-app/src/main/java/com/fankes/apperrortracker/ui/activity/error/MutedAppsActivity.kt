@@ -33,11 +33,13 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.fankes.apperrortracker.R
 import com.fankes.apperrortracker.bean.AppInfoBean
 import com.fankes.apperrortracker.bean.MutedAppBean
+import com.fankes.apperrortracker.bean.ReportStorageResult
 import com.fankes.apperrortracker.databinding.ActivityMutedAppsBinding
 import com.fankes.apperrortracker.databinding.AdapterMutedAppsBinding
 import com.fankes.apperrortracker.ui.activity.base.BaseActivity
 import com.fankes.apperrortracker.ui.widget.VerticalFastScroller
 import com.fankes.apperrortracker.utils.factory.showDialog
+import com.fankes.apperrortracker.utils.factory.showReportStorageNotice
 import com.fankes.apperrortracker.utils.tool.AppIconLoader
 import com.fankes.apperrortracker.utils.tool.FrameworkTool
 import com.fankes.apperrortracker.wrapper.BuildConfigWrapper
@@ -67,20 +69,12 @@ class MutedAppsActivity : BaseActivity<ActivityMutedAppsBinding>() {
     private val appInfos = HashMap<Pair<String, Int>, AppInfoBean>()
     private var mutedAppsVersion = FrameworkTool.mutedErrorAppsVersion.value
 
-    private fun timedMuteText(expiresAt: Long): String {
-        val now = Calendar.getInstance()
-        val end = (now.clone() as Calendar).apply {
-            timeInMillis += (expiresAt - SystemClock.elapsedRealtime()).coerceAtLeast(0L)
-        }
-        val label = if (now.get(Calendar.DAY_OF_YEAR) == end.get(Calendar.DAY_OF_YEAR)) R.string.mute_until_today else R.string.mute_until_tomorrow
-        return getString(label, DateFormat.getTimeFormat(this).format(Date(end.timeInMillis)))
-    }
-
     /** APP 图标加载器 */
     private val iconLoader = AppIconLoader(this)
 
     /** 当前列表刷新请求，忽略较早返回的数据 */
     private var refreshRequestId = 0
+    private var isClosingForStorage = false
 
     /** 手动刷新被更新的请求替换后仍在本次提交时回顶 */
     private var pendingScrollToTop = false
@@ -109,7 +103,7 @@ class MutedAppsActivity : BaseActivity<ActivityMutedAppsBinding>() {
             showDialog {
                 title = getString(R.string.notice)
                 msg = getString(R.string.are_you_sure_unmute_all)
-                confirmButton { FrameworkTool.unmuteAllErrorApps(context) { if (it) refreshData() } }
+                confirmButton { FrameworkTool.unmuteAllErrorApps(context, ::onUnmuteResult) }
                 cancelButton()
             }
         }
@@ -133,7 +127,7 @@ class MutedAppsActivity : BaseActivity<ActivityMutedAppsBinding>() {
                     MutedAppBean.MuteType.UNTIL_REBOOTS -> getString(R.string.mute_if_restart)
                     MutedAppBean.MuteType.TIMED -> timedMuteText(bean.expiresAt)
                 }
-                binding.unmuteButton.setOnClickListener { FrameworkTool.unmuteErrorApp(this@MutedAppsActivity, bean) { if (it) refreshData() } }
+                binding.unmuteButton.setOnClickListener { FrameworkTool.unmuteErrorApp(this@MutedAppsActivity, bean, ::onUnmuteResult) }
             }
         }.apply {
             onChanged = { scrollToTop ->
@@ -154,17 +148,41 @@ class MutedAppsActivity : BaseActivity<ActivityMutedAppsBinding>() {
         }
     }
 
+    override fun onDestroy() {
+        super.onDestroy()
+        iconLoader.release()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // 执行更新
+        refreshData()
+    }
+
+    private fun timedMuteText(expiresAt: Long): String {
+        val now = Calendar.getInstance()
+        val end = (now.clone() as Calendar).apply {
+            timeInMillis += (expiresAt - SystemClock.elapsedRealtime()).coerceAtLeast(0L)
+        }
+        val label = if (now.get(Calendar.DAY_OF_YEAR) == end.get(Calendar.DAY_OF_YEAR)) R.string.mute_until_today
+        else R.string.mute_until_tomorrow
+        return getString(label, DateFormat.getTimeFormat(this).format(Date(end.timeInMillis)))
+    }
+
     /** 更新列表数据，可在提交后平滑回顶 */
     private fun refreshData(scrollToTop: Boolean = false, showIndicator: Boolean = !scrollToTop) {
+        if (isClosingForStorage) return
         val requestId = ++refreshRequestId
         if (scrollToTop) pendingScrollToTop = true
         mutedAppsVersion = FrameworkTool.mutedErrorAppsVersion.value
         binding.swipeRefreshLayout.isRefreshing = showIndicator
-        FrameworkTool.fetchMutedErrorAppsData(context = this) { apps ->
+        FrameworkTool.fetchMutedErrorAppsData(context = this) { result ->
             if (isDestroyed || requestId != refreshRequestId) return@fetchMutedErrorAppsData
+            val apps = result.value
             if (apps == null) {
                 pendingScrollToTop = false
                 binding.swipeRefreshLayout.isRefreshing = false
+                showStorageFailure(result.status)
                 return@fetchMutedErrorAppsData
             }
             /** 元数据返回后再提交列表，空响应保留已有快照 */
@@ -189,14 +207,15 @@ class MutedAppsActivity : BaseActivity<ActivityMutedAppsBinding>() {
         }
     }
 
-    override fun onDestroy() {
-        super.onDestroy()
-        iconLoader.release()
+    private fun onUnmuteResult(result: ReportStorageResult<Unit>) {
+        if (result.status == ReportStorageResult.Status.READY) refreshData() else showStorageFailure(result.status)
     }
 
-    override fun onResume() {
-        super.onResume()
-        // 执行更新
-        refreshData()
+    private fun showStorageFailure(status: ReportStorageResult.Status) {
+        if (isClosingForStorage || isFinishing || isDestroyed) return
+        if (status == ReportStorageResult.Status.BUSY) {
+            isClosingForStorage = true
+            showReportStorageNotice(status, ::finish)
+        } else showReportStorageNotice(status)
     }
 }

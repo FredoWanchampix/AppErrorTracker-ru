@@ -62,7 +62,6 @@ import com.fankes.apperrortracker.utils.factory.isSystemAppOf
 import com.fankes.apperrortracker.utils.factory.openApp
 import com.fankes.apperrortracker.utils.factory.openSelfSetting
 import com.fankes.apperrortracker.utils.factory.pushNotify
-import com.fankes.apperrortracker.utils.factory.toArrayList
 import com.fankes.apperrortracker.utils.factory.toast
 import com.fankes.apperrortracker.utils.tool.CrashFloodTracker
 import com.fankes.apperrortracker.utils.tool.FrameworkTool
@@ -105,159 +104,6 @@ object FrameworkHooker : YukiBaseHooker() {
     private const val EXTRA_PACKAGE_NAME = "package_name"
     private const val EXTRA_USER_ID = "user_id"
     private const val EXTRA_NOTIFICATION_TAG = "notification_tag"
-
-    /** 最近一次模块自身崩溃的用户和堆栈 */
-    @Volatile
-    private var selfCrash: Pair<Int, String>? = null
-
-    private val AppErrorsClass by lazyClass("com.android.server.am.AppErrors")
-    private val AppErrorDialogClass by lazyClass("com.android.server.am.AppErrorDialog")
-    private val AppErrorDialog_DataClass by lazyClass($$"com.android.server.am.AppErrorDialog$Data")
-    private val ProcessRecordClass by lazyClass("com.android.server.am.ProcessRecord")
-    private val WindowProcessControllerClass by lazyClass("com.android.server.wm.WindowProcessController")
-    private val ActivityRecordClass by lazyClass("com.android.server.am.ActivityRecord")
-    private val AppErrorResultClass by lazyClass("com.android.server.am.AppErrorResult")
-
-    private val PackageListClass by lazyClassOrNull(
-        VariousClass(
-            $$"com.android.server.am.ProcessRecord$PackageList",
-            "com.android.server.am.PackageList"
-        )
-    )
-
-    private val muteLock = Any()
-
-    /** 已忽略错误的 APP 数组 - 直到重新解锁 */
-    private val mutedErrorsIfUnlockApps = mutableSetOf<Pair<String, Int>>()
-
-    /** 已忽略错误的 APP 数组 - 直到重新启动 */
-    private val mutedErrorsIfRestartApps = mutableSetOf<Pair<String, Int>>()
-
-    /** 系统清理进程前的崩溃快照，未进入展示流程的进程可随系统回收 */
-    private val crashingProcesses = Collections.synchronizedMap(WeakHashMap<Any, AppErrorProcessData>())
-
-    private val crashFloods = CrashFloodTracker()
-    private var isReleased = false
-    private val expireCrashFloods = Runnable {
-        synchronized(muteLock) { updateCrashFloods(SystemClock.elapsedRealtime()) }
-    }
-
-    private val hostMainHandler by lazy { Handler(Looper.getMainLooper()) }
-
-    /** 由 [muteLock] 保护，释放后不再创建窗口宿主 */
-    @Suppress("StaticFieldLeak")
-    private var errorDisplayDialog: ErrorDisplayDialog? = null
-
-    @Suppress("StaticFieldLeak")
-    private var unreportedErrorRecorder: UnreportedErrorRecorder? = null
-
-    /** 卸载模块时停止采集并移除持有采集器的引用 */
-    fun release() {
-        releaseRecorder()
-        val dialog = synchronized(muteLock) {
-            isReleased = true
-            clearCrashFloods()
-            errorDisplayDialog.also { errorDisplayDialog = null }
-        }
-        dialog?.dismiss()
-    }
-
-    private fun releaseRecorder() {
-        unreportedErrorRecorder?.release()
-        unreportedErrorRecorder = null
-    }
-
-    private fun isManuallyMuted(packageName: String, userId: Int): Boolean {
-        val app = packageName to userId
-        return app in mutedErrorsIfUnlockApps || app in mutedErrorsIfRestartApps
-    }
-
-    private fun addManualMute(packageName: String, userId: Int, apps: MutableSet<Pair<String, Int>>) {
-        synchronized(muteLock) {
-            val changed = apps.add(packageName to userId)
-            val timed = crashFloods.resetApp(packageName, userId)
-            if (timed != null) onTimedMutesRemoved(listOf(timed))
-            else if (changed) hostMainHandler.post { FrameworkTool.Host.notifyMutedAppsChanged() }
-            scheduleFloodCleanup(SystemClock.elapsedRealtime())
-        }
-    }
-
-    private fun scheduleFloodCleanup(now: Long) {
-        hostMainHandler.removeCallbacks(expireCrashFloods)
-        crashFloods.nextCleanupAt()?.let { hostMainHandler.postDelayed(expireCrashFloods, (it - now).coerceAtLeast(0L)) }
-    }
-
-    private fun updateCrashFloods(now: Long) {
-        onTimedMutesRemoved(crashFloods.removeExpired(now))
-        scheduleFloodCleanup(now)
-    }
-
-    private fun clearCrashFloods() {
-        hostMainHandler.removeCallbacks(expireCrashFloods)
-        onTimedMutesRemoved(crashFloods.clear())
-    }
-
-    private fun MutedAppBean.floodNotificationTag() = "flood:$userId:$packageName:$expiresAt"
-
-    private fun onTimedMutesRemoved(apps: List<MutedAppBean>) {
-        if (apps.isEmpty()) return
-        val context = hostApplication ?: return
-        hostMainHandler.post {
-            apps.forEach { app ->
-                runCatching { context.notificationManager.cancel(app.floodNotificationTag(), 0) }
-                    .onFailure { YLog.error("Cannot cancel crash flood notification", it) }
-            }
-            FrameworkTool.Host.notifyMutedAppsChanged()
-        }
-    }
-
-    private fun recordCrashFlood(context: Context, packageName: String, userId: Int, showingType: AppErrorConfigType): Boolean {
-        val enabled = ConfigData.isAutoMuteCrashFloodsEnabled
-        return synchronized(muteLock) {
-            if (isReleased) return@synchronized false
-            val now = SystemClock.elapsedRealtime()
-            if (!enabled) {
-                clearCrashFloods()
-                return@synchronized false
-            }
-            updateCrashFloods(now)
-            if (showingType == AppErrorConfigType.NOTHING || isManuallyMuted(packageName, userId)) return@synchronized false
-            if (crashFloods.isMuted(packageName, userId, now)) return@synchronized true
-            val muted = crashFloods.recordCrash(packageName, userId, now)
-            scheduleFloodCleanup(now)
-            if (muted != null) hostMainHandler.post { showCrashFloodNotification(context, muted) }
-            muted != null
-        }
-    }
-
-    private fun showCrashFloodNotification(context: Context, app: MutedAppBean) {
-        val now = SystemClock.elapsedRealtime()
-        val active = synchronized(muteLock) { !isReleased && crashFloods.isActive(app, now) }
-        if (!active) return
-        FrameworkTool.Host.notifyMutedAppsChanged()
-        // 与普通崩溃提醒一样，异步通知失败不得终止 system_server
-        runCatching {
-            val userContext = context.forUser(app.userId)
-            val appName = userContext.appNameOf(app.packageName).ifBlank { app.packageName }
-            val titleName = if (app.userId == 0) appName else "$appName (${module.resources.getString(R.string.user_id, app.userId.toString())})"
-            val content = module.resources.getString(R.string.crash_flood_muted_tip)
-            context.notificationManager.cancel("${app.userId}:${app.packageName}", 0)
-            context.pushNotify(
-                channelId = APP_ERROR_TRACKER_CHANNEL_ID,
-                channelName = module.resources.getString(R.string.app_name),
-                title = module.resources.getString(R.string.crash_flood_muted_title, titleName),
-                content = content,
-                icon = IconCompat.createWithBitmap(module.resources.getDrawableCompat(R.drawable.ic_notify).toBitmap()),
-                largeIcon = userContext.appIconOf(app.packageName)?.toBitmap(),
-                color = 0xFFFF6200.toInt(),
-                intent = MutedAppsActivity.intent().apply { data = "apperrortracker://muted/${app.floodNotificationTag()}".toUri() },
-                bigText = content,
-                notificationId = 0,
-                notificationTag = app.floodNotificationTag(),
-                timeoutAfter = (app.expiresAt - SystemClock.elapsedRealtime()).coerceAtLeast(1L)
-            )
-        }.onFailure { YLog.error("Cannot show crash flood notification", it) }
-    }
 
     /**
      * APP 进程异常数据定义类
@@ -416,6 +262,356 @@ object FrameworkHooker : YukiBaseHooker() {
 
         /** 本次异常对应的报告文件，避免通知引用同进程的其他补记记录 */
         var reportFileName = ""
+
+        // 报告写入与系统完成崩溃处理可能以任意顺序到达主线程
+        var isCrashFinalized = false
+        var isReportRecorded = false
+
+        /** 两个回调均完成后才展示模块提醒 */
+        fun showWhenReady(context: Context) {
+            if (!isCrashFinalized || !isReportRecorded || !AppErrorRecordData.isReady) return
+            runCatching { handleShowAppErrorUi(context) }.onFailure { YLog.error("Cannot show app crash UI", it) }
+        }
+    }
+
+    /** 最近一次模块自身崩溃的用户和堆栈 */
+    @Volatile
+    private var selfCrash: Pair<Int, String>? = null
+
+    private val AppErrorsClass by lazyClass("com.android.server.am.AppErrors")
+    private val AppErrorDialogClass by lazyClass("com.android.server.am.AppErrorDialog")
+    private val AppErrorDialog_DataClass by lazyClass($$"com.android.server.am.AppErrorDialog$Data")
+    private val ProcessRecordClass by lazyClass("com.android.server.am.ProcessRecord")
+    private val WindowProcessControllerClass by lazyClass("com.android.server.wm.WindowProcessController")
+    private val ActivityRecordClass by lazyClass("com.android.server.am.ActivityRecord")
+    private val AppErrorResultClass by lazyClass("com.android.server.am.AppErrorResult")
+
+    private val PackageListClass by lazyClassOrNull(
+        VariousClass(
+            $$"com.android.server.am.ProcessRecord$PackageList",
+            "com.android.server.am.PackageList"
+        )
+    )
+
+    private val muteLock = Any()
+
+    /** 已忽略错误的 APP 数组 - 直到重新解锁 */
+    private val mutedErrorsIfUnlockApps = mutableSetOf<Pair<String, Int>>()
+
+    /** 已忽略错误的 APP 数组 - 直到重新启动 */
+    private val mutedErrorsIfRestartApps = mutableSetOf<Pair<String, Int>>()
+
+    /** 系统清理进程前的崩溃快照，未进入展示流程的进程可随系统回收 */
+    private val crashingProcesses = Collections.synchronizedMap(WeakHashMap<Any, AppErrorProcessData>())
+
+    /** 仅在关联崩溃已交给模块时用一次，阻止系统重复展示错误界面 */
+    private val handledCrashes = Collections.synchronizedMap(WeakHashMap<Any, Boolean>())
+
+    private val crashFloods = CrashFloodTracker()
+    private var isReleased = false
+    private val expireCrashFloods = Runnable {
+        synchronized(muteLock) { updateCrashFloods(SystemClock.elapsedRealtime()) }
+    }
+
+    private val hostMainHandler by lazy { Handler(Looper.getMainLooper()) }
+
+    /** 由 [muteLock] 保护，释放后不再创建窗口宿主 */
+    @Suppress("StaticFieldLeak")
+    private var errorDisplayDialog: ErrorDisplayDialog? = null
+
+    @Suppress("StaticFieldLeak")
+    private var unreportedErrorRecorder: UnreportedErrorRecorder? = null
+
+    /** 卸载模块时停止采集并移除持有采集器的引用 */
+    fun release() {
+        AppErrorRecordData.release()
+        releaseRecorder()
+        val dialog = synchronized(muteLock) {
+            isReleased = true
+            clearCrashFloods()
+            errorDisplayDialog.also { errorDisplayDialog = null }
+        }
+        dialog?.dismiss()
+    }
+
+    /**
+     * 系统报告与日志补记共用的异常记录、提醒方式处理入口
+     * @param context 当前实例
+     * @param report 异常报告
+     * @param forceSilent 忽略配置模板，强制不提醒
+     * @param processName 发生异常的进程名称
+     * @param onRecorded 记录或合并完成后的报告
+     * @return 是否已接收本次异常
+     */
+    fun handleAppErrorReport(
+        context: Context,
+        report: AppErrorReportBean,
+        forceSilent: Boolean = false,
+        processName: String = report.packageName,
+        onRecorded: (AppErrorReportBean, AppErrorConfigType) -> Unit = { _, _ -> }
+    ): Boolean {
+        if (!AppErrorRecordData.isReady) return false
+        val packageName = report.packageName
+        val userId = report.userId
+        val pid = report.pid
+        // 模块自身崩溃不记录到历史，打印完整堆栈到日志并发送通知
+        if (packageName == BuildConfigWrapper.APPLICATION_ID) {
+            if (forceSilent) return false
+            val stackTrace = report.stackTrace.takeUnless { it == "unknown" }.orEmpty()
+            YLog.error(
+                ("AppErrorTracker has crashed itself --package \"$packageName\" --process \"$processName\" --user $userId --pid $pid\n" +
+                    stackTrace.ifBlank { "No stack trace available" }).trim()
+            )
+            selfCrash = userId to stackTrace
+            val copyIntent = PendingIntent.getBroadcast(
+                context, APP_ERROR_TRACKER_NOTIFY_ID,
+                Intent(ACTION_COPY_SELF_CRASH).setPackage(context.packageName),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+            )
+            context.pushNotify(
+                channelId = APP_ERROR_TRACKER_CHANNEL_ID,
+                channelName = module.resources.getString(R.string.app_name),
+                title = module.resources.getString(R.string.app_self_crash_title),
+                content = module.resources.getString(R.string.app_self_crash_content),
+                icon = IconCompat.createWithBitmap(module.resources.getDrawableCompat(R.drawable.ic_notify).toBitmap()),
+                color = 0xFFFF6200.toInt(),
+                bigText = stackTrace,
+                notificationId = APP_ERROR_TRACKER_NOTIFY_ID,
+                actions = listOf(
+                    NotificationAction(
+                        IconCompat.createWithBitmap(module.resources.getDrawableCompat(R.drawable.ic_copy).toBitmap()),
+                        module.resources.getString(R.string.copy_error_stack),
+                        copyIntent
+                    )
+                )
+            )
+            return true
+        }
+        report.processName = processName
+        val target = if (AppErrorConfigData.isAppShowingType(AppErrorConfigType.GLOBAL, packageName)) "" else packageName
+        val type = when {
+            forceSilent -> AppErrorConfigType.NOTHING
+            AppErrorConfigData.isAppShowingType(AppErrorConfigType.DIALOG, target) -> AppErrorConfigType.DIALOG
+            AppErrorConfigData.isAppShowingType(AppErrorConfigType.NOTIFY, target) -> AppErrorConfigType.NOTIFY
+            AppErrorConfigData.isAppShowingType(AppErrorConfigType.TOAST, target) -> AppErrorConfigType.TOAST
+            else -> AppErrorConfigType.NOTHING
+        }
+        return AppErrorRecordData.record(report) { recorded ->
+            if (recorded == null) return@record
+            if (recorded.isNew && ConfigData.isAutoPrintErrorStackToLogcatEnabled) {
+                val stackTrace = recorded.report.stackTrace
+                // 使用能拆分长消息的重载，只写入 logcat
+                if (stackTrace.isNotBlank() && stackTrace != "unknown") Log.e(YLog.Config.tag, stackTrace, null)
+            }
+            YLog.info(
+                "Received ${if (forceSilent) "supplemental" else "crash"} application data" +
+                    "${if (userId != 0) " --user $userId" else ""} --pid $pid"
+            )
+            onRecorded(recorded.report, type)
+        }
+    }
+
+    override fun onHook() {
+        // 注册生命周期
+        registerLifecycle()
+        AppErrorsClass.resolve().optional().apply {
+            val showErrorUi = firstMethodOrNull {
+                name = "handleShowAppErrorUi"
+                parameters(Message::class)
+            } ?: return@apply
+            val makeAppCrashing = firstMethodOrNull {
+                name = "makeAppCrashingLocked"
+                parameters(ProcessRecordClass, String::class, String::class, String::class, AppErrorDialog_DataClass)
+            } ?: return@apply
+            val crashInController = firstMethodOrNull {
+                name = "handleAppCrashInActivityController"
+                returnType = Boolean::class
+            } ?: return@apply
+            val resultField = AppErrorDialog_DataClass.resolve().optional().firstFieldOrNull { name = "result" } ?: return@apply
+            val repeatingField = AppErrorDialog_DataClass.resolve().optional().firstFieldOrNull { name = "repeating" } ?: return@apply
+            // 部分系统构建内联了 FORCE_QUIT，字段不存在时使用系统退出清理分支对应的结果值
+            val forceQuit = AppErrorDialogClass.resolve().optional(silent = true)
+                .firstFieldOrNull { name = "FORCE_QUIT" }?.get<Int>() ?: APP_ERROR_FORCE_QUIT
+            val setResult = AppErrorResultClass.resolve().optional().firstMethodOrNull {
+                name = "set"
+                parameters(Int::class)
+            } ?: return@apply
+            // 必要成员全部找到后才接管崩溃 UI，避免拦截后无法完成系统等待的结果
+            showErrorUi.hook().before {
+                val data = firstArg().get<Message>()?.obj ?: return@before
+                if (handledCrashes.remove(data) != true || !AppErrorRecordData.isReady) return@before
+                val errorResult = resultField.copy().of(data).get() ?: return@before
+                setResult.copy().of(errorResult).invoke(forceQuit)
+                result = null
+            }
+            makeAppCrashing.hook().after {
+                if (hasThrowable) return@after
+                val data = lastArg().get() ?: return@after
+                val proc = firstArg().get() ?: return@after
+                val snapshot = crashingProcesses.remove(proc) ?: return@after
+                val context = hostApplication ?: firstFieldOrNull { name = "mContext" }?.of(instance)?.get<Context>() ?: return@after
+                // 超出崩溃次数限制时系统直接返回 false，不再投递原生 UI 消息
+                snapshot.isRepeatingCrash = result<Boolean>() == false || repeatingField.copy().of(data).get<Boolean>() == true
+                handledCrashes[data] = true
+                // 此回调仍在系统进程锁内，展示时只使用清理前的快照
+                hostMainHandler.post {
+                    snapshot.isCrashFinalized = true
+                    snapshot.showWhenReady(context)
+                }
+            }
+            crashInController.hook().before {
+                if (!AppErrorRecordData.isReady) return@before
+                val context = hostApplication ?: firstFieldOrNull { name = "mContext" }?.of(instance)?.get<Context>() ?: return@before
+                val proc = firstArg().get() ?: return@before YLog.warn("Received but got null ProcessRecord")
+                // controller 可能同步结束 Activity 和清理 pid，必须在调用前保存
+                val snapshot = AppErrorProcessData(proc)
+                if (snapshot.handleAppErrorReport(context, arg(1).get<ApplicationErrorReport.CrashInfo?>()))
+                    crashingProcesses[proc] = snapshot
+            }
+        }
+    }
+
+    private fun releaseRecorder() {
+        unreportedErrorRecorder?.release()
+        unreportedErrorRecorder = null
+    }
+
+    private fun isManuallyMuted(packageName: String, userId: Int): Boolean {
+        val app = packageName to userId
+        return app in mutedErrorsIfUnlockApps || app in mutedErrorsIfRestartApps
+    }
+
+    private fun addManualMute(packageName: String, userId: Int, apps: MutableSet<Pair<String, Int>>) {
+        synchronized(muteLock) {
+            val changed = apps.add(packageName to userId)
+            val timed = crashFloods.resetApp(packageName, userId)
+            if (timed != null) onTimedMutesRemoved(listOf(timed))
+            else if (changed) hostMainHandler.post { FrameworkTool.Host.notifyMutedAppsChanged() }
+            scheduleFloodCleanup(SystemClock.elapsedRealtime())
+        }
+    }
+
+    private fun getMutedErrorAppsData() = synchronized(muteLock) {
+        val now = SystemClock.elapsedRealtime()
+        updateCrashFloods(now)
+        arrayListOf<MutedAppBean>().apply {
+            mutedErrorsIfUnlockApps.forEach { (packageName, userId) ->
+                add(MutedAppBean(MutedAppBean.MuteType.UNTIL_UNLOCKS, packageName, userId))
+            }
+            mutedErrorsIfRestartApps.forEach { (packageName, userId) ->
+                add(MutedAppBean(MutedAppBean.MuteType.UNTIL_REBOOTS, packageName, userId))
+            }
+            addAll(crashFloods.activeMutes(now))
+        }
+    }
+
+    private fun getMutedErrorAppsCount() = synchronized(muteLock) {
+        val now = SystemClock.elapsedRealtime()
+        updateCrashFloods(now)
+        (mutedErrorsIfUnlockApps + mutedErrorsIfRestartApps + crashFloods.activeMutes(now).map { it.packageName to it.userId }).size
+    }
+
+    private fun unmuteErrorApp(app: MutedAppBean) {
+        synchronized(muteLock) {
+            val key = app.packageName to app.userId
+            val removed = when (app.type) {
+                MutedAppBean.MuteType.UNTIL_UNLOCKS -> mutedErrorsIfUnlockApps.remove(key)
+                MutedAppBean.MuteType.UNTIL_REBOOTS -> mutedErrorsIfRestartApps.remove(key)
+                MutedAppBean.MuteType.TIMED -> crashFloods.unmute(app)
+            }
+            if (removed) {
+                if (app.type == MutedAppBean.MuteType.TIMED) onTimedMutesRemoved(listOf(app))
+                else hostMainHandler.post { FrameworkTool.Host.notifyMutedAppsChanged() }
+            }
+            updateCrashFloods(SystemClock.elapsedRealtime())
+        }
+        YLog.info("Unmuted errors for \"${app.packageName}\" --user ${app.userId} --type ${app.type}")
+    }
+
+    private fun unmuteAllErrorApps() {
+        synchronized(muteLock) {
+            YLog.info("Unmute all errors apps --unlocks ${mutedErrorsIfUnlockApps.size} --restarts ${mutedErrorsIfRestartApps.size}")
+            mutedErrorsIfUnlockApps.clear()
+            mutedErrorsIfRestartApps.clear()
+            clearCrashFloods()
+        }
+    }
+
+    private fun scheduleFloodCleanup(now: Long) {
+        hostMainHandler.removeCallbacks(expireCrashFloods)
+        crashFloods.nextCleanupAt()?.let { hostMainHandler.postDelayed(expireCrashFloods, (it - now).coerceAtLeast(0L)) }
+    }
+
+    private fun updateCrashFloods(now: Long) {
+        onTimedMutesRemoved(crashFloods.removeExpired(now))
+        scheduleFloodCleanup(now)
+    }
+
+    private fun clearCrashFloods() {
+        hostMainHandler.removeCallbacks(expireCrashFloods)
+        onTimedMutesRemoved(crashFloods.clear())
+    }
+
+    private fun MutedAppBean.floodNotificationTag() = "flood:$userId:$packageName:$expiresAt"
+
+    private fun onTimedMutesRemoved(apps: List<MutedAppBean>) {
+        if (apps.isEmpty()) return
+        val context = hostApplication ?: return
+        hostMainHandler.post {
+            apps.forEach { app ->
+                runCatching { context.notificationManager.cancel(app.floodNotificationTag(), 0) }
+                    .onFailure { YLog.error("Cannot cancel crash flood notification", it) }
+            }
+            FrameworkTool.Host.notifyMutedAppsChanged()
+        }
+    }
+
+    private fun recordCrashFlood(context: Context, packageName: String, userId: Int, showingType: AppErrorConfigType): Boolean {
+        val enabled = ConfigData.isAutoMuteCrashFloodsEnabled
+        return synchronized(muteLock) {
+            if (isReleased) return@synchronized false
+            val now = SystemClock.elapsedRealtime()
+            if (!enabled) {
+                clearCrashFloods()
+                return@synchronized false
+            }
+            updateCrashFloods(now)
+            if (showingType == AppErrorConfigType.NOTHING || isManuallyMuted(packageName, userId)) return@synchronized false
+            if (crashFloods.isMuted(packageName, userId, now)) return@synchronized true
+            val muted = crashFloods.recordCrash(packageName, userId, now)
+            scheduleFloodCleanup(now)
+            if (muted != null) hostMainHandler.post { showCrashFloodNotification(context, muted) }
+            muted != null
+        }
+    }
+
+    private fun showCrashFloodNotification(context: Context, app: MutedAppBean) {
+        val now = SystemClock.elapsedRealtime()
+        val active = synchronized(muteLock) { !isReleased && crashFloods.isActive(app, now) }
+        if (!active) return
+        FrameworkTool.Host.notifyMutedAppsChanged()
+        // 与普通崩溃提醒一样，异步通知失败不得终止 system_server
+        runCatching {
+            val userContext = context.forUser(app.userId)
+            val appName = userContext.appNameOf(app.packageName).ifBlank { app.packageName }
+            val titleName = if (app.userId == 0) appName else "$appName (${module.resources.getString(R.string.user_id, app.userId.toString())})"
+            val content = module.resources.getString(R.string.crash_flood_muted_tip)
+            context.notificationManager.cancel("${app.userId}:${app.packageName}", 0)
+            context.pushNotify(
+                channelId = APP_ERROR_TRACKER_CHANNEL_ID,
+                channelName = module.resources.getString(R.string.app_name),
+                title = module.resources.getString(R.string.crash_flood_muted_title, titleName),
+                content = content,
+                icon = IconCompat.createWithBitmap(module.resources.getDrawableCompat(R.drawable.ic_notify).toBitmap()),
+                largeIcon = userContext.appIconOf(app.packageName)?.toBitmap(),
+                color = 0xFFFF6200.toInt(),
+                intent = MutedAppsActivity.intent().apply { data = "apperrortracker://muted/${app.floodNotificationTag()}".toUri() },
+                bigText = content,
+                notificationId = 0,
+                notificationTag = app.floodNotificationTag(),
+                timeoutAfter = (app.expiresAt - SystemClock.elapsedRealtime()).coerceAtLeast(1L)
+            )
+        }.onFailure { YLog.error("Cannot show crash flood notification", it) }
     }
 
     /** 注册生命周期 */
@@ -443,14 +639,20 @@ object FrameworkHooker : YukiBaseHooker() {
                         YLog.info("Opened \"$packageName\" --user $userId")
                     }
                     ACTION_MUTE_UNTIL_UNLOCK -> {
+                        if (!AppErrorRecordData.isReady) return@registerReceiver
                         addManualMute(packageName, userId, mutedErrorsIfUnlockApps)
                         YLog.info("Muted \"$packageName\" --user $userId until unlocks")
-                        context.toast(module.resources.getString(R.string.mute_if_unlock_tip, context.appNameOf(packageName).ifBlank { packageName }))
+                        context.toast(
+                            module.resources.getString(R.string.mute_if_unlock_tip, context.appNameOf(packageName).ifBlank { packageName })
+                        )
                     }
                     ACTION_MUTE_UNTIL_RESTART -> {
+                        if (!AppErrorRecordData.isReady) return@registerReceiver
                         addManualMute(packageName, userId, mutedErrorsIfRestartApps)
                         YLog.info("Muted \"$packageName\" --user $userId until restarts")
-                        context.toast(module.resources.getString(R.string.mute_if_restart_tip, context.appNameOf(packageName).ifBlank { packageName }))
+                        context.toast(
+                            module.resources.getString(R.string.mute_if_restart_tip, context.appNameOf(packageName).ifBlank { packageName })
+                        )
                     }
                 }
                 context.notificationManager.cancel(notificationTag, 0)
@@ -469,23 +671,24 @@ object FrameworkHooker : YukiBaseHooker() {
                 Intent.ACTION_SCREEN_OFF,
                 @Suppress("DEPRECATION")
                 Intent.ACTION_CLOSE_SYSTEM_DIALOGS,
-                "android.intent.action.USER_SWITCHED", 
+                "android.intent.action.USER_SWITCHED",
                 exported = false
             ) { _, _ ->
                 synchronized(muteLock) { errorDisplayDialog }?.dismiss()
             }
+            registerReceiver(IntentFilter().apply {
+                addAction(Intent.ACTION_PACKAGE_ADDED)
+                addAction(Intent.ACTION_PACKAGE_REMOVED)
+                addAction(Intent.ACTION_PACKAGE_CHANGED)
+                addDataScheme("package")
+            }) { _, _ -> AppErrorRecordData.invalidateAppMetadata() }
             // 刷新模块 Resources 缓存
             registerReceiver(Intent.ACTION_LOCALE_CHANGED) { _, _ ->
                 val dialog = synchronized(muteLock) { errorDisplayDialog.also { errorDisplayDialog = null } }
                 dialog?.dismiss()
                 module.reloadResources()
+                AppErrorRecordData.invalidateAppMetadata()
             }
-        }
-        // 启动时从本地获取异常记录数据 - 热重载后也会使用已有的 Application 再次回调
-        withApplicationReady {
-            AppErrorRecordData.init(context = it)
-            releaseRecorder()
-            unreportedErrorRecorder = UnreportedErrorRecorder(it).apply { refresh() }
         }
         DebugLogRecordData.init()
         FrameworkTool.Host.with(instance = this) {
@@ -498,67 +701,17 @@ object FrameworkHooker : YukiBaseHooker() {
                 unreportedErrorRecorder?.refresh()
                 if (preferences.isAvailable.not()) YLog.warn("Cannot refreshing config data, preferences is not available")
             }
-            onPushAppErrorReportData {
-                // 进程 ID 可能被复用，取同一个进程 ID 下最新的记录
-                AppErrorRecordData.allData.filter { e -> e.pid == it }.maxByOrNull { e -> e.timestamp } ?: run {
-                    YLog.warn("Cannot received crash application data --pid $it")
-                    AppErrorReportBean()
-                }
-            }
-            onPushAppErrorReportsData { AppErrorRecordData.allData.map { it.toSummary() }.toArrayList() }
-            onPushAppErrorReportsDetailData { fileNames -> AppErrorRecordData.allData.filter { it.jsonFileName in fileNames }.toArrayList() }
-            onPushAppErrorCount { AppErrorRecordData.allData.size }
-            onRemoveAppErrorReportsData {
-                YLog.info("Removed ${it.size} app error reports")
-                AppErrorRecordData.remove(it)
-            }
-            onClearAppErrorReportsData { digest ->
-                AppErrorRecordData.clearAll(digest).also { if (it) YLog.info("Cleared all app error reports") }
-            }
+            onReportHistoryRequest(
+                appInfo = { packageName, userId ->
+                    (hostApplication ?: error("Host application is unavailable")).forUser(userId).queryAppInfo(packageName, userId)
+                },
+                mutedApps = ::getMutedErrorAppsData,
+                mutedCount = ::getMutedErrorAppsCount,
+                unmute = ::unmuteErrorApp,
+                unmuteAll = ::unmuteAllErrorApps
+            )
             onPushDebugLogData { DebugLogRecordData.readLatest(it) }
             onClearDebugLogData { DebugLogRecordData.clearAll() }
-            onPushMutedErrorAppsCount {
-                synchronized(muteLock) {
-                    val now = SystemClock.elapsedRealtime()
-                    updateCrashFloods(now)
-                    (mutedErrorsIfUnlockApps + mutedErrorsIfRestartApps + crashFloods.activeMutes(now).map { it.packageName to it.userId }).size
-                }
-            }
-            onPushMutedErrorAppsData {
-                synchronized(muteLock) {
-                    val now = SystemClock.elapsedRealtime()
-                    updateCrashFloods(now)
-                    arrayListOf<MutedAppBean>().apply {
-                        mutedErrorsIfUnlockApps.forEach { (packageName, userId) -> add(MutedAppBean(MutedAppBean.MuteType.UNTIL_UNLOCKS, packageName, userId)) }
-                        mutedErrorsIfRestartApps.forEach { (packageName, userId) -> add(MutedAppBean(MutedAppBean.MuteType.UNTIL_REBOOTS, packageName, userId)) }
-                        addAll(crashFloods.activeMutes(now))
-                    }
-                }
-            }
-            onUnmuteErrorApp { app ->
-                synchronized(muteLock) {
-                    val key = app.packageName to app.userId
-                    val removed = when (app.type) {
-                        MutedAppBean.MuteType.UNTIL_UNLOCKS -> mutedErrorsIfUnlockApps.remove(key)
-                        MutedAppBean.MuteType.UNTIL_REBOOTS -> mutedErrorsIfRestartApps.remove(key)
-                        MutedAppBean.MuteType.TIMED -> crashFloods.unmute(app)
-                    }
-                    if (removed) {
-                        if (app.type == MutedAppBean.MuteType.TIMED) onTimedMutesRemoved(listOf(app))
-                        else hostMainHandler.post { FrameworkTool.Host.notifyMutedAppsChanged() }
-                    }
-                    updateCrashFloods(SystemClock.elapsedRealtime())
-                }
-                YLog.info("Unmuted errors for \"${app.packageName}\" --user ${app.userId} --type ${app.type}")
-            }
-            onUnmuteAllErrorApps {
-                synchronized(muteLock) {
-                    YLog.info("Unmute all errors apps --unlocks ${mutedErrorsIfUnlockApps.size} --restarts ${mutedErrorsIfRestartApps.size}")
-                    mutedErrorsIfUnlockApps.clear()
-                    mutedErrorsIfRestartApps.clear()
-                    clearCrashFloods()
-                }
-            }
             onPushAppInfos { apps ->
                 val context = hostApplication ?: error("Host application is unavailable")
                 val contexts = apps.map { it.second }.distinct().associateWith { context.forUser(it) }
@@ -584,7 +737,9 @@ object FrameworkHooker : YukiBaseHooker() {
                                         it.packageName.contains(filters.name) || context.appNameOf(it.packageName).contains(filters.name)
                                     } else info).let { result ->
                                         when (filters.type) {
-                                            AppFiltersType.USER -> result.filter { context.isSystemAppOf(it.packageName, it.applicationInfo).not() }
+                                            AppFiltersType.USER -> result.filter {
+                                                context.isSystemAppOf(it.packageName, it.applicationInfo).not()
+                                            }
                                             AppFiltersType.SYSTEM -> result.filter { context.isSystemAppOf(it.packageName, it.applicationInfo) }
                                             AppFiltersType.ALL -> result
                                         }
@@ -601,6 +756,12 @@ object FrameworkHooker : YukiBaseHooker() {
                             }
                         }
                 } ?: arrayListOf()
+            }
+        }
+        withApplicationReady { context ->
+            AppErrorRecordData.init(context) {
+                releaseRecorder()
+                unreportedErrorRecorder = UnreportedErrorRecorder(context).apply { refresh() }
             }
         }
     }
@@ -650,9 +811,7 @@ object FrameworkHooker : YukiBaseHooker() {
 
         /** 使用通知推送异常信息 */
         fun showAppErrorsWithNotify() {
-            val report = AppErrorRecordData.allData.firstOrNull { it.jsonFileName == reportFileName }
-                ?: return YLog.warn("Cannot find crash report for notification --pid $pid")
-            val fileName = report.jsonFileName
+            val fileName = reportFileName.takeIf { it.isNotBlank() } ?: return
             // 同一用户下，一个应用的多个进程共用一条通知
             val notificationTag = "$userId:$packageName"
 
@@ -671,9 +830,14 @@ object FrameworkHooker : YukiBaseHooker() {
                 )
             )
             val actions = buildList {
-                if (isShowReopenButton) add(action(ACTION_REOPEN_APP, module.resources.getString(R.string.notify_reopen), R.drawable.ic_baseline_refresh))
-                add(action(ACTION_MUTE_UNTIL_UNLOCK, module.resources.getString(R.string.notify_mute_until_unlock), R.drawable.ic_baseline_eject))
-                add(action(ACTION_MUTE_UNTIL_RESTART, module.resources.getString(R.string.notify_mute_until_restart), R.drawable.ic_baseline_eject))
+                if (isShowReopenButton)
+                    add(action(ACTION_REOPEN_APP, module.resources.getString(R.string.notify_reopen), R.drawable.ic_baseline_refresh))
+                add(action(
+                    ACTION_MUTE_UNTIL_UNLOCK, module.resources.getString(R.string.notify_mute_until_unlock), R.drawable.ic_baseline_eject
+                ))
+                add(action(
+                    ACTION_MUTE_UNTIL_RESTART, module.resources.getString(R.string.notify_mute_until_restart), R.drawable.ic_baseline_eject
+                ))
             }
             context.pushNotify(
                 channelId = APP_ERROR_TRACKER_CHANNEL_ID,
@@ -706,7 +870,7 @@ object FrameworkHooker : YukiBaseHooker() {
                 isShowCloseAppButton = isActualApp
             ), reportFileName, displayId
         )
-        if (isMutedByCrashFlood) return
+        if (!AppErrorRecordData.isReady || isMutedByCrashFlood) return
         // 排队的旧提醒也不能在限时忽略生效后发出
         val muted = synchronized(muteLock) {
             val now = SystemClock.elapsedRealtime()
@@ -735,7 +899,7 @@ object FrameworkHooker : YukiBaseHooker() {
         val packageName = display.packageName
         val userId = display.userId
         fun isAllowed() = synchronized(muteLock) {
-            !isReleased && !isManuallyMuted(packageName, userId) &&
+            AppErrorRecordData.isReady && !isReleased && !isManuallyMuted(packageName, userId) &&
                 !crashFloods.isMuted(packageName, userId, SystemClock.elapsedRealtime())
         }
         val resources = module.resources
@@ -787,146 +951,19 @@ object FrameworkHooker : YukiBaseHooker() {
      * @param context 当前实例
      * @param info 系统错误报告数据实例
      */
-    private fun AppErrorProcessData.handleAppErrorReport(context: Context, info: ApplicationErrorReport.CrashInfo?) {
+    private fun AppErrorProcessData.handleAppErrorReport(context: Context, info: ApplicationErrorReport.CrashInfo?): Boolean {
         val report = AppErrorReportBean.clone(context, pid, userId, appInfo?.packageName, info).apply {
             processUid = uid
             processStartId = unreportedErrorRecorder?.processStartId(pid).orEmpty()
         }
-        showingType = handleAppErrorReport(context, report, processName = processName) { reportFileName = it.jsonFileName }
-        val appPackage = appInfo?.packageName ?: return
-        if (appPackage != BuildConfigWrapper.APPLICATION_ID)
-            isMutedByCrashFlood = recordCrashFlood(context, appPackage, userId, showingType)
-    }
-
-    /**
-     * 系统报告与日志补记共用的异常记录、提醒方式处理入口
-     * @param context 当前实例
-     * @param report 异常报告
-     * @param forceSilent 忽略配置模板，强制不提醒
-     * @param processName 发生异常的进程名称
-     * @param onRecorded 记录或合并完成后的报告
-     * @return [AppErrorConfigType]
-     */
-    fun handleAppErrorReport(
-        context: Context,
-        report: AppErrorReportBean,
-        forceSilent: Boolean = false,
-        processName: String = report.packageName,
-        onRecorded: (AppErrorReportBean) -> Unit = {}
-    ): AppErrorConfigType {
-        val packageName = report.packageName
-        val userId = report.userId
-        val pid = report.pid
-        // 模块自身崩溃不记录到历史，打印完整堆栈到日志并发送通知
-        if (packageName == BuildConfigWrapper.APPLICATION_ID) {
-            if (forceSilent) return AppErrorConfigType.NOTHING
-            val stackTrace = report.stackTrace.takeUnless { it == "unknown" }.orEmpty()
-            YLog.error(
-                ("AppErrorTracker has crashed itself --package \"$packageName\" --process \"$processName\" --user $userId --pid $pid\n" +
-                    stackTrace.ifBlank { "No stack trace available" }).trim()
-            )
-            selfCrash = userId to stackTrace
-            val copyIntent = PendingIntent.getBroadcast(
-                context, APP_ERROR_TRACKER_NOTIFY_ID,
-                Intent(ACTION_COPY_SELF_CRASH).setPackage(context.packageName),
-                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
-            )
-            context.pushNotify(
-                channelId = APP_ERROR_TRACKER_CHANNEL_ID,
-                channelName = module.resources.getString(R.string.app_name),
-                title = module.resources.getString(R.string.app_self_crash_title),
-                content = module.resources.getString(R.string.app_self_crash_content),
-                icon = IconCompat.createWithBitmap(module.resources.getDrawableCompat(R.drawable.ic_notify).toBitmap()),
-                color = 0xFFFF6200.toInt(),
-                bigText = stackTrace,
-                notificationId = APP_ERROR_TRACKER_NOTIFY_ID,
-                actions = listOf(
-                    NotificationAction(
-                        IconCompat.createWithBitmap(module.resources.getDrawableCompat(R.drawable.ic_copy).toBitmap()),
-                        module.resources.getString(R.string.copy_error_stack),
-                        copyIntent
-                    )
-                )
-            )
-            return AppErrorConfigType.NOTHING
-        }
-        report.processName = processName
-        val recorded = AppErrorRecordData.add(report)
-        onRecorded(recorded.report)
-        if (recorded.isNew && ConfigData.isAutoPrintErrorStackToLogcatEnabled) {
-            val stackTrace = recorded.report.stackTrace
-            if (stackTrace.isNotBlank() && stackTrace != "unknown") hostMainHandler.post {
-                // 使用能拆分长消息的重载，只写入 logcat
-                Log.e(YLog.Config.tag, stackTrace, null)
-            }
-        }
-        YLog.info("Received ${if (forceSilent) "supplemental" else "crash"} application data${if (userId != 0) " --user $userId" else ""} --pid $pid")
-        if (forceSilent) return AppErrorConfigType.NOTHING
-        val target = if (AppErrorConfigData.isAppShowingType(AppErrorConfigType.GLOBAL, packageName)) "" else packageName
-        return when {
-            AppErrorConfigData.isAppShowingType(AppErrorConfigType.DIALOG, target) -> AppErrorConfigType.DIALOG
-            AppErrorConfigData.isAppShowingType(AppErrorConfigType.NOTIFY, target) -> AppErrorConfigType.NOTIFY
-            AppErrorConfigData.isAppShowingType(AppErrorConfigType.TOAST, target) -> AppErrorConfigType.TOAST
-            else -> AppErrorConfigType.NOTHING
-        }
-    }
-
-    override fun onHook() {
-        // 注册生命周期
-        registerLifecycle()
-        AppErrorsClass.resolve().optional().apply {
-            val showErrorUi = firstMethodOrNull {
-                name = "handleShowAppErrorUi"
-                parameters(Message::class)
-            } ?: return@apply
-            val makeAppCrashing = firstMethodOrNull {
-                name = "makeAppCrashingLocked"
-                parameters(ProcessRecordClass, String::class, String::class, String::class, AppErrorDialog_DataClass)
-            } ?: return@apply
-            val crashInController = firstMethodOrNull {
-                name = "handleAppCrashInActivityController"
-                returnType = Boolean::class
-            } ?: return@apply
-            val resultField = AppErrorDialog_DataClass.resolve().optional().firstFieldOrNull { name = "result" } ?: return@apply
-            val repeatingField = AppErrorDialog_DataClass.resolve().optional().firstFieldOrNull { name = "repeating" } ?: return@apply
-            // 部分系统构建内联了 FORCE_QUIT，字段不存在时使用系统退出清理分支对应的结果值
-            val forceQuit = AppErrorDialogClass.resolve().optional(silent = true)
-                .firstFieldOrNull { name = "FORCE_QUIT" }?.get<Int>() ?: APP_ERROR_FORCE_QUIT
-            val setResult = AppErrorResultClass.resolve().optional().firstMethodOrNull {
-                name = "set"
-                parameters(Int::class)
-            } ?: return@apply
-            // 必要成员全部找到后才接管崩溃 UI，避免拦截后无法完成系统等待的结果
-            showErrorUi.hook().intercept {
-                val data = firstArg().get<Message>()?.obj ?: return@intercept null
-                val errorResult = resultField.copy().of(data).get()
-                if (errorResult != null) setResult.copy().of(errorResult).invoke(forceQuit)
-                null
-            }
-            makeAppCrashing.hook().after {
-                if (hasThrowable) return@after
-                val data = lastArg().get() ?: return@after
-                val proc = firstArg().get() ?: return@after
-                val snapshot = crashingProcesses.remove(proc) ?: return@after
-                val context = hostApplication ?: firstFieldOrNull { name = "mContext" }?.of(instance)?.get<Context>() ?: return@after
-                // 超出崩溃次数限制时系统直接返回 false，不再投递原生 UI 消息
-                snapshot.isRepeatingCrash = result<Boolean>() == false || repeatingField.copy().of(data).get<Boolean>() == true
-                // 此回调仍在系统进程锁内，展示时只使用清理前的快照
-                hostMainHandler.post {
-                    // 异步展示已离开 Hook 回调的异常边界，不能让展示失败终止 system_server
-                    runCatching {
-                        snapshot.handleShowAppErrorUi(context)
-                    }.onFailure { YLog.error("Cannot show app crash UI", it) }
-                }
-            }
-            crashInController.hook().before {
-                val context = hostApplication ?: firstFieldOrNull { name = "mContext" }?.of(instance)?.get<Context>() ?: return@before
-                val proc = firstArg().get() ?: return@before YLog.warn("Received but got null ProcessRecord")
-                // controller 可能同步结束 Activity 和清理 pid，必须在调用前保存
-                val snapshot = AppErrorProcessData(proc)
-                crashingProcesses[proc] = snapshot
-                snapshot.handleAppErrorReport(context, arg(1).get<ApplicationErrorReport.CrashInfo?>())
-            }
+        return handleAppErrorReport(context, report, processName = processName) { saved, type ->
+            reportFileName = saved.jsonFileName
+            showingType = type
+            isReportRecorded = true
+            val appPackage = appInfo?.packageName
+            if (appPackage != null && appPackage != BuildConfigWrapper.APPLICATION_ID)
+                isMutedByCrashFlood = recordCrashFlood(context, appPackage, userId, showingType)
+            showWhenReady(context)
         }
     }
 }

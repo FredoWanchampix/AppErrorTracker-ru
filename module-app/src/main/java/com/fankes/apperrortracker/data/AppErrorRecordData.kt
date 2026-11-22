@@ -22,144 +22,443 @@
 package com.fankes.apperrortracker.data
 
 import android.content.Context
-import android.provider.Settings
+import android.content.ContextWrapper
+import android.database.sqlite.SQLiteDatabase
+import android.database.sqlite.SQLiteDatabaseCorruptException
+import android.os.CancellationSignal
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import android.system.Os
+import android.system.OsConstants
+import androidx.room.Room
+import androidx.room.RoomDatabase
+import androidx.sqlite.db.SupportSQLiteQueryBuilder
 import com.fankes.apperrortracker.bean.AppErrorReportBean
-import com.fankes.apperrortracker.utils.factory.appCpuAbiOf
-import com.fankes.apperrortracker.utils.factory.appVersionCodeOf
-import com.fankes.apperrortracker.utils.factory.appVersionNameOf
-import com.fankes.apperrortracker.utils.factory.toEntityOrNull
-import com.fankes.apperrortracker.utils.factory.toJsonOrNull
+import com.fankes.apperrortracker.bean.AppInfoBean
+import com.fankes.apperrortracker.bean.ReportHistoryBean
+import com.fankes.apperrortracker.bean.ReportStorageResult
+import com.fankes.apperrortracker.bean.enum.AppFiltersType
+import com.fankes.apperrortracker.data.report.ReportIndexDatabase
+import com.fankes.apperrortracker.data.report.ReportIndexRow
+import com.fankes.apperrortracker.data.report.ReportIndexSchema
+import com.fankes.apperrortracker.utils.factory.toEntity
+import com.fankes.apperrortracker.utils.factory.toJson
 import com.fankes.apperrortracker.utils.tool.FrameworkTool
 import com.highcapable.yukihookapi.hook.log.YLog
 import java.io.File
-import java.util.concurrent.CopyOnWriteArrayList
-import kotlin.math.abs
+import java.io.FileOutputStream
+import java.util.UUID
+import java.util.concurrent.Callable
+import java.util.concurrent.Executors
 
 /**
  *  [AppErrorReportBean] 存储控制类
  */
-@Suppress("StaticFieldLeak")
 object AppErrorRecordData {
 
-    /** 异常记录数据文件目录路径 */
-    private const val FOLDER_PATH = "/data/system/app_error_tracker/error_reports/"
-
-    /** 旧版异常记录数据文件目录路径 */
-    private const val OLD_FOLDER_PATH = "/data/misc/app_errors_records/"
-
-    /** 当前实例 */
-    private var context: Context? = null
-
-    /**
-     * 获取当前异常记录数据目录
-     * @return [File]
-     */
-    private val errorReportsDataFolder by lazy { File(FOLDER_PATH) }
-
-    /**
-     * 获取当前全部异常记录数据文件
-     * @return [List]<[File]>
-     */
-    private val errorReportsDataFiles get() = errorReportsDataFolder.listFiles()?.sortedByDescending { it.lastModified() } ?: emptyList()
+    private const val INDEX_BATCH_SIZE = 256
+    private const val PENDING_CRASH_REPORT_LIMIT = 64
 
     /**
      * 添加后的报告及其是否为新记录
      */
     data class AddResult(val report: AppErrorReportBean, val isNew: Boolean)
 
-    /** 已记录的全部 APP 异常信息数组 */
-    var allData = CopyOnWriteArrayList<AppErrorReportBean>()
+    private val reportStorageFolder = File("/data/system/app_error_tracker")
+    private val errorReportsDataFolder = File(reportStorageFolder, "error_reports")
+    private val reportIndexFile = File(reportStorageFolder, "report_index.db")
+    private val legacyReportsFolder = File("/data/misc/app_errors_records")
+    private val reportFileNamePattern = "[^/]+_-?[0-9]+_-?[0-9]+\\.json".toRegex()
 
-    /**
-     * 初始化存储控制类
-     * @param context 实例
-     */
-    @Synchronized
-    fun init(context: Context) {
-        this.context = context
-        migrateOldDataDirectory()
-        initializeDataDirectory()
-        allData = readAllDataFromFiles()
+    private val lifecycleLock = Any()
+    private val mainHandler by lazy { Handler(Looper.getMainLooper()) }
+
+    // 热重载可换类加载器，宿主内同一路径的工作线程须等上一代关库后才接触文件
+    private val storageWorker = Executors.newSingleThreadExecutor { run ->
+        Thread({ synchronized(reportIndexFile.path.intern()) { run.run() } }, "AppErrorTracker-reports").apply { isDaemon = true }
     }
+    private var isStarted = false
+    private var pendingCrashReports = 0
 
-    /** 将旧版异常记录数据目录迁移到新目录 - 新目录已存在时不处理 */
-    private fun migrateOldDataDirectory() {
-        val oldFolder = File(OLD_FOLDER_PATH)
-        if (oldFolder.isDirectory.not() || errorReportsDataFolder.exists()) return
-        runCatching {
-            errorReportsDataFolder.parentFile?.mkdirs()
-            if (oldFolder.renameTo(errorReportsDataFolder).not()) {
-                oldFolder.copyRecursively(errorReportsDataFolder)
-                oldFolder.deleteRecursively()
+    @Volatile
+    private var isReleased = false
+
+    @Volatile
+    private var status = ReportStorageResult.Status.BUSY
+
+    private var database: ReportIndexDatabase? = null
+    private var revision = UUID.randomUUID().toString()
+    private var isAppMetadataDirty = true
+    private val dao get() = checkNotNull(database).reports()
+
+    private val exportCancellationSignals = mutableMapOf<String, CancellationSignal>()
+    private val cancelledExportRequests = LinkedHashMap<String, Long>()
+
+    /** 当前是否允许接收异常 */
+    val isReady get() = currentStatus == ReportStorageResult.Status.READY
+
+    /** 当前宿主状态，不启动查询或等待磁盘 */
+    val currentStatus get() = if (isReleased) ReportStorageResult.Status.BUSY else status
+
+    /** 后台检查索引，只有完整索引才会启用异常记录 */
+    fun init(context: Context, onReady: () -> Unit) = synchronized(lifecycleLock) {
+        if (isStarted || isReleased) return@synchronized
+        isStarted = true
+        mainHandler.post { if (currentStatus == ReportStorageResult.Status.BUSY) FrameworkTool.Host.notifyAppErrorReportsChanged() }
+        storageWorker.execute {
+            runCatching {
+                check(errorReportsDataFolder.isDirectory || errorReportsDataFolder.mkdirs()) {
+                    "Cannot create directory $errorReportsDataFolder"
+                }
+                val migrated = migrateOldDataDirectory()
+                val fileCount = listReportFiles(errorReportsDataFolder).count()
+                checkActive()
+                openReportIndex(context, fileCount, migrated)
+                checkActive()
+                synchronized(lifecycleLock) publish@{
+                    if (isReleased) return@publish
+                    status = ReportStorageResult.Status.READY
+                    mainHandler.post {
+                        if (isReady) {
+                            runCatching(onReady).onFailure { YLog.error("Cannot start supplemental crash collection", it) }
+                            FrameworkTool.Host.notifyAppErrorReportsChanged()
+                        }
+                    }
+                }
+            }.onFailure {
+                if (!isReleased) failStorage(it)
+                else YLog.info("Cancelled report index initialization during module disposal")
             }
-            YLog.info("Migrated error reports from \"$OLD_FOLDER_PATH\" to \"$FOLDER_PATH\"")
-        }.onFailure { YLog.error("Can't migrate error reports from \"$OLD_FOLDER_PATH\" to \"$FOLDER_PATH\"", it) }
-    }
-
-    /** 初始化异常记录数据目录 */
-    private fun initializeDataDirectory() {
-        runCatching {
-            errorReportsDataFolder.also { if (it.exists().not() || it.isFile) it.apply { delete(); mkdirs() } }
-        }.onFailure {
-            YLog.error("Can't create directory \"$FOLDER_PATH\", there will be problems with the error reports function", it)
         }
     }
 
-    /**
-     * 获取旧版异常记录数据并自动转换到新版
-     * @return [ArrayList]<[AppErrorReportBean]> or null
-     */
-    private fun copyOldDataFromResolverString() = context?.let {
-        val keyName = "app_errors_data"
-        runCatching {
-            Settings.Secure.getString(it.contentResolver, keyName)
-                ?.toEntityOrNull<List<AppErrorReportBean>>()
-                ?.let { list -> CopyOnWriteArrayList(list) }
-                ?.onEach { e ->
-                    e.cpuAbi = it.appCpuAbiOf(e.packageName)
-                    e.versionName = it.appVersionNameOf(e.packageName).ifBlank { "unknown" }
-                    e.versionCode = it.appVersionCodeOf(e.packageName)
-                    e.toJsonOrNull()?.also { json -> File(errorReportsDataFolder.absolutePath, e.jsonFileName).writeText(json) }
-                }.let { result ->
-                    if (result != null) {
-                        Settings.Secure.putString(it.contentResolver, keyName, "")
-                        result
-                    } else null
+    /** 停止接收新任务，后台关闭旧实例的索引 */
+    fun release() {
+        val exports = synchronized(lifecycleLock) {
+            if (isReleased) return
+            isReleased = true
+            storageWorker.execute { runCatching(::closeReportIndex).onFailure { YLog.error("Cannot close report index", it) } }
+            storageWorker.shutdown()
+            cancelledExportRequests.clear()
+            exportCancellationSignals.values.toList().also { exportCancellationSignals.clear() }
+        }
+        exports.forEach(CancellationSignal::cancel)
+    }
+
+    /** 报告读写只在 Ready 时入队，Busy 不等待初始化 */
+    fun <T> request(action: () -> T, reply: (ReportStorageResult<T>) -> Unit) {
+        synchronized(lifecycleLock) {
+            if (isReady) {
+                storageWorker.execute {
+                    if (!isReady) reply(ReportStorageResult(unavailableStatus()))
+                    else runCatching(action).fold(
+                        onSuccess = { reply(ReportStorageResult(ReportStorageResult.Status.READY, it)) },
+                        onFailure = {
+                            if (!isReleased) YLog.error("Cannot handle error history request", it)
+                            reply(ReportStorageResult(unavailableStatus(ReportStorageResult.Status.FAILED)))
+                        }
+                    )
                 }
-        }.getOrNull()
+                return
+            }
+        }
+        reply(ReportStorageResult(unavailableStatus()))
     }
 
-    /**
-     * 从文件获取全部异常记录数据
-     * @return [ArrayList]<[AppErrorReportBean]>
-     */
-    private fun readAllDataFromFiles() = copyOldDataFromResolverString() ?: CopyOnWriteArrayList<AppErrorReportBean>().apply {
-        errorReportsDataFiles.takeIf { it.isNotEmpty() }?.forEach { it.readText().toEntityOrNull<AppErrorReportBean>()?.let { e -> add(e) } }
+    /** 仅接收就绪后送达的报告，不回放初始化期间的异常 */
+    fun record(bean: AppErrorReportBean, onRecorded: (AddResult?) -> Unit) = synchronized(lifecycleLock) {
+        if (!isReady || pendingCrashReports >= PENDING_CRASH_REPORT_LIMIT) return@synchronized false
+        pendingCrashReports++
+        storageWorker.execute {
+            val recorded = if (isReady) runCatching { add(bean) }.onFailure {
+                if (!isReleased) YLog.error("Cannot save error report", it)
+            }.getOrNull() else null
+            synchronized(lifecycleLock) { pendingCrashReports-- }
+            mainHandler.post { if (!isReleased) onRecorded(recorded) }
+        }
+        true
     }
 
-    /**
-     * 添加异常记录，关联同次异常的系统报告与日志补记
-     * @param bean [AppErrorReportBean] 实例
-     * @return [AddResult]
-     */
-    @Synchronized
-    fun add(bean: AppErrorReportBean): AddResult {
-        if (bean.crashLogTimestamp >= 0) allData.firstOrNull {
-            it.processUid == bean.processUid && it.pid == bean.pid &&
-                it.crashLogTimestamp == bean.crashLogTimestamp && it.crashLogThreadId == bean.crashLogThreadId
-        }?.let { return AddResult(it, isNew = false) }
-        val candidates = if (bean.processUid >= 0 && !bean.isNativeCrash) allData.indices.filter { index ->
-            val existing = allData[index]
-            val oppositeSource = if (bean.isSystemReported) !existing.isSystemReported
-            else existing.isSystemReported && existing.crashLogTimestamp < 0
-            oppositeSource && existing.processUid == bean.processUid && existing.pid == bean.pid &&
-                existing.userId == bean.userId && existing.packageName == bean.packageName &&
-                sameProcess(existing, bean) && sameStack(existing, bean)
-        } else emptyList()
-        // 系统报告没有原日志的线程 ID，多条相同堆栈无法确定是哪一次，不能任取一条合并
-        val index = candidates.singleOrNull() ?: -1
-        if (index >= 0) {
-            val previous = allData[index]
+    /** 按当前 PID 获取最近的报告 */
+    fun readLatestReport(pid: Int) =
+        dao.findLatestReportFileName(pid)?.let { readReportFile(File(errorReportsDataFolder, it)) } ?: AppErrorReportBean()
+
+    /** 按文件名读取完整报告，已删除的文件不会出现在结果中 */
+    fun readReportDetails(fileNames: List<String>) = fileNames.distinct().mapNotNullTo(arrayListOf()) {
+        if (reportFileNamePattern.matches(it) && dao.contains(it)) readReportFile(File(errorReportsDataFolder, it)) else null
+    }
+
+    /** 获取报告总数 */
+    fun countReports() = dao.count()
+
+    /** 过滤已删除的选择项，不读取堆栈 */
+    fun findExistingFileNames(fileNames: List<String>) =
+        fileNames.distinct().chunked(INDEX_BATCH_SIZE).flatMapTo(arrayListOf(), dao::existingNames)
+
+    /** 只删除仍在索引中的文件 */
+    fun remove(fileNames: List<String>) {
+        val existing = findExistingFileNames(fileNames)
+        if (existing.isEmpty()) return
+        updateReportFilesAndIndex({ existing.forEach(::deleteReportFile) }, { existing.chunked(INDEX_BATCH_SIZE).forEach(dao::remove) })
+    }
+
+    /** 仅在所选文件覆盖当前全部报告时清空历史 */
+    fun clearAll(expectedFileNamesDigest: String): Boolean {
+        fun names() = sequence {
+            var after = ""
+            while (true) {
+                val page = dao.readReportFileNames(after, INDEX_BATCH_SIZE)
+                yieldAll(page)
+                if (page.size < INDEX_BATCH_SIZE) break
+                after = page.last()
+            }
+        }
+        if (FrameworkTool.reportFileNamesDigest(names()) != expectedFileNamesDigest) return false
+        updateReportFilesAndIndex({ names().forEach(::deleteReportFile) }) {
+            dao.clear()
+            dao.clearAppMetadata()
+        }
+        isAppMetadataDirty = true
+        return true
+    }
+
+    /** 读取完整匹配范围中的一页，版本改变时不混用前后两次查询的数据 */
+    fun readHistoryPage(request: ReportHistoryBean.Request, appInfo: (String, Int) -> AppInfoBean): ReportHistoryBean.Page? {
+        if (request.revision != null && request.revision != revision) return null
+        val query = request.query
+        val name = query.filters.name.foldForSearch()
+        val type = query.appType()
+        if (name.isNotEmpty() || type != -1) refreshAppMetadata(appInfo)
+        val fingerprint = query.fingerprint
+        val allReports = dao.count()
+        val total = when {
+            query.grouped -> dao.countGroups(name, type, fingerprint)
+            name.isEmpty() && type == -1 && fingerprint == null -> allReports
+            else -> dao.countMatching(name, type, fingerprint)
+        }
+        val anchorReport = if (query.grouped) request.anchorFingerprint?.let { dao.findLatestMatching(name, type, it) }
+        else request.anchorFile?.let { dao.findMatching(name, type, fingerprint, it) }
+            ?: request.anchorFingerprint?.let { dao.findLatestMatching(name, type, it) }
+        val anchor = anchorReport?.summary?.let {
+            if (query.grouped) dao.findGroupPosition(name, type, fingerprint, it.timestamp, it.fileName)
+            else dao.findReportPosition(name, type, fingerprint, it.timestamp, it.fileName)
+        } ?: -1
+        val offset = if (anchor >= 0) (anchor - ReportHistoryBean.PAGE_SIZE / 4).coerceAtLeast(0) else request.offset.coerceIn(0, total)
+        val limit = request.limit.coerceIn(1, ReportHistoryBean.PAGE_SIZE)
+        val labels = hashMapOf<Pair<String, Int>, String>()
+        fun label(report: AppErrorReportBean.SummaryBean) = labels.getOrPut(report.packageName to report.userId) {
+            appInfo(report.packageName, report.userId).name
+        }
+        val rows = if (query.grouped) dao.readGroupPage(name, type, fingerprint, limit, offset).mapTo(arrayListOf()) {
+            ReportHistoryBean.Row(
+                report = it.report,
+                memberCount = it.memberCount,
+                firstVersion = versionLabel(it.firstVersionName, it.firstVersionCode),
+                lastVersion = versionLabel(it.lastVersionName, it.lastVersionCode),
+                appName = label(it.report)
+            )
+        } else dao.readReportPage(name, type, fingerprint, limit, offset).mapTo(arrayListOf()) {
+            ReportHistoryBean.Row(it.summary, appName = label(it.summary))
+        }
+        return ReportHistoryBean.Page(rows, total, allReports, offset, revision, anchorPosition = anchor)
+    }
+
+    /** 读取选择范围，分页只返回文件名和所需指纹 */
+    fun readSelectionScope(request: ReportHistoryBean.ScopeRequest, appInfo: (String, Int) -> AppInfoBean): ReportHistoryBean.Scope? {
+        if (request.revision != null && request.revision != revision) return null
+        val query = request.query
+        val name = query.filters.name.foldForSearch()
+        val type = query.appType()
+        if (name.isNotEmpty() || type != -1) refreshAppMetadata(appInfo)
+        val keys = dao.readSelectionKeys(name, type, query.fingerprint, query.grouped, ReportHistoryBean.SELECTION_PAGE_SIZE + 1, request.after)
+        val page = keys.take(ReportHistoryBean.SELECTION_PAGE_SIZE)
+        return ReportHistoryBean.Scope(page, revision, if (keys.size > ReportHistoryBean.SELECTION_PAGE_SIZE) page.last().fileName else null)
+    }
+
+    /** 失效应用筛选元数据，下一次查询从系统刷新 */
+    fun invalidateAppMetadata() = synchronized(lifecycleLock) {
+        if (isReady) storageWorker.execute {
+            isAppMetadataDirty = true
+            notifyReportsChanged()
+        }
+    }
+
+    /** 按请求 ID 查询一批导出文件，可取消排队及正在运行的 SQLite 读取 */
+    fun readReportsForExport(id: String, names: List<String>, reply: (ReportStorageResult<List<AppErrorReportBean>>) -> Unit) {
+        val signal = synchronized(lifecycleLock) {
+            if (forgetCancelledExport(id)) return
+            if (!isReady) null
+            else CancellationSignal().also { token ->
+                exportCancellationSignals[id] = token
+                storageWorker.execute {
+                    val result = if (token.isCanceled || !isReady) ReportStorageResult(unavailableStatus())
+                    else runCatching { ReportStorageResult(ReportStorageResult.Status.READY, readExportBatch(names, token)) }.getOrElse {
+                        if (!token.isCanceled && !isReleased) YLog.error("Cannot read export reports", it)
+                        ReportStorageResult(unavailableStatus(ReportStorageResult.Status.FAILED))
+                    }
+                    val deliver = synchronized(lifecycleLock) {
+                        exportCancellationSignals.remove(id) === token && !token.isCanceled && !isReleased
+                    }
+                    if (deliver) reply(result)
+                }
+            }
+        }
+        if (signal == null) reply(ReportStorageResult(unavailableStatus()))
+    }
+
+    /** 中止指定的导出查询，不影响其他历史读写 */
+    fun cancelExport(id: String) {
+        val signal = synchronized(lifecycleLock) {
+            if (isReleased) return
+            exportCancellationSignals.remove(id) ?: run {
+                // 两条广播可能反序抵达，只短暂保留尚未注册的取消请求
+                forgetCancelledExport(id)
+                if (cancelledExportRequests.size >= 128) cancelledExportRequests.remove(cancelledExportRequests.keys.first())
+                cancelledExportRequests[id] = SystemClock.elapsedRealtime()
+                null
+            }
+        }
+        signal?.cancel()
+    }
+
+    private fun unavailableStatus(default: ReportStorageResult.Status = ReportStorageResult.Status.BUSY) = when {
+        isReleased -> ReportStorageResult.Status.BUSY
+        status == ReportStorageResult.Status.FAILED -> ReportStorageResult.Status.FAILED
+        else -> default
+    }
+
+    private fun checkActive() = check(!isReleased) { "Report storage was released" }
+
+    private fun listReportFiles(directory: File) = checkNotNull(directory.list()) { "Cannot list reports in $directory" }.asSequence()
+        .filter(reportFileNamePattern::matches).map { File(directory, it) }.filter(File::isFile)
+
+    private fun readReportFile(file: File): AppErrorReportBean = checkNotNull(file.readText().toEntity<AppErrorReportBean>()) {
+        "Empty error report: $file"
+    }.also { check(it.jsonFileName == file.name) { "Error report ID does not match its filename: $file" } }
+
+    private fun migrateOldDataDirectory(): Boolean {
+        if (!legacyReportsFolder.exists()) return false
+        var migrated = false
+        check(legacyReportsFolder.isDirectory) { "Cannot open legacy error report directory $legacyReportsFolder" }
+        listReportFiles(legacyReportsFolder).forEach { source ->
+            checkActive()
+            val report = readReportFile(source)
+            var target = File(errorReportsDataFolder, report.jsonFileName)
+            // 将同名但不同的报告分别保留，搬迁中断重试时复用已写入的副本
+            while (target.exists() && readReportFile(target) != report) {
+                checkActive()
+                report.timestamp++
+                target = File(errorReportsDataFolder, report.jsonFileName)
+            }
+            if (!target.exists()) saveReportFile(report)
+            check(readReportFile(target) == report) { "Cannot verify migrated report $target" }
+            syncDirectory(errorReportsDataFolder)
+            check(source.delete()) { "Cannot remove migrated report $source" }
+            migrated = true
+        }
+        syncDirectory(legacyReportsFolder)
+        // 未识别的文件留在原目录
+        if (legacyReportsFolder.list()?.isEmpty() == true) check(legacyReportsFolder.delete()) { "Cannot remove empty legacy report directory" }
+        return migrated
+    }
+
+    private fun buildReportIndex(context: Context): ReportIndexDatabase {
+        // FrameworkSQLiteOpenHelper 需要锁文件目录，system_server 没有应用私有缓存目录
+        val hostContext = object : ContextWrapper(context) {
+            override fun getCacheDir() = reportStorageFolder
+        }
+        return Room.databaseBuilder<ReportIndexDatabase>(hostContext, reportIndexFile.path)
+            .setJournalMode(RoomDatabase.JournalMode.TRUNCATE)
+            .fallbackToDestructiveMigration(true)
+            .build()
+    }
+
+    private fun openReportIndex(context: Context, fileCount: Int, migrated: Boolean) {
+        if (!migrated && reportIndexFile.isFile) {
+            database = buildReportIndex(context)
+            val usable = runCatching { dao.isComplete() == true && dao.count() == fileCount }.getOrElse {
+                if (it !is SQLiteDatabaseCorruptException) throw it
+                false
+            }
+            if (usable) return
+            YLog.info("Discarding an incomplete or mismatched report index")
+            closeReportIndex()
+        }
+        checkActive()
+        SQLiteDatabase.deleteDatabase(reportIndexFile)
+        check(listOf("", "-journal", "-wal", "-shm").none { File(reportIndexFile.path + it).exists() }) {
+            "Cannot discard incomplete report index"
+        }
+        database = buildReportIndex(context)
+        YLog.info("Rebuilding report index from $fileCount report files")
+        listReportFiles(errorReportsDataFolder).chunked(INDEX_BATCH_SIZE).forEach { files ->
+            checkActive()
+            dao.putReports(files.map { ReportIndexRow.fromReport(readReportFile(it)) })
+        }
+        checkActive()
+        check(dao.count() == fileCount) { "Report files changed while the index was being built" }
+        dao.setCompletion(ReportIndexDatabase.Completion(complete = true))
+        YLog.info("Built report index for $fileCount reports")
+    }
+
+    private fun closeReportIndex() {
+        database?.close()
+        database = null
+    }
+
+    private fun failStorage(error: Throwable) {
+        status = ReportStorageResult.Status.FAILED
+        YLog.error("Error report storage is unavailable", error)
+        FrameworkTool.Host.notifyAppErrorReportsChanged()
+    }
+
+    private fun saveReportFile(bean: AppErrorReportBean) {
+        val target = File(errorReportsDataFolder, bean.jsonFileName)
+        check(reportFileNamePattern.matches(bean.jsonFileName)) { "Invalid error report filename" }
+        val temporary = File(errorReportsDataFolder, ".report.tmp")
+        FileOutputStream(temporary).use {
+            it.write(bean.toJson().encodeToByteArray())
+            it.fd.sync()
+        }
+        Os.rename(temporary.path, target.path)
+    }
+
+    private fun syncDirectory(directory: File) {
+        val fd = Os.open(directory.path, OsConstants.O_RDONLY, 0)
+        try {
+            Os.fsync(fd)
+        } finally {
+            Os.close(fd)
+        }
+    }
+
+    private fun updateReportFilesAndIndex(files: () -> Unit, index: () -> Unit) {
+        // JSON 和 SQLite 无法一起提交，改动原件前先持久化未完成标记
+        checkActive()
+        runCatching {
+            dao.setCompletion(ReportIndexDatabase.Completion(complete = false))
+            files()
+            syncDirectory(errorReportsDataFolder)
+            checkNotNull(database).runInTransaction(Callable {
+                index()
+                dao.setCompletion(ReportIndexDatabase.Completion(complete = true))
+            })
+        }.onFailure { if (!isReleased) failStorage(it) }.getOrThrow()
+        notifyReportsChanged()
+    }
+
+    private fun notifyReportsChanged() {
+        revision = UUID.randomUUID().toString()
+        if (!isReleased) FrameworkTool.Host.notifyAppErrorReportsChanged()
+    }
+
+    private fun add(bean: AppErrorReportBean): AddResult {
+        if (bean.crashLogTimestamp >= 0)
+            dao.findLogReportFileName(bean.processUid, bean.pid, bean.crashLogTimestamp, bean.crashLogThreadId)
+                ?.let { return AddResult(readReportFile(File(errorReportsDataFolder, it)), isNew = false) }
+        val previous = if (bean.processUid >= 0 && !bean.isNativeCrash) findMatchingReport(bean) else null
+        if (previous != null) {
             val merged = if (bean.isSystemReported) bean.copy(
                 stackTrace = previous.stackTrace,
                 timestamp = previous.timestamp,
@@ -174,23 +473,38 @@ object AppErrorRecordData {
                 processStartId = previous.processStartId.ifBlank { bean.processStartId },
                 processName = previous.processName.ifBlank { bean.processName }
             )
-            allData[index] = merged
-            save(merged)
-            FrameworkTool.Host.notifyAppErrorReportsChanged()
+            updateReportFilesAndIndex({ saveReportFile(merged) }, { dao.putReports(listOf(ReportIndexRow.fromReport(merged))) })
             return AddResult(merged, isNew = false)
         }
         // 同一进程可能在同一毫秒内有多个线程逃逸，文件名不能相互覆盖
-        while (allData.any { it.jsonFileName == bean.jsonFileName }) bean.timestamp++
-        allData.add(0, bean)
-        save(bean)
-        FrameworkTool.Host.notifyAppErrorReportsChanged()
+        while (File(errorReportsDataFolder, bean.jsonFileName).exists()) bean.timestamp++
+        updateReportFilesAndIndex({ saveReportFile(bean) }, {
+            dao.putReports(listOf(ReportIndexRow.fromReport(bean)))
+            isAppMetadataDirty = true
+        })
         return AddResult(bean, isNew = true)
     }
 
-    private fun sameProcess(first: AppErrorReportBean, second: AppErrorReportBean) =
-        if (first.processStartId.isNotBlank() && second.processStartId.isNotBlank()) first.processStartId == second.processStartId
-        // 日志到达时进程可能已经退出，无法再读取 /proc；只关联紧邻系统报告的日志
-        else abs(first.timestamp - second.timestamp) <= 5000
+    private fun findMatchingReport(bean: AppErrorReportBean): AppErrorReportBean? {
+        var match: AppErrorReportBean? = null
+        var offset = 0
+        while (true) {
+            val candidates = dao.mergeCandidates(
+                bean.processUid, bean.pid, bean.userId, bean.packageName, bean.isSystemReported, bean.processStartId,
+                bean.timestamp - 5000, bean.timestamp + 5000, INDEX_BATCH_SIZE, offset
+            )
+            for (name in candidates) {
+                val candidate = readReportFile(File(errorReportsDataFolder, name))
+                if (!sameStack(candidate, bean)) continue
+                // 多条相同堆栈无法确定是哪一次异常，不能任取一条合并
+                if (match != null) return null
+                match = candidate
+            }
+            if (candidates.size < INDEX_BATCH_SIZE) break
+            offset += candidates.size
+        }
+        return match
+    }
 
     private fun sameStack(first: AppErrorReportBean, second: AppErrorReportBean): Boolean {
         val system = (if (first.isSystemReported) first.stackTrace else second.stackTrace).trimEnd()
@@ -202,33 +516,68 @@ object AppErrorRecordData {
             log.startsWith(system.substring(0, truncation.range.first)) && log.endsWith(system.substring(truncation.range.last + 1))
     }
 
-    private fun save(bean: AppErrorReportBean) {
-        bean.toJsonOrNull()?.runCatching { File(errorReportsDataFolder.absolutePath, bean.jsonFileName).writeText(this) }
-            ?.onFailure { YLog.error("Cannot save error report ${bean.jsonFileName}", it) }
+    private fun deleteReportFile(name: String) {
+        checkActive()
+        val file = File(errorReportsDataFolder, name)
+        check(file.delete() || !file.exists()) { "Cannot delete error report $name" }
     }
 
-    /**
-     * 移除指定的异常记录数据
-     * @param fileNames 要移除的异常记录数据文件名 - [AppErrorReportBean.jsonFileName]
-     */
-    @Synchronized
-    fun remove(fileNames: Collection<String>) {
-        val isChanged = allData.removeAll { it.jsonFileName in fileNames }
-        fileNames.forEach { runCatching { File(errorReportsDataFolder.absolutePath, it).delete() } }
-        if (isChanged) FrameworkTool.Host.notifyAppErrorReportsChanged()
+    private fun ReportHistoryBean.appType() = when (filters.type) {
+        AppFiltersType.ALL -> -1
+        AppFiltersType.USER -> 0
+        AppFiltersType.SYSTEM -> 1
     }
 
-    /**
-     * 校验当前报告范围后清空历史
-     * @param expectedFileNamesDigest 已选报告文件名的摘要
-     */
-    @Synchronized
-    fun clearAll(expectedFileNamesDigest: String): Boolean {
-        if (FrameworkTool.reportFileNamesDigest(allData.map { it.jsonFileName }) != expectedFileNamesDigest) return false
-        allData.clear()
-        runCatching { errorReportsDataFolder.deleteRecursively() }
-        initializeDataDirectory()
-        FrameworkTool.Host.notifyAppErrorReportsChanged()
-        return true
+    private fun refreshAppMetadata(appInfo: (String, Int) -> AppInfoBean) {
+        if (!isAppMetadataDirty) return
+        var lastPackageName = ""
+        var lastUserId = Int.MIN_VALUE
+        while (true) {
+            checkActive()
+            val keys = dao.readAppKeys(lastPackageName, lastUserId, INDEX_BATCH_SIZE)
+            dao.putAppMetadata(keys.map { (name, userId) ->
+                val info = appInfo(name, userId)
+                ReportIndexDatabase.AppMetadata(name, userId, name.foldForSearch(), info.name.foldForSearch(), info.isSystemApp)
+            })
+            if (keys.size < INDEX_BATCH_SIZE) break
+            val last = keys.last()
+            lastPackageName = last.packageName
+            lastUserId = last.userId
+        }
+        isAppMetadataDirty = false
+    }
+
+    private fun String.foldForSearch() = map { it.uppercaseChar().lowercaseChar() }.joinToString("")
+
+    private fun versionLabel(name: String, code: Long) = if (name.isBlank()) "unknown" else "$name ($code)"
+
+    private fun forgetCancelledExport(id: String): Boolean {
+        val now = SystemClock.elapsedRealtime()
+        cancelledExportRequests.values.removeAll { now - it > 30_000 }
+        return cancelledExportRequests.remove(id) != null
+    }
+
+    private fun readExportBatch(names: List<String>, signal: CancellationSignal): List<AppErrorReportBean> {
+        require(names.size <= ReportHistoryBean.EXPORT_BATCH_SIZE) { "Too many reports in one export batch" }
+        val validNames = names.distinct().filter(reportFileNamePattern::matches)
+        if (validNames.isEmpty()) return emptyList()
+        signal.throwIfCanceled()
+        // Room 生成的 DAO 不接收取消信号，通过 Room 的查询接口传给原生 SQLite
+        val query = SupportSQLiteQueryBuilder.builder(ReportIndexSchema.REPORTS_TABLE)
+            .columns(arrayOf(ReportIndexSchema.FILE_NAME))
+            .selection("${ReportIndexSchema.FILE_NAME} IN (${validNames.joinToString { "?" }})", validNames.toTypedArray())
+            .create()
+        val existing = checkNotNull(database).query(query, signal).use { cursor ->
+            buildSet {
+                while (cursor.moveToNext()) {
+                    signal.throwIfCanceled()
+                    add(cursor.getString(0))
+                }
+            }
+        }
+        return validNames.mapNotNull { name ->
+            signal.throwIfCanceled()
+            if (name in existing) readReportFile(File(errorReportsDataFolder, name)).also { signal.throwIfCanceled() } else null
+        }
     }
 }

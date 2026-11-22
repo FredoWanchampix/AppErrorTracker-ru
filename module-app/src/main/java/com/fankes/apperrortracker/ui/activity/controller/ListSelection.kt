@@ -54,9 +54,17 @@ class ListSelection<K : Any, E : Any>(private val keyOf: (E) -> K) {
         if (selected.remove(key) == null) selected[key] = item
     }
 
+    /** 查询指定条目是否已选中 */
+    fun contains(item: E) = keyOf(item) in selected
+
+    /** 选中条目或更新其快照，不影响其他选择 */
+    fun select(item: E) {
+        selected[keyOf(item)] = item
+    }
+
     /** 更新选择框及条目的选中状态 */
     fun bind(row: View, button: CompoundButton, item: E) {
-        val isSelected = isActive && keyOf(item) in selected
+        val isSelected = isActive && contains(item)
         button.isVisible = isActive
         button.isChecked = isSelected
         row.isSelected = isSelected
@@ -71,15 +79,20 @@ class ListSelection<K : Any, E : Any>(private val keyOf: (E) -> K) {
     }
 
     /** 显示多选菜单，全选和反选作用于当前列表 */
-    fun showMenu(anchor: View, listItems: () -> List<E>, onChanged: () -> Unit) {
+    fun showMenu(anchor: View, listItems: () -> List<E>, onChanged: () -> Unit) = showMenu(anchor) { action ->
+        when (action) {
+            R.string.select_all -> selected.putAll(listItems().associateBy(keyOf))
+            R.string.deselect_all -> clear()
+            R.string.invert_selection -> listItems().forEach(::toggle)
+        }
+        onChanged()
+    }
+
+    /** 显示同一组多选菜单，由调用方处理操作范围 */
+    fun showMenu(anchor: View, onAction: (Int) -> Unit) {
         val items = listOf(R.string.select_all, R.string.deselect_all, R.string.invert_selection).map { it to it }
-        AppPopupMenu(anchor.context, items) { action ->
-            when (action) {
-                R.string.select_all -> selected.putAll(listItems().associateBy(keyOf))
-                R.string.deselect_all -> clear()
-                R.string.invert_selection -> listItems().forEach(::toggle)
-            }
-            onChanged()
+        AppPopupMenu(anchor.context, items) {
+            onAction(it)
             true
         }.show(anchor, verticalOffsetDp = 16)
     }

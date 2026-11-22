@@ -36,6 +36,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.viewpager2.widget.ViewPager2
 import com.fankes.apperrortracker.R
+import com.fankes.apperrortracker.bean.ReportStorageResult
 import com.fankes.apperrortracker.const.ModuleVersion
 import com.fankes.apperrortracker.data.AppErrorConfigData
 import com.fankes.apperrortracker.data.ConfigData
@@ -54,6 +55,7 @@ import com.fankes.apperrortracker.utils.factory.isLauncherIconShowing
 import com.fankes.apperrortracker.utils.factory.navigate
 import com.fankes.apperrortracker.utils.factory.openBrowser
 import com.fankes.apperrortracker.utils.factory.showDialog
+import com.fankes.apperrortracker.utils.factory.storageStatusMessageRes
 import com.fankes.apperrortracker.utils.factory.toast
 import com.fankes.apperrortracker.utils.tool.FrameworkTool
 import com.fankes.apperrortracker.utils.tool.GithubReleaseTool
@@ -102,6 +104,9 @@ class MainActivity : BaseActivity<ActivityMainBinding>() {
     private val configBinding by lazy { PageConfigBinding.inflate(layoutInflater, binding.mainViewPager, false) }
     private val aboutBinding by lazy { PageAboutBinding.inflate(layoutInflater, binding.mainViewPager, false) }
 
+    private var historyStatus: ReportStorageResult.Status? = null
+    private var historyCountRequestId = 0
+
     override val showSplashScreen = true
 
     override fun onCreate() {
@@ -115,6 +120,11 @@ class MainActivity : BaseActivity<ActivityMainBinding>() {
                 }
             }
         }
+        launch {
+            repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                FrameworkTool.appErrorReportsVersion.collect { if (isModuleValied) refreshHistoryCount() }
+            }
+        }
         if (YukiHook.Status.runtime == YukiHookRuntime.LIBXPOSED) {
             var unavailableJob: Job? = null
             YukiHook.Status.observeFrameworkService(lifecycle) { available ->
@@ -124,6 +134,12 @@ class MainActivity : BaseActivity<ActivityMainBinding>() {
                 else unavailableJob = runDelayed(500) { onCreate(available = false) }
             }
         } else onCreate(available = true)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        refreshTemplateSummary()
+        checkModuleStatus()
     }
 
     private fun onCreate(available: Boolean) {
@@ -252,8 +268,12 @@ class MainActivity : BaseActivity<ActivityMainBinding>() {
             }
         }
         // 功能管理按钮点击事件
-        homeBinding.viewErrorReportListItem.setOnClickListener { whenActivated { navigate<ErrorReportListActivity>() } }
-        homeBinding.viewMutedErrorAppsItem.setOnClickListener { whenActivated { navigate<MutedAppsActivity>() } }
+        homeBinding.viewErrorReportListItem.setOnClickListener {
+            whenActivated { if (historyStatus != ReportStorageResult.Status.BUSY) navigate<ErrorReportListActivity>() }
+        }
+        homeBinding.viewMutedErrorAppsItem.setOnClickListener {
+            whenActivated { if (historyStatus != ReportStorageResult.Status.BUSY) navigate<MutedAppsActivity>() }
+        }
         // 管理应用配置模板按钮点击事件
         homeBinding.viewAppsConfigTemplateItem.setOnClickListener { whenActivated { navigate<ConfigureActivity>() } }
         // 调试日志按钮点击事件
@@ -277,7 +297,9 @@ class MainActivity : BaseActivity<ActivityMainBinding>() {
         aboutBinding.linkTelegramGroup.setOnClickListener { openBrowser(url = TELEGRAM_GROUP_URL) }
         aboutBinding.linkQqGroup.setOnClickListener { openBrowser(url = QQ_GROUP_URL) }
         aboutBinding.linkQqChannel.setOnClickListener { openBrowser(url = QQ_CHANNEL_URL) }
-        aboutBinding.linkFollowMe.setOnClickListener { openBrowser(url = COOLAPK_PROFILE_URL, packageName = COOLAPK_PACKAGE_NAME, name = getString(R.string.app_coolapk)) }
+        aboutBinding.linkFollowMe.setOnClickListener {
+            openBrowser(url = COOLAPK_PROFILE_URL, packageName = COOLAPK_PACKAGE_NAME, name = getString(R.string.app_coolapk))
+        }
         aboutBinding.linkSupportMe.setOnClickListener { openBrowser(url = AFDIAN_URL) }
         aboutBinding.linkBetterandroid.setOnClickListener { openBrowser(url = BETTERANDROID_URL) }
         aboutBinding.linkYukihook.setOnClickListener { openBrowser(url = YUKIHOOK_URL) }
@@ -351,21 +373,41 @@ class MainActivity : BaseActivity<ActivityMainBinding>() {
     /** 刷新主页入口卡片上的数量，模块未完全激活时无法获取，显示未激活 */
     private fun refreshEntryCounts() {
         if (isModuleValied.not()) {
+            historyStatus = null
             homeBinding.errorsRecordCountText.text = getString(R.string.module_not_activated)
             homeBinding.mutedErrorAppsCountText.text = getString(R.string.module_not_activated)
             return
         }
-        FrameworkTool.fetchAppErrorCount(context = this) {
-            if (isDestroyed || it == null) return@fetchAppErrorCount
-            homeBinding.errorsRecordCountText.text = resources.getQuantityString(R.plurals.main_entry_record_count, it, it)
+        refreshHistoryCount()
+    }
+
+    private fun refreshHistoryCount() {
+        val requestId = ++historyCountRequestId
+        FrameworkTool.fetchAppErrorCount(context = this) { result ->
+            if (isDestroyed || !isModuleValied || requestId != historyCountRequestId) return@fetchAppErrorCount
+            historyStatus = result.status
+            val count = result.value
+            homeBinding.errorsRecordCountText.text = when {
+                count != null -> resources.getQuantityString(R.plurals.main_entry_record_count, count, count)
+                result.status == ReportStorageResult.Status.BUSY -> getString(R.string.history_optimizing)
+                else -> getString(result.status.storageStatusMessageRes())
+            }
+            if (result.status == ReportStorageResult.Status.BUSY)
+                homeBinding.mutedErrorAppsCountText.text = getString(R.string.history_optimizing)
+            else refreshMutedAppsCount()
         }
-        refreshMutedAppsCount()
     }
 
     private fun refreshMutedAppsCount() {
-        FrameworkTool.fetchMutedErrorAppsCount(context = this) {
-            if (isDestroyed || !isModuleValied || it == null) return@fetchMutedErrorAppsCount
-            homeBinding.mutedErrorAppsCountText.text = resources.getQuantityString(R.plurals.main_entry_muted_count, it, it)
+        if (historyStatus == ReportStorageResult.Status.BUSY) return
+        FrameworkTool.fetchMutedErrorAppsCount(context = this) { result ->
+            if (isDestroyed || !isModuleValied || historyStatus == ReportStorageResult.Status.BUSY) return@fetchMutedErrorAppsCount
+            val count = result.value
+            homeBinding.mutedErrorAppsCountText.text = when {
+                count != null -> resources.getQuantityString(R.plurals.main_entry_muted_count, count, count)
+                result.status == ReportStorageResult.Status.BUSY -> getString(R.string.history_optimizing)
+                else -> getString(result.status.storageStatusMessageRes())
+            }
         }
     }
 
@@ -379,12 +421,7 @@ class MainActivity : BaseActivity<ActivityMainBinding>() {
         }
         val count = AppErrorConfigData.customizedAppsCount
         homeBinding.appsConfigTemplateSummaryText.text =
-            if (count == 0) getString(type) else resources.getQuantityString(R.plurals.main_entry_template_summary, count, getString(type), count)
-    }
-
-    override fun onResume() {
-        super.onResume()
-        refreshTemplateSummary()
-        checkModuleStatus()
+            if (count == 0) getString(type)
+            else resources.getQuantityString(R.plurals.main_entry_template_summary, count, getString(type), count)
     }
 }

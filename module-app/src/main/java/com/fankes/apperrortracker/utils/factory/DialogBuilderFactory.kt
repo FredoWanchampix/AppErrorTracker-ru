@@ -27,24 +27,17 @@ import android.app.Dialog
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
-import android.view.Gravity
 import android.view.View
-import android.view.ViewGroup
 import android.view.WindowManager
-import android.widget.LinearLayout
-import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
 import androidx.core.os.postDelayed
 import androidx.viewbinding.ViewBinding
 import com.fankes.apperrortracker.R
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
-import com.google.android.material.progressindicator.CircularProgressIndicator
 import com.google.android.material.shape.MaterialShapeDrawable
 import com.highcapable.betterandroid.ui.extension.binding.ViewBinding
-import com.highcapable.betterandroid.ui.extension.component.base.getColorCompat
 import com.highcapable.betterandroid.ui.extension.component.base.toPx
 import com.highcapable.betterandroid.ui.extension.view.layoutInflater
-import com.highcapable.betterandroid.ui.extension.view.textColor
 import com.highcapable.kavaref.extension.classOf
 import com.highcapable.yukihookapi.YukiHook
 
@@ -148,29 +141,6 @@ class DialogBuilder<VB : ViewBinding>(
             instance?.setMessage(value)
         }
 
-    /** 设置进度条对话框消息内容 */
-    var progressContent
-        get() = ""
-        set(value) {
-            if (customLayoutView == null)
-                customLayoutView = LinearLayout(context).apply {
-                    orientation = LinearLayout.HORIZONTAL
-                    gravity = Gravity.CENTER or Gravity.START
-                    addView(CircularProgressIndicator(context).apply {
-                        isIndeterminate = true
-                        trackCornerRadius = 10.toPx(context)
-                    })
-                    addView(View(context).apply { layoutParams = ViewGroup.LayoutParams(20.toPx(context), 5) })
-                    addView(TextView(context).apply {
-                        tag = "progressContent"
-                        text = value
-                        textColor = context.getColorCompat(R.color.colorTextDark)
-                    })
-                    setPadding(20.toPx(context), 20.toPx(context), 20.toPx(context), 20.toPx(context))
-                }
-            else customLayoutView?.findViewWithTag<TextView>("progressContent")?.text = value
-        }
-
     /**
      * 设置对话框确定按钮
      * @param text 按钮文本内容
@@ -208,6 +178,9 @@ class DialogBuilder<VB : ViewBinding>(
 
     /** 取消对话框 */
     fun cancel() = dialogInstance?.cancel()
+
+    /** 关闭对话框，不触发取消回调 */
+    fun dismiss() = dialogInstance?.dismiss()
 
     /** 显示对话框 */
     fun show() {

@@ -41,12 +41,18 @@ import kotlin.math.roundToInt
  * @param thumbDrawableRes 滑块资源
  * @param trackDrawableRes 轨道资源
  * @param onDraggingChanged 滑块按下、松开或取消拖动时回调
+ * @param totalItems 分页列表的完整条数，默认使用适配器条数
+ * @param firstLoadedPosition 已加载窗口在完整列表中的起点
+ * @param scrollToItem 分页列表的全局定位回调
  */
 class VerticalFastScroller(
     private val recyclerView: RecyclerView,
     @DrawableRes thumbDrawableRes: Int,
     @DrawableRes trackDrawableRes: Int,
-    private val onDraggingChanged: (Boolean) -> Unit = {}
+    private val onDraggingChanged: (Boolean) -> Unit = {},
+    private val totalItems: (() -> Int)? = null,
+    private val firstLoadedPosition: () -> Int = { 0 },
+    private val scrollToItem: ((Int) -> Unit)? = null
 ) : RecyclerView.ItemDecoration(), RecyclerView.OnItemTouchListener {
 
     private companion object {
@@ -143,7 +149,10 @@ class VerticalFastScroller(
 
     private fun updateScrollPosition() {
         val visibleLength = recyclerView.height
-        val contentLength = recyclerView.computeVerticalScrollRange()
+        val range = recyclerView.computeVerticalScrollRange()
+        val loaded = recyclerView.adapter?.itemCount ?: 0
+        val rowHeight = if (loaded > 0) range.toDouble() / loaded else 0.0
+        val contentLength = totalItems?.let { (rowHeight * it()).toInt() } ?: range
         val scrollableLength = contentLength - visibleLength
         needsScrollbar = visibleLength > 0 && scrollableLength > 0
         if (!needsScrollbar) return
@@ -154,7 +163,8 @@ class VerticalFastScroller(
         thumbHeight = max(minimumThumbHeight, proportionalHeight).coerceAtMost(visibleLength)
 
         val thumbTravel = visibleLength - thumbHeight
-        val scrollOffset = recyclerView.computeVerticalScrollOffset().coerceIn(0, scrollableLength)
+        val loadedOffset = (rowHeight * firstLoadedPosition()).toInt()
+        val scrollOffset = (recyclerView.computeVerticalScrollOffset().toLong() + loadedOffset).coerceIn(0, scrollableLength.toLong())
         if (!isDragging) thumbCenterY = thumbHeight / 2 + (
             thumbTravel.toLong() * scrollOffset / scrollableLength
         ).toInt()
@@ -199,7 +209,7 @@ class VerticalFastScroller(
         if (thumbTravel <= 0) return
 
         val targetCenter = y.coerceIn(thumbHeight / 2f, recyclerView.height - thumbHeight / 2f)
-        val itemCount = recyclerView.adapter?.itemCount ?: return
+        val itemCount = totalItems?.invoke() ?: recyclerView.adapter?.itemCount ?: return
         if (itemCount <= 0) return
 
         thumbCenterY = targetCenter.roundToInt()
@@ -210,6 +220,7 @@ class VerticalFastScroller(
         if (targetPosition == lastTargetPosition) return
 
         lastTargetPosition = targetPosition
+        scrollToItem?.let { return it(targetPosition) }
         val layoutManager = recyclerView.layoutManager
         if (layoutManager is LinearLayoutManager)
             layoutManager.scrollToPositionWithOffset(targetPosition, 0)

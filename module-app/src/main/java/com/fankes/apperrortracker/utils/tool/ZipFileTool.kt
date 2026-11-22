@@ -29,7 +29,6 @@ import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.io.IOException
-import java.io.InputStream
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
@@ -45,20 +44,15 @@ object ZipFileTool {
      * 压缩整个文件夹中的所有文件 - 生成指定名称的 Zip 压缩包
      * @param filePath 文件所在目录
      * @param zipPath 压缩后 Zip 文件名称
-     * @param isDirFlag Zip 文件中第一层是否包含一级目录 - true 包含 false没有
+     * @param isDirFlag Zip 文件中第一层是否包含一级目录 - true 包含 false 没有
+     * @param checkActive 在读取每个条目前检查导出是否仍在运行
      */
-    fun zipMultiFile(filePath: String, zipPath: String, isDirFlag: Boolean = false) {
-        runCatching {
-            val file = File(filePath)
-            val zipFile = File(zipPath)
-            val zipOut = ZipOutputStream(FileOutputStream(zipFile))
-            if (file.isDirectory) {
-                val files = file.listFiles() ?: emptyArray()
-                for (fileSec in files)
-                    if (isDirFlag) recursionZip(zipOut, fileSec, file.name + File.separator)
-                    else recursionZip(zipOut, fileSec, "")
-            }
-            zipOut.close()
+    fun zipMultiFile(filePath: String, zipPath: String, isDirFlag: Boolean = false, checkActive: () -> Unit = {}) {
+        val directory = File(filePath)
+        val files = checkNotNull(directory.listFiles()) { "Cannot read export directory $filePath" }
+        ZipOutputStream(FileOutputStream(zipPath).buffered()).use { output ->
+            val entryPath = if (isDirFlag) directory.name + File.separator else ""
+            files.forEach { zipEntry(output, it, entryPath, checkActive) }
         }
     }
 
@@ -70,6 +64,19 @@ object ZipFileTool {
     fun unZipFile(unZipPath: String, zipPath: String) {
         runCatching {
             unZipFileByInput(unZipPath, FileInputStream(zipPath))
+        }
+    }
+
+    /** @base code */
+    private fun zipEntry(output: ZipOutputStream, file: File, entryPath: String, checkActive: () -> Unit) {
+        checkActive()
+        if (file.isDirectory) {
+            val files = file.listFiles() ?: emptyArray()
+            for (child in files) zipEntry(output, child, entryPath + file.name + File.separator, checkActive)
+        } else {
+            output.putNextEntry(ZipEntry(entryPath + file.name))
+            file.inputStream().use { it.copyTo(output) }
+            output.closeEntry()
         }
     }
 
@@ -110,23 +117,6 @@ object ZipFileTool {
                 }
                 bos?.close()
             }
-        }
-    }
-
-    /** @base code */
-    private fun recursionZip(zipOut: ZipOutputStream, file: File, baseDir: String) {
-        if (file.isDirectory) {
-            val files = file.listFiles() ?: emptyArray()
-            for (fileSec in files) recursionZip(zipOut, fileSec, baseDir + file.name + File.separator)
-        } else {
-            val buf = ByteArray(1024)
-            val input: InputStream = FileInputStream(file)
-            zipOut.putNextEntry(ZipEntry(baseDir + file.name))
-            var len: Int
-            while (input.read(buf).also { len = it } != -1) {
-                zipOut.write(buf, 0, len)
-            }
-            input.close()
         }
     }
 

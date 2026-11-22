@@ -56,6 +56,16 @@ class UnreportedErrorRecorder(private val context: Context) {
         const val MAX_STACK_LENGTH = 256 * 1024
     }
 
+    private data class PendingError(
+        val pid: Int,
+        val uid: Int,
+        val tid: Int,
+        val timestamp: Long,
+        val processStartId: String,
+        var text: String,
+        var flush: ScheduledFuture<*>? = null
+    )
+
     private val lock = Any()
     private val scheduler = Executors.newSingleThreadScheduledExecutor()
     private val pending = mutableMapOf<String, PendingError>()
@@ -71,16 +81,6 @@ class UnreportedErrorRecorder(private val context: Context) {
     private var generation = 0
 
     private var cursor = 0L
-
-    private data class PendingError(
-        val pid: Int,
-        val uid: Int,
-        val tid: Int,
-        val timestamp: Long,
-        val processStartId: String,
-        var text: String,
-        var flush: ScheduledFuture<*>? = null
-    )
 
     /** 应用修改配置后启停采集，关闭时不回放旧日志 */
     fun refresh() {
@@ -130,7 +130,8 @@ class UnreportedErrorRecorder(private val context: Context) {
     }
 
     private fun startReader(current: Int) {
-        val since = SimpleDateFormat("MM-dd HH:mm:ss.SSS", Locale.US).format(Date(cursor / 1000000))
+        val startCursor = cursor
+        val since = SimpleDateFormat("MM-dd HH:mm:ss.SSS", Locale.US).format(Date(startCursor / 1000000))
         thread(name = "AppErrorTracker-crash-log", isDaemon = true) {
             var destroy: (() -> Unit)? = null
             runCatching {
@@ -172,7 +173,8 @@ class UnreportedErrorRecorder(private val context: Context) {
                         val timestamp = seconds * 1000000000 + nanos
                         val payload = ByteArray(size)
                         input.readFully(payload)
-                        if (buffer == 4 && pid != Process.myPid()) receive(pid, uid, tid, timestamp, payload, current)
+                        if (buffer == 4 && pid != Process.myPid() && timestamp >= startCursor)
+                            receive(pid, uid, tid, timestamp, payload, current)
                         cursor = maxOf(cursor, timestamp)
                     }
                 }

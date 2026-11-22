@@ -1,0 +1,105 @@
+/*
+ * AppErrorTracker - Track app errors in the system.
+ * Copyright (C) 2017 Fankes Studio(qzmmcn@163.com)
+ * https://github.com/KitsunePie/AppErrorTracker
+ *
+ * This software is non-free but opensource software: you can redistribute it
+ * and/or modify it under the terms of the GNU Affero General Public License
+ * as published by the Free Software Foundation; either
+ * version 3 of the License, or any later version.
+ *
+ * This software is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+ * Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * and eula along with this software.  If not, see
+ * <https://www.gnu.org/licenses/>
+ *
+ * This file is created by fankes on 2026/11/22.
+ */
+package com.fankes.apperrortracker.bean
+
+import com.fankes.apperrortracker.bean.enum.AppFiltersType
+import java.io.Serializable
+
+/**
+ * 宿主侧历史查询条件，先筛选再聚合
+ */
+data class ReportHistoryBean(
+    val filters: AppFiltersBean = AppFiltersBean(type = AppFiltersType.ALL),
+    val grouped: Boolean = false,
+    val fingerprint: String? = null
+) : Serializable {
+
+    companion object {
+
+        /** 单次读取的最大历史行数 */
+        const val PAGE_SIZE = 64
+
+        /** 单次传输的最大选择标识数 */
+        const val SELECTION_PAGE_SIZE = 4096
+
+        /** 批量检查和删除时单次传输的最大文件名数 */
+        const val FILE_NAME_BATCH_SIZE = 1024
+
+        /** 单次读取的最大导出报告数 */
+        const val EXPORT_BATCH_SIZE = 10
+    }
+
+    /**
+     * 分页请求，可用已有报告定位到所在页
+     */
+    data class Request(
+        val query: ReportHistoryBean,
+        val offset: Int = 0,
+        val revision: String? = null,
+        val anchorFile: String? = null,
+        val anchorFingerprint: String? = null,
+        val limit: Int = PAGE_SIZE
+    ) : Serializable
+
+    /**
+     * 历史分页及完整查询范围的计数
+     */
+    data class Page(
+        val rows: ArrayList<Row>,
+        val total: Int,
+        val allReports: Int,
+        val offset: Int,
+        val revision: String,
+        val anchorPosition: Int = -1
+    ) : Serializable
+
+    /**
+     * 普通报告或问题代表，用成员数量代替完整成员列表
+     */
+    data class Row(
+        val report: AppErrorReportBean.SummaryBean,
+        val memberCount: Int = 0,
+        val firstVersion: String = "",
+        val lastVersion: String = "",
+        val appName: String = ""
+    ) : Serializable
+
+    /**
+     * 选择完整查询范围时只读取标识，不发送展示摘要
+     */
+    data class ScopeRequest(val query: ReportHistoryBean, val revision: String?, val after: String) : Serializable
+
+    /**
+     * 选择项标识，问题指纹只在需要聚合选择时传输
+     */
+    data class Key(val fileName: String, val fingerprint: String = "")
+
+    /**
+     * 一批选择标识和下一批位置
+     */
+    data class Scope(val keys: List<Key>, val revision: String, val nextKey: String?)
+
+    /**
+     * 选择批次的响应头，与压缩标识一起传输
+     */
+    data class ScopeHeader(val revision: String, val nextKey: String?) : Serializable
+}

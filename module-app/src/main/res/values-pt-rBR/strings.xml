@@ -43,16 +43,24 @@
     <string name="export">Exportar</string>
     <string name="clear">Limpar</string>
     <string name="error_history">Histórico de erros</string>
+    <string name="history_optimizing">Otimizando dados</string>
+    <string name="history_optimizing_notice">Os dados estão sendo otimizados. Aguarde.</string>
+    <string name="history_storage_failed">Não foi possível acessar o histórico de falhas.</string>
+    <string name="history_request_timeout">A solicitação do histórico de falhas expirou.</string>
+    <string name="history_result_changed">O histórico de falhas mudou. Atualize e tente novamente.</string>
     <string name="no_list_data">Nenhum dado por enquanto</string>
     <string name="confirm">Confirmar</string>
     <string name="cancel">Cancelar</string>
     <string name="more">Mais</string>
     <string name="notice">Aviso</string>
-    <string name="are_you_sure_clear_error_reports">Tem certeza que deseja limpar estes relatórios de erro?</string>
-    <string name="error_reports_clear_success">Relatórios de erro limpos</string>
+    <string name="are_you_sure_delete_error_reports">Tem certeza de que deseja excluir estes relatórios de erro?</string>
+    <string name="all_error_reports_delete_success">Todos os relatórios de erro foram excluídos</string>
+    <string name="error_reports_delete_success">Relatórios de erro selecionados excluídos</string>
     <string name="are_you_sure_export_error_reports">Tem certeza que deseja exportar estes relatórios de erro? O processo de empacotamento pode demorar um pouco.</string>
     <string name="export_error_reports_success">Relatórios de erro exportados</string>
     <string name="export_error_reports_fail">Falha ao exportar os relatórios de erro</string>
+    <string name="please_wait">Aguarde um momento</string>
+    <string name="export_processing_progress">Processando %1$d/%2$d</string>
     <string name="no_cpu_abi">Sem ABI</string>
     <string name="got_it">Entendi</string>
     <string name="restart_system">Reiniciar o sistema</string>
@@ -162,9 +170,9 @@
         <item quantity="one">Total de problemas: %1$d</item>
         <item quantity="other">%1$d problemas</item>
     </plurals>
-    <plurals name="clear_records">
-        <item quantity="one">Limpar %1$d registro</item>
-        <item quantity="other">Limpar %1$d registros</item>
+    <plurals name="delete_records">
+        <item quantity="one">Excluir %1$d registro</item>
+        <item quantity="other">Excluir %1$d registros</item>
     </plurals>
     <plurals name="export_records">
         <item quantity="one">Exportar %1$d registro</item>

@@ -42,16 +42,24 @@
     <string name="export">Export</string>
     <string name="clear">Clear</string>
     <string name="error_history">Error History</string>
+    <string name="history_optimizing">Optimizing data</string>
+    <string name="history_optimizing_notice">Data is being optimized. Please wait.</string>
+    <string name="history_storage_failed">Unable to access crash history.</string>
+    <string name="history_request_timeout">The crash history request timed out.</string>
+    <string name="history_result_changed">Crash history has changed. Please refresh and try again.</string>
     <string name="no_list_data">No data yet</string>
     <string name="confirm">Confirm</string>
     <string name="cancel">Cancel</string>
     <string name="more">More</string>
     <string name="notice">Notice</string>
-    <string name="are_you_sure_clear_error_reports">Are you sure you want to clear these error reports?</string>
-    <string name="error_reports_clear_success">Error reports cleared</string>
+    <string name="are_you_sure_delete_error_reports">Are you sure you want to delete these error reports?</string>
+    <string name="all_error_reports_delete_success">All error reports deleted</string>
+    <string name="error_reports_delete_success">Selected error reports deleted</string>
     <string name="are_you_sure_export_error_reports">Are you sure you want to export these error reports? The packaging process may take a while.</string>
     <string name="export_error_reports_success">Error reports exported</string>
     <string name="export_error_reports_fail">Failed to export error reports</string>
+    <string name="please_wait">Please wait</string>
+    <string name="export_processing_progress">Processing %1$d/%2$d</string>
     <string name="no_cpu_abi">No ABI</string>
     <string name="got_it">Got It</string>
     <string name="restart_system">Restart System</string>
@@ -166,9 +174,9 @@
         <item quantity="one">%1$d issue</item>
         <item quantity="other">%1$d issues</item>
     </plurals>
-    <plurals name="clear_records">
-        <item quantity="one">Clear %1$d Record</item>
-        <item quantity="other">Clear %1$d Records</item>
+    <plurals name="delete_records">
+        <item quantity="one">Delete %1$d record</item>
+        <item quantity="other">Delete %1$d records</item>
     </plurals>
     <plurals name="export_records">
         <item quantity="one">Export %1$d Record</item>

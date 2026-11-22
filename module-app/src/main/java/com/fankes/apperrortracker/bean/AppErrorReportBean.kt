@@ -24,8 +24,10 @@ package com.fankes.apperrortracker.bean
 import android.app.ApplicationErrorReport
 import android.content.Context
 import android.os.Build
+import androidx.room.ColumnInfo
 import com.fankes.apperrortracker.R
 import com.fankes.apperrortracker.const.ModuleVersion
+import com.fankes.apperrortracker.data.report.ReportIndexSchema
 import com.fankes.apperrortracker.utils.factory.appCpuAbiOf
 import com.fankes.apperrortracker.utils.factory.appMinSdkOf
 import com.fankes.apperrortracker.utils.factory.appTargetSdkOf
@@ -154,17 +156,17 @@ data class AppErrorReportBean(
      * @param timestamp 记录时间戳
      */
     data class SummaryBean(
-        var fileName: String = "",
-        var packageName: String = "",
-        var userId: Int = -1,
-        var versionName: String = "",
-        var versionCode: Long = -1L,
-        var isNativeCrash: Boolean = false,
+        @ColumnInfo(name = ReportIndexSchema.FILE_NAME) var fileName: String = "",
+        @ColumnInfo(name = ReportIndexSchema.PACKAGE_NAME) var packageName: String = "",
+        @ColumnInfo(name = ReportIndexSchema.USER_ID) var userId: Int = -1,
+        @ColumnInfo(name = ReportIndexSchema.VERSION_NAME) var versionName: String = "",
+        @ColumnInfo(name = ReportIndexSchema.VERSION_CODE) var versionCode: Long = -1L,
+        @ColumnInfo(name = ReportIndexSchema.IS_NATIVE_CRASH) var isNativeCrash: Boolean = false,
         var exceptionClassName: String = "",
         var exceptionMessage: String = "",
         var throwLocation: String = "",
-        var fingerprint: String = "",
-        var timestamp: Long = -1L
+        @ColumnInfo(name = ReportIndexSchema.FINGERPRINT) var fingerprint: String = "",
+        @ColumnInfo(name = ReportIndexSchema.TIMESTAMP) var timestamp: Long = -1L
     ) : Serializable {
 
         /**
