@@ -37,6 +37,9 @@ import androidx.core.view.doOnPreDraw
 import androidx.core.view.isVisible
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.repeatOnLifecycle
+import androidx.recyclerview.widget.AdapterListUpdateCallback
+import androidx.recyclerview.widget.DiffUtil
+import androidx.recyclerview.widget.ListUpdateCallback
 import androidx.recyclerview.widget.RecyclerView
 import com.fankes.apperrortracker.R
 import com.fankes.apperrortracker.bean.AppErrorReportBean
@@ -62,6 +65,8 @@ import com.fankes.apperrortracker.utils.tool.ZipFileTool
 import com.highcapable.betterandroid.system.extension.component.getParcelableCompat
 import com.highcapable.betterandroid.ui.component.adapter.RecyclerAdapterBuilder
 import com.highcapable.betterandroid.ui.component.adapter.factory.bindAdapter
+import com.highcapable.betterandroid.ui.component.adapter.recycler.cosmetic.RecyclerCosmetic
+import com.highcapable.betterandroid.ui.component.adapter.recycler.factory.DiffUtilCallback
 import com.highcapable.betterandroid.ui.component.adapter.recycler.factory.smoothScrollToFirstPosition
 import com.highcapable.betterandroid.ui.component.adapter.recycler.layoutmanager.LinearLayoutManager
 import com.highcapable.betterandroid.ui.extension.component.OnBackPressedCallback
@@ -71,6 +76,9 @@ import com.highcapable.betterandroid.ui.extension.component.runDelayed
 import com.highcapable.betterandroid.ui.extension.insets.factory.handleOnWindowInsetsChanged
 import com.highcapable.betterandroid.ui.extension.view.layoutManager
 import com.highcapable.betterandroid.ui.extension.view.textToString
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileInputStream
 
@@ -80,6 +88,8 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
 
         /** 导出时每批获取的异常报告数量 */
         private const val EXPORT_BATCH_SIZE = 10
+
+        private const val GROUP_PRE_LAYOUT_MAX_ROWS = 1_000
 
         private const val STATE_REPORT_FILE = "report_file"
         private const val STATE_ISSUE_KEY = "issue_key"
@@ -92,6 +102,66 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
     }
 
     private enum class ViewMode { FILTER, GROUP, SELECTION }
+
+    private object ListDiff {
+
+        /** 返回新列表提交后需要派发的差分更新 */
+        fun <T : Any> calculate(oldItems: List<T>, newItems: List<T>, callback: DiffUtil.ItemCallback<T>): (ListUpdateCallback) -> Unit {
+            if (oldItems.isEmpty()) return { if (newItems.isNotEmpty()) it.onInserted(0, newItems.size) }
+            if (newItems.isEmpty()) return { it.onRemoved(0, oldItems.size) }
+            val diff = DiffUtil.calculateDiff(
+                DiffUtilCallback(oldItems, newItems, callback::areItemsTheSame, callback::areContentsTheSame, callback::getChangePayload)
+            )
+            return { diff.dispatchUpdatesTo(it) }
+        }
+
+        /**
+         * 计算聚合切换的更新，只有前后都存在的报告参与差分
+         * @param oldItems 旧列表
+         * @param newItems 新列表
+         * @param callback 保留条目的比较规则
+         * @param fileName 条目的唯一报告文件名，分组条目使用代表报告的文件名
+         */
+        fun <T : Any> calculateGroupSwitch(
+            oldItems: List<T>,
+            newItems: List<T>,
+            callback: DiffUtil.ItemCallback<T>,
+            fileName: (T) -> String
+        ): (ListUpdateCallback) -> Unit {
+            val oldNames = oldItems.mapTo(HashSet(), fileName)
+            val newNames = newItems.mapTo(HashSet(), fileName)
+            val oldSurvivors = ArrayList<T>()
+            val newSurvivors = ArrayList<T>()
+            val removals = collectMissingRanges(oldItems, newNames, fileName, oldSurvivors)
+            val insertions = collectMissingRanges(newItems, oldNames, fileName, newSurvivors)
+            val survivorUpdates = calculate(oldSurvivors, newSurvivors, callback)
+            return { updates ->
+                // 保留组头的身份，用真实的插入和删除让 RecyclerView 继续播放逐条转场
+                removals.asReversed().forEach { updates.onRemoved(it.first, it.last - it.first + 1) }
+                survivorUpdates(updates)
+                insertions.forEach { updates.onInserted(it.first, it.last - it.first + 1) }
+            }
+        }
+
+        private fun <T : Any> collectMissingRanges(
+            items: List<T>,
+            otherNames: Set<String>,
+            fileName: (T) -> String,
+            survivors: MutableList<T>
+        ): List<IntRange> {
+            val ranges = mutableListOf<IntRange>()
+            var rangeStart = -1
+            items.forEachIndexed { position, item ->
+                if (fileName(item) in otherNames) {
+                    if (rangeStart >= 0) ranges.add(rangeStart until position)
+                    rangeStart = -1
+                    survivors.add(item)
+                } else if (rangeStart < 0) rangeStart = position
+            }
+            if (rangeStart >= 0) ranges.add(rangeStart until items.size)
+            return ranges
+        }
+    }
 
     /**
      * 保存条目内容和本次刷新的相对时间，供差分比较
@@ -133,8 +203,22 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
         }.onFailure { toast(getString(R.string.export_error_reports_fail)) }
     }
 
-    /** 回调适配器改变 */
-    private var onChanged: ((List<RecordItem>, scrollToTop: Boolean) -> Unit)? = null
+    private var skipHistoryPreLayout = false
+    private var displayedItems = emptyList<RecordItem>()
+    private var displayedGroupMode = false
+    private var listUpdateJob: Job? = null
+    private var listUpdateId = 0
+
+    private val recordDiff = object : DiffUtil.ItemCallback<RecordItem>() {
+        override fun areItemsTheSame(oldItem: RecordItem, newItem: RecordItem) =
+            if (oldItem.isIssue && newItem.isIssue) oldItem.errors.fingerprint == newItem.errors.fingerprint
+            else oldItem.errors.fileName == newItem.errors.fileName
+
+        override fun areContentsTheSame(oldItem: RecordItem, newItem: RecordItem) = oldItem == newItem
+
+        override fun getChangePayload(oldItem: RecordItem, newItem: RecordItem) =
+            PAYLOAD_GROUP_MODE.takeIf { oldItem.isIssue != newItem.isIssue }
+    }
 
     // 差分可能被更新的列表提交取代，滚动锚点由实际提交成功的那次更新处理
     private var pendingHistoryAnchor: ListAnchor? = null
@@ -266,7 +350,7 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
         history.groupModeIcon.setOnClickListener { setGroupMode(isGroupMode.not()) }
         history.multiSelectIcon.setOnClickListener { anchor ->
             if (pendingIssueRestore != null) return@setOnClickListener
-            if (selection.isActive) selection.showMenu(anchor, { reportAdapter.differ?.currentList.orEmpty() }) {
+            if (selection.isActive) selection.showMenu(anchor, { displayedItems }) {
                 updateSelectionViews()
                 reportAdapter.wrapper.notifyItemRangeChanged(0, reportAdapter.itemCount, selection)
             } else setSelecting(true)
@@ -328,18 +412,16 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
             }
         }
         history.listView.apply {
-            reportAdapter = bindAdapter<RecordItem> {
-                onBindDiffer(
-                    areItemsTheSame = { oldItem, newItem ->
-                        if (oldItem.isIssue && newItem.isIssue) oldItem.rowKey == newItem.rowKey
-                        else oldItem.errors.fileName == newItem.errors.fileName
-                    },
-                    areContentsTheSame = { oldItem, newItem -> oldItem == newItem },
-                    // 切换聚合时复用条目视图，保留列表移动动画
-                    getChangePayload = { oldItem, newItem ->
-                        PAYLOAD_GROUP_MODE.takeIf { oldItem.isIssue != newItem.isIssue }
-                    }
-                )
+            val layout = object : LinearLayoutManager(context) {
+                override fun supportsPredictiveItemAnimations() = !skipHistoryPreLayout && super.supportsPredictiveItemAnimations()
+                override fun onLayoutCompleted(state: RecyclerView.State) {
+                    super.onLayoutCompleted(state)
+                    skipHistoryPreLayout = false
+                }
+            }
+            val decoration = RecyclerCosmetic.fromLinearVertical(context).itemDecoration
+            reportAdapter = bindAdapter<RecordItem>(RecyclerCosmetic.from(layout, decoration)) {
+                onBindData { displayedItems }
                 onBindItemView<AdapterErrorReportListBinding> { header, item, position ->
                     bindRecordHeader(header, item, if (item.isIssue) item.issueSummary() else item.errors.exceptionMessage)
                     if (header.root.isAttachedToWindow && header.itemCheck.isVisible != selection.isActive) {
@@ -350,7 +432,11 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
                         })
                     }
                     selection.bind(header.root, header.itemCheck, item)
-                    header.itemCheck.setOnClickListener { toggleSelection(item, position.value) }
+                    header.itemCheck.setOnClickListener {
+                        val index = position.value
+                        val current = displayedItems.getOrNull(index) ?: return@setOnClickListener
+                        if (current.sourceKey == item.sourceKey) toggleSelection(current, index)
+                    }
                     header.itemCheck.setOnLongClickListener {
                         if (selection.isActive) setSelecting(false)
                         true
@@ -368,24 +454,6 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
                     if (selection.isActive) setSelecting(false)
                     else if (pendingIssueRestore == null) setSelecting(true, item)
                     true
-                }
-            }.apply {
-                onChanged = { items, scrollToTop ->
-                    submittedScrollToTop = scrollToTop
-                    submitList(items) {
-                        if (isDestroyed) return@submitList
-                        submittedScrollToTop = null
-                        retainAvailableSelection()
-                        updateSelectionViews()
-                        val anchor = pendingHistoryAnchor
-                        pendingHistoryAnchor = null
-                        if (anchor != null && !scrollToTop) restoreListAnchor(items, anchor)
-                        restoreIssue(items)
-                        if (scrollToTop) {
-                            if (openedReportFile == null && issuePage == null) history.listView.smoothScrollToFirstPosition()
-                            else pendingScrollToTop = true
-                        }
-                    }
                 }
             }
         }
@@ -537,8 +605,9 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
             history.swipeRefreshLayout.isRefreshing = false
         }
         submittedScrollToTop?.let { scrollToTop ->
-            // 用当前列表取代尚未提交的差分，保留转场来源
-            reportAdapter.differ?.currentList?.let { reportAdapter.submitList(it) }
+            // 作废尚未提交的更新，保留详情转场来源
+            listUpdateId++
+            listUpdateJob?.cancel()
             submittedScrollToTop = null
             pendingRefresh = true
             pendingScrollToTop = pendingScrollToTop || scrollToTop
@@ -609,7 +678,7 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
     private fun setGroupMode(isEnabled: Boolean) {
         if (isGroupMode != isEnabled) {
             history.listView.stopScroll()
-            pendingHistoryAnchor = findListAnchor()
+            pendingHistoryAnchor = findListAnchor() ?: pendingHistoryAnchor
             if (selection.count > 0) {
                 selection.clear()
                 updateSelectionViews()
@@ -680,15 +749,56 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
         val list = history.listView
         val layout = list.layoutManager<LinearLayoutManager>() ?: return null
         val view = layout.findViewByPosition(layout.findFirstVisibleItemPosition()) ?: return null
-        val item = reportAdapter.differ?.currentList?.getOrNull(list.getChildAdapterPosition(view)) ?: return null
+        val item = displayedItems.getOrNull(list.getChildAdapterPosition(view)) ?: return null
         val bounds = Rect().also { layout.getDecoratedBoundsWithMargins(view, it) }
         return ListAnchor(item.errors.fileName, item.errors.fingerprint, bounds.top - list.paddingTop)
     }
 
+    private fun List<RecordItem>.anchorPosition(anchor: ListAnchor) = indexOfFirst { it.errors.fileName == anchor.fileName }
+        .takeIf { it >= 0 } ?: indexOfFirst { it.errors.fingerprint == anchor.fingerprint }
+
     private fun restoreListAnchor(items: List<RecordItem>, anchor: ListAnchor) {
-        val position = items.indexOfFirst { it.errors.fileName == anchor.fileName }
-            .takeIf { it >= 0 } ?: items.indexOfFirst { it.errors.fingerprint == anchor.fingerprint }
+        val position = items.anchorPosition(anchor)
         if (position >= 0) history.listView.layoutManager<LinearLayoutManager>()?.scrollToPositionWithOffset(position, anchor.offset)
+    }
+
+    private fun submitHistoryList(items: List<RecordItem>, scrollToTop: Boolean) {
+        val updateId = ++listUpdateId
+        listUpdateJob?.cancel()
+        submittedScrollToTop = scrollToTop
+        val oldItems = displayedItems
+        val groupMode = isGroupMode
+        val groupModeChanged = groupMode != displayedGroupMode
+        val listView = history.listView
+
+        fun commit(updates: (ListUpdateCallback) -> Unit) {
+            if (isDestroyed || updateId != listUpdateId) return
+            submittedScrollToTop = null
+            displayedItems = items
+            displayedGroupMode = groupMode
+            // 大列表切换时跳过屏外条目的预测布局，可见条目仍由 ItemAnimator 处理
+            if (groupModeChanged && maxOf(oldItems.size, items.size) > GROUP_PRE_LAYOUT_MAX_ROWS) skipHistoryPreLayout = true
+            updates(AdapterListUpdateCallback(reportAdapter))
+            retainAvailableSelection()
+            updateSelectionViews()
+            val anchor = pendingHistoryAnchor
+            pendingHistoryAnchor = null
+            if (anchor != null && !scrollToTop) restoreListAnchor(items, anchor)
+            restoreIssue(items)
+            if (scrollToTop) {
+                if (openedReportFile == null && issuePage == null) listView.smoothScrollToFirstPosition()
+                else pendingScrollToTop = true
+            }
+        }
+
+        if (oldItems.isEmpty() || items.isEmpty()) commit(ListDiff.calculate(oldItems, items, recordDiff))
+        else listUpdateJob = launch {
+            val updates = withContext(Dispatchers.Default) {
+                if (groupModeChanged) ListDiff.calculateGroupSwitch(oldItems, items, recordDiff) { it.errors.fileName }
+                else ListDiff.calculate(oldItems, items, recordDiff)
+            }
+            commit(updates)
+        }
     }
 
     /**
@@ -729,7 +839,7 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
         history.groupModeIcon.isVisible = items.isNotEmpty()
         history.listNoDataView.isVisible = items.isEmpty()
         history.listNoDataView.text = getString(if (isFiltering) R.string.no_list_result else R.string.no_list_data)
-        onChanged?.invoke(items, scrollToTop)
+        submitHistoryList(items, scrollToTop)
     }
 
     /**
