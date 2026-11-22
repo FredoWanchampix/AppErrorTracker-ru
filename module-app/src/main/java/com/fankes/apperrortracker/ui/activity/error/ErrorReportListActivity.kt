@@ -589,14 +589,14 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
                 loading = false
                 if (issuePage !== active || isDestroyed) return@fetchAppErrorReportsData
                 val data = result.value ?: run {
-                    if (result.status == ReportStorageResult.Status.CHANGED) {
-                        pendingRefresh = true
-                        binding.root.close()
-                    }
+                    val hasChanged = result.status == ReportStorageResult.Status.CHANGED
+                    if (hasChanged) pendingRefresh = true
+                    if (isInitialPage || hasChanged) binding.root.close()
                     showStorageFailure(result.status)
                     return@fetchAppErrorReportsData
                 }
                 revision = data.revision
+                val shouldOpen = isInitialPage
                 isInitialPage = false
                 val rows = data.rows.map { it.report }
                 if (mode == PageLoadMode.JUMP || reports.isEmpty()) {
@@ -619,7 +619,17 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
                     reports.addAll(rows)
                     adapter.wrapper.notifyItemRangeInserted(start, rows.size)
                 }
-                if (restoreFile != null && data.anchorPosition >= 0) openReport(restoreFile, null)
+                if (shouldOpen) {
+                    if (row == null) {
+                        binding.root.open(null)
+                        if (restoreFile != null && data.anchorPosition >= 0) openReport(restoreFile, null)
+                    } else {
+                        // 先完成首批成员布局，再开始卡片展开
+                        binding.root.doOnPreDraw {
+                            if (issuePage === active) binding.root.open(row) { it.getTag(R.id.report_file_name) == item.sourceKey }
+                        }
+                    }
+                }
                 pendingTarget?.let {
                     pendingTarget = null
                     load(it, mode = PageLoadMode.JUMP)
@@ -666,10 +676,6 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
             issuePage = null
             issueBackCallback.isEnabled = false
             resumeHistoryRefresh(active.historyAnchor)
-        }
-        if (row == null) binding.root.open(null)
-        else binding.root.doOnPreDraw {
-            if (issuePage === active) binding.root.open(row) { it.getTag(R.id.report_file_name) == item.sourceKey }
         }
         load(0)
     }

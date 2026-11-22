@@ -43,12 +43,19 @@ interface ReportIndexDao {
         const val REPORTS_WITH_APP_METADATA = "FROM ${ReportIndexSchema.REPORTS_TABLE} r LEFT JOIN ${ReportIndexSchema.APP_METADATA_TABLE} a " +
             "ON a.${ReportIndexSchema.PACKAGE_NAME} = r.${ReportIndexSchema.PACKAGE_NAME} " +
             "AND a.${ReportIndexSchema.USER_ID} = r.${ReportIndexSchema.USER_ID}"
-        const val REPORT_FILTER = """
+        const val APP_FILTER = """
             (:name = '' OR instr(a.${ReportIndexSchema.SEARCH_PACKAGE}, :name) > 0 OR instr(a.${ReportIndexSchema.SEARCH_LABEL}, :name) > 0)
               AND (:type = -1 OR a.${ReportIndexSchema.SYSTEM_APP} = :type)
-              AND (:fingerprint IS NULL OR r.${ReportIndexSchema.FINGERPRINT} = :fingerprint)
         """
+        const val REPORT_FILTER = "$APP_FILTER AND (:fingerprint IS NULL OR r.${ReportIndexSchema.FINGERPRINT} = :fingerprint)"
         const val MATCHING_REPORTS = "$REPORTS_WITH_APP_METADATA WHERE $REPORT_FILTER"
+        const val MATCHING_GROUP_MEMBERS = """
+            $REPORTS_WITH_APP_METADATA WHERE r.${ReportIndexSchema.FINGERPRINT} = :fingerprint AND $APP_FILTER
+        """
+        const val REPORTS_BEFORE_ANCHOR = """
+            (r.${ReportIndexSchema.TIMESTAMP} > :time
+              OR (r.${ReportIndexSchema.TIMESTAMP} = :time AND r.${ReportIndexSchema.FILE_NAME} > :file))
+        """
         const val NEWEST_REPORT_FIRST = "${ReportIndexSchema.TIMESTAMP} DESC, ${ReportIndexSchema.FILE_NAME} DESC"
         const val NEWEST_MATCHING_REPORT_FIRST = "r.${ReportIndexSchema.TIMESTAMP} DESC, r.${ReportIndexSchema.FILE_NAME} DESC"
         const val GROUP_HEADS = """
@@ -179,12 +186,20 @@ interface ReportIndexDao {
     fun putAppMetadata(apps: List<ReportIndexDatabase.AppMetadata>)
 
     /** 获取匹配的报告数 */
-    @Query("SELECT COUNT(*) $MATCHING_REPORTS")
-    fun countMatching(name: String, type: Int, fingerprint: String?): Int
+    @Query("SELECT COUNT(*) $REPORTS_WITH_APP_METADATA WHERE $APP_FILTER")
+    fun countMatching(name: String, type: Int): Int
 
-    /** 读取普通报告或问题成员的一页 */
-    @Query("SELECT r.* $MATCHING_REPORTS ORDER BY $NEWEST_MATCHING_REPORT_FIRST LIMIT :limit OFFSET :offset")
-    fun readReportPage(name: String, type: Int, fingerprint: String?, limit: Int, offset: Int): List<ReportIndexRow>
+    /** 读取普通报告的一页 */
+    @Query("SELECT r.* $REPORTS_WITH_APP_METADATA WHERE $APP_FILTER ORDER BY $NEWEST_MATCHING_REPORT_FIRST LIMIT :limit OFFSET :offset")
+    fun readReportPage(name: String, type: Int, limit: Int, offset: Int): List<ReportIndexRow>
+
+    /** 获取匹配的问题成员数 */
+    @Query("SELECT COUNT(*) $MATCHING_GROUP_MEMBERS")
+    fun countGroupMembers(name: String, type: Int, fingerprint: String): Int
+
+    /** 通过指纹索引读取问题成员的一页 */
+    @Query("SELECT r.* $MATCHING_GROUP_MEMBERS ORDER BY $NEWEST_MATCHING_REPORT_FIRST LIMIT :limit OFFSET :offset")
+    fun readGroupMemberPage(name: String, type: Int, fingerprint: String, limit: Int, offset: Int): List<ReportIndexRow>
 
     /** 在当前范围内按文件名定位普通报告 */
     @Query("SELECT r.* $MATCHING_REPORTS AND r.${ReportIndexSchema.FILE_NAME} = :fileName LIMIT 1")
@@ -195,12 +210,12 @@ interface ReportIndexDao {
     fun findLatestMatching(name: String, type: Int, fingerprint: String): ReportIndexRow?
 
     /** 计算锚点在完整查询范围内的位置 */
-    @Query("""
-        SELECT COUNT(*) $MATCHING_REPORTS
-          AND (r.${ReportIndexSchema.TIMESTAMP} > :time
-            OR (r.${ReportIndexSchema.TIMESTAMP} = :time AND r.${ReportIndexSchema.FILE_NAME} > :file))
-    """)
-    fun findReportPosition(name: String, type: Int, fingerprint: String?, time: Long, file: String): Int
+    @Query("SELECT COUNT(*) $REPORTS_WITH_APP_METADATA WHERE $APP_FILTER AND $REPORTS_BEFORE_ANCHOR")
+    fun findReportPosition(name: String, type: Int, time: Long, file: String): Int
+
+    /** 计算锚点在问题成员中的位置 */
+    @Query("SELECT COUNT(*) $MATCHING_GROUP_MEMBERS AND $REPORTS_BEFORE_ANCHOR")
+    fun findGroupMemberPosition(name: String, type: Int, fingerprint: String, time: Long, file: String): Int
 
     /** 获取匹配的问题数 */
     @Query("SELECT COUNT(DISTINCT r.${ReportIndexSchema.FINGERPRINT}) $MATCHING_REPORTS")
@@ -249,8 +264,7 @@ interface ReportIndexDao {
         $GROUP_HEADS
         SELECT COUNT(*)
         FROM heads h JOIN ${ReportIndexSchema.REPORTS_TABLE} r ON r.${ReportIndexSchema.FILE_NAME} = h.${ReportIndexSchema.FILE_NAME}
-        WHERE r.${ReportIndexSchema.TIMESTAMP} > :time
-           OR (r.${ReportIndexSchema.TIMESTAMP} = :time AND r.${ReportIndexSchema.FILE_NAME} > :file)
+        WHERE $REPORTS_BEFORE_ANCHOR
     """)
     fun findGroupPosition(name: String, type: Int, fingerprint: String?, time: Long, file: String): Int
 

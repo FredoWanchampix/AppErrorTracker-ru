@@ -225,8 +225,7 @@ class AppContainerLayout(context: Context, attrs: AttributeSet? = null) : FrameL
         canvas.withSave {
             val scale = 1f - 0.1f * expanded
             canvas.scale(scale, scale, width / 2f, height / 2f)
-            canvas.translate(backgroundContent.left.toFloat(), backgroundContent.top.toFloat())
-            backgroundContent.draw(canvas)
+            drawChild(canvas, backgroundContent, drawingTime)
         }
         canvas.drawColor(Color.argb((128f * expanded).roundToInt(), 0, 0, 0))
     }
@@ -255,9 +254,9 @@ class AppContainerLayout(context: Context, attrs: AttributeSet? = null) : FrameL
             val contentLayer = if (foregroundAlpha >= 1f) canvas.save() else canvas.saveLayerAlpha(panel, (255f * foregroundAlpha).roundToInt())
             // 以整个容器等比缩放并裁切；前景仍使用留白后的布局尺寸
             val scale = maxOf(panel.width() / width, panel.height() / height)
-            canvas.translate(panel.left + foreground.left * scale, panel.top + foreground.top * scale)
+            canvas.translate(panel.left, panel.top)
             canvas.scale(scale, scale)
-            foreground.draw(canvas)
+            drawChild(canvas, foreground, drawingTime)
             canvas.restoreToCount(contentLayer)
         }
         canvas.restoreToCount(layer)

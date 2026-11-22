@@ -234,15 +234,19 @@ object AppErrorRecordData {
         val allReports = dao.count()
         val total = when {
             query.grouped -> dao.countGroups(name, type, fingerprint)
-            name.isEmpty() && type == -1 && fingerprint == null -> allReports
-            else -> dao.countMatching(name, type, fingerprint)
+            fingerprint != null -> dao.countGroupMembers(name, type, fingerprint)
+            name.isEmpty() && type == -1 -> allReports
+            else -> dao.countMatching(name, type)
         }
         val anchorReport = if (query.grouped) request.anchorFingerprint?.let { dao.findLatestMatching(name, type, it) }
         else request.anchorFile?.let { dao.findMatching(name, type, fingerprint, it) }
             ?: request.anchorFingerprint?.let { dao.findLatestMatching(name, type, it) }
         val anchor = anchorReport?.summary?.let {
-            if (query.grouped) dao.findGroupPosition(name, type, fingerprint, it.timestamp, it.fileName)
-            else dao.findReportPosition(name, type, fingerprint, it.timestamp, it.fileName)
+            when {
+                query.grouped -> dao.findGroupPosition(name, type, fingerprint, it.timestamp, it.fileName)
+                fingerprint != null -> dao.findGroupMemberPosition(name, type, fingerprint, it.timestamp, it.fileName)
+                else -> dao.findReportPosition(name, type, it.timestamp, it.fileName)
+            }
         } ?: -1
         val offset = if (anchor >= 0) (anchor - ReportHistoryBean.PAGE_SIZE / 4).coerceAtLeast(0) else request.offset.coerceIn(0, total)
         val limit = request.limit.coerceIn(1, ReportHistoryBean.PAGE_SIZE)
@@ -258,8 +262,10 @@ object AppErrorRecordData {
                 lastVersion = versionLabel(it.lastVersionName, it.lastVersionCode),
                 appName = label(it.report)
             )
-        } else dao.readReportPage(name, type, fingerprint, limit, offset).mapTo(arrayListOf()) {
-            ReportHistoryBean.Row(it.summary, appName = label(it.summary))
+        } else {
+            val reports = if (fingerprint != null) dao.readGroupMemberPage(name, type, fingerprint, limit, offset)
+            else dao.readReportPage(name, type, limit, offset)
+            reports.mapTo(arrayListOf()) { ReportHistoryBean.Row(it.summary, appName = label(it.summary)) }
         }
         return ReportHistoryBean.Page(rows, total, allReports, offset, revision, anchorPosition = anchor)
     }
