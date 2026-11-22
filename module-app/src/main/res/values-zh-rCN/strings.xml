@@ -85,7 +85,10 @@
     <string name="year_ago">年前</string>
     <string name="crash_process">进程 \"%1$s\"</string>
     <string name="share_error_report">分享错误报告</string>
-    <string name="preference_settings">偏好设置</string>
+    <string name="alert_rules">提醒规则</string>
+    <string name="error_recording">异常记录</string>
+    <string name="alert_options">提醒选项</string>
+    <string name="report_appearance">报告外观</string>
     <string name="only_show_errors_in_front">仅显示前台应用发生的异常</string>
     <string name="only_show_errors_in_main_process">仅显示应用主进程发生的异常</string>
     <string name="only_show_errors_in_front_tip">启用后，只有应用处于前台 (正在使用中) 时才会显示其发生的异常，发生异常的后台应用虽然不会有任何提醒信息，但是它们都会被记录到异常历史中。</string>
@@ -132,7 +135,6 @@
     <string name="developer_notice_tip">此模块专为 Android 开发者而打造。\n\n在无法连接电脑、不能进行 ADB 调试的时候，可通过此模块快速捕获任意已安装应用的任意异常，以便快速定位问题。\n\n应用发生崩溃的错误日志对开发者来说是无价的财富，若你不是开发者，你依然可以安装此模块，以便为开发者提供更多异常信息，快速解决问题。</string>
     <string name="developer_notice">使用说明</string>
     <string name="fast_restart_problem">部分定制系统使用快速重启后可能会发生错误，仍然要继续吗？</string>
-    <string name="theme_settings">主题设置</string>
     <string name="enable_md3_crash_dialog">启用 Material 3 风格崩溃对话框</string>
     <string name="enable_md3_crash_dialog_tip">此功能在 Android 目标版本为 12 及以上时默认启用，动态主题色功能仅会在 Android 12 及以上版本生效。</string>
     <string name="always_use_dark_stack_trace">异常堆栈始终使用深色背景</string>

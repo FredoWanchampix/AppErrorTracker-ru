@@ -25,7 +25,7 @@
             android:alpha="0.6"
             android:ellipsize="end"
             android:singleLine="true"
-            android:text="@string/preference_settings"
+            android:text="@string/alert_rules"
             android:textColor="@color/colorTextGray"
             android:textSize="13sp" />
 
@@ -115,6 +115,33 @@
                 android:text="@string/auto_mute_crash_floods_tip"
                 android:textColor="@color/colorTextDark"
                 android:textSize="12sp" />
+        </LinearLayout>
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginLeft="25dp"
+            android:layout_marginTop="13dp"
+            android:layout_marginRight="25dp"
+            android:layout_marginBottom="8dp"
+            android:alpha="0.6"
+            android:ellipsize="end"
+            android:singleLine="true"
+            android:text="@string/error_recording"
+            android:textColor="@color/colorTextGray"
+            android:textSize="13sp" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginLeft="15dp"
+            android:layout_marginRight="15dp"
+            android:animateLayoutChanges="true"
+            android:background="@drawable/bg_permotion_round"
+            android:elevation="0dp"
+            android:gravity="center"
+            android:orientation="vertical"
+            android:paddingTop="10dp">
 
             <LinearLayout
                 android:id="@+id/record_unreported_errors_container"
@@ -172,6 +199,33 @@
                 android:text="@string/auto_print_error_stack_to_logcat_tip"
                 android:textColor="@color/colorTextDark"
                 android:textSize="12sp" />
+        </LinearLayout>
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginLeft="25dp"
+            android:layout_marginTop="13dp"
+            android:layout_marginRight="25dp"
+            android:layout_marginBottom="8dp"
+            android:alpha="0.6"
+            android:ellipsize="end"
+            android:singleLine="true"
+            android:text="@string/alert_options"
+            android:textColor="@color/colorTextGray"
+            android:textSize="13sp" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginLeft="15dp"
+            android:layout_marginRight="15dp"
+            android:animateLayoutChanges="true"
+            android:background="@drawable/bg_permotion_round"
+            android:elevation="0dp"
+            android:gravity="center"
+            android:orientation="vertical"
+            android:paddingTop="10dp">
 
             <com.fankes.apperrortracker.ui.widget.AppSwitch
                 android:id="@+id/always_shows_reopen_app_options_switch"
@@ -222,33 +276,6 @@
                 android:text="@string/crash_dialog_prevent_accidental_taps_tip"
                 android:textColor="@color/colorTextDark"
                 android:textSize="12sp" />
-        </LinearLayout>
-
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginLeft="25dp"
-            android:layout_marginTop="13dp"
-            android:layout_marginRight="25dp"
-            android:layout_marginBottom="8dp"
-            android:alpha="0.6"
-            android:ellipsize="end"
-            android:singleLine="true"
-            android:text="@string/theme_settings"
-            android:textColor="@color/colorTextGray"
-            android:textSize="13sp" />
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginLeft="15dp"
-            android:layout_marginRight="15dp"
-            android:animateLayoutChanges="true"
-            android:background="@drawable/bg_permotion_round"
-            android:elevation="0dp"
-            android:gravity="center"
-            android:orientation="vertical"
-            android:paddingTop="10dp">
 
             <com.fankes.apperrortracker.ui.widget.AppSwitch
                 android:id="@+id/enable_material3_app_errors_dialog_switch"
@@ -274,6 +301,33 @@
                 android:text="@string/enable_md3_crash_dialog_tip"
                 android:textColor="@color/colorTextDark"
                 android:textSize="12sp" />
+        </LinearLayout>
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginLeft="25dp"
+            android:layout_marginTop="13dp"
+            android:layout_marginRight="25dp"
+            android:layout_marginBottom="8dp"
+            android:alpha="0.6"
+            android:ellipsize="end"
+            android:singleLine="true"
+            android:text="@string/report_appearance"
+            android:textColor="@color/colorTextGray"
+            android:textSize="13sp" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginLeft="15dp"
+            android:layout_marginRight="15dp"
+            android:animateLayoutChanges="true"
+            android:background="@drawable/bg_permotion_round"
+            android:elevation="0dp"
+            android:gravity="center"
+            android:orientation="vertical"
+            android:paddingTop="10dp">
 
             <com.fankes.apperrortracker.ui.widget.AppSwitch
                 android:id="@+id/always_use_dark_stack_trace_switch"

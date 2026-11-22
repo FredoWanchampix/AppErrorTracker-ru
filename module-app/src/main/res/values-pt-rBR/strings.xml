@@ -84,7 +84,10 @@
     <string name="year_ago">anos atrás</string>
     <string name="crash_process">Processo \"%1$s\"</string>
     <string name="share_error_report">Compartilhar relatório de erro</string>
-    <string name="preference_settings">Preferências</string>
+    <string name="alert_rules">Regras de alerta</string>
+    <string name="error_recording">Registro de erros</string>
+    <string name="alert_options">Opções de alerta</string>
+    <string name="report_appearance">Aparência do relatório</string>
     <string name="only_show_errors_in_front">Só erros em primeiro plano</string>
     <string name="only_show_errors_in_main_process">Só erros do processo principal</string>
     <string name="only_show_errors_in_front_tip">Após ativar, os erros só serão exibidos quando o app estiver em primeiro plano (em uso). Os erros de apps em segundo plano não serão exibidos, mas ainda serão registrados no histórico de erros.</string>
@@ -134,7 +137,6 @@
     <string name="developer_notice">Instruções</string>
     <string name="warning">Aviso</string>
     <string name="fast_restart_problem">Alguns sistemas personalizados podem apresentar erros após usar o reinício rápido.\n\nDeseja continuar?</string>
-    <string name="theme_settings">Configurações de tema</string>
     <string name="enable_md3_crash_dialog">Diálogo de erro em Material 3</string>
     <string name="enable_md3_crash_dialog_tip">O recurso é ativado por padrão quando a versão alvo do Android é 12 ou superior. As cores dinâmicas do tema só funcionam no Android 12 ou superior.</string>
     <string name="always_use_dark_stack_trace">Pilha de erros sempre escura</string>

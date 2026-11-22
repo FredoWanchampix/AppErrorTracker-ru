@@ -84,7 +84,10 @@
     <string name="year_ago">年前</string>
     <string name="crash_process">プロセス「%1$s」</string>
     <string name="share_error_report">エラーレポートを共有</string>
-    <string name="preference_settings">環境設定</string>
+    <string name="alert_rules">通知条件</string>
+    <string name="error_recording">エラー記録</string>
+    <string name="alert_options">通知設定</string>
+    <string name="report_appearance">レポートの外観</string>
     <string name="only_show_errors_in_front">使用中のアプリのエラーのみ表示</string>
     <string name="only_show_errors_in_main_process">メインプロセスのエラーのみ表示</string>
     <string name="only_show_errors_in_front_tip">有効化すると、エラーが発生したアプリがフォアグラウンド(使用中)にある場合にのみエラー情報が表示されます。バックグラウンドのアプリで発生したエラーは表示されませんが、エラー履歴には記録されます。</string>
@@ -132,7 +135,6 @@
     <string name="developer_notice">使用方法</string>
     <string name="warning">警告</string>
     <string name="fast_restart_problem">カスタムされたシステムによっては、高速再起動の使用後にエラーが発生する場合があります。\n\n続行しますか？</string>
-    <string name="theme_settings">テーマの設定</string>
     <string name="enable_md3_crash_dialog">ダイアログに Material 3 を適用</string>
     <string name="enable_md3_crash_dialog_tip">この機能は、Android のターゲットバージョンが 12 以降の場合にデフォルトで有効化され、テーマのダイナミックカラー機能は Android 12 以降でのみ有効になります。</string>
     <string name="always_use_dark_stack_trace">スタックトレースを常にダーク表示</string>

@@ -84,7 +84,10 @@
     <string name="year_ago">年前</string>
     <string name="crash_process">處理程序 \"%1$s\"</string>
     <string name="share_error_report">分享錯誤報告</string>
-    <string name="preference_settings">偏好設定</string>
+    <string name="alert_rules">提醒規則</string>
+    <string name="error_recording">異常記錄</string>
+    <string name="alert_options">提醒選項</string>
+    <string name="report_appearance">報告外觀</string>
     <string name="only_show_errors_in_front">僅顯示前景應用發生的異常</string>
     <string name="only_show_errors_in_main_process">僅顯示應用主處理程序發生的異常</string>
     <string name="only_show_errors_in_front_tip">啟用後，只有應用處於前景 (正在使用中) 時才會顯示其發生的異常，發生異常的背景應用雖然不會有任何提醒資訊，但是它們都會被紀錄到異常歷史中。</string>
@@ -132,7 +135,6 @@
     <string name="developer_notice_tip">此模組專為 Android 開發者而打造。\n\n在無法連接電腦、不能進行 ADB 偵錯的時候，可透過此模組快速捕獲任意已安裝應用的任意異常，以便快速定位問題。\n\n應用當機時產生的錯誤日誌對開發者來說是無價的財富，若你不是開發者，你依然可以安裝此模組，以便為開發者提供更多異常資訊，快速解決問題。</string>
     <string name="warning">警告</string>
     <string name="fast_restart_problem">部分客製化系統使用快速重新啟動後可能會發生錯誤，仍然要繼續嗎？</string>
-    <string name="theme_settings">主題設定</string>
     <string name="enable_md3_crash_dialog">啟用 Material 3 風格當機對話方塊</string>
     <string name="enable_md3_crash_dialog_tip">此功能在 Android 目標版本為 12 及以上時預設啟用，動態主題色功能僅會在 Android 12 及以上版本生效。</string>
     <string name="always_use_dark_stack_trace">異常堆疊始終使用深色背景</string>

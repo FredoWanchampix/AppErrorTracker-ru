@@ -83,7 +83,10 @@
     <string name="year_ago">years ago</string>
     <string name="crash_process">Process \"%1$s\"</string>
     <string name="share_error_report">Share Error Report</string>
-    <string name="preference_settings">Preference Settings</string>
+    <string name="alert_rules">Alert Rules</string>
+    <string name="error_recording">Error Recording</string>
+    <string name="alert_options">Alert Options</string>
+    <string name="report_appearance">Report Appearance</string>
     <string name="only_show_errors_in_front">Foreground app errors only</string>
     <string name="only_show_errors_in_main_process">Main process errors only</string>
     <string name="only_show_errors_in_front_tip">After enabling, errors are only shown when the crashing app is in the foreground (in use). Errors from background apps are not shown but are still saved in the error history.</string>
@@ -133,12 +136,11 @@
     <string name="developer_notice">Instructions</string>
     <string name="warning">Warning</string>
     <string name="fast_restart_problem">Some custom systems may experience errors after using fast restart.\n\nDo you want to continue?</string>
-    <string name="theme_settings">Theme Settings</string>
     <string name="enable_md3_crash_dialog">Enable Material 3 style crash dialog</string>
     <string name="enable_md3_crash_dialog_tip">Enabled by default when the target Android version is 12 or above. Dynamic theme colors only take effect on Android 12 or above.</string>
     <string name="always_use_dark_stack_trace">Always dark stack traces</string>
     <string name="always_use_dark_stack_trace_tip">When enabled, stack traces always use the dark background and colors of night mode.</string>
-    <string name="project_promotion">Promotion Settings</string>
+    <string name="project_promotion">Project Promotion</string>
     <string name="show_project_promotion_at_launch">Show “Project Promotion” at launch</string>
     <string name="show_project_promotion_at_launch_tip">Project promotion is shown at launch every time after the module is first installed and after each version update. You can turn it off permanently here until the module is uninstalled and reinstalled.</string>
     <string name="user_id">User %1$s</string>
