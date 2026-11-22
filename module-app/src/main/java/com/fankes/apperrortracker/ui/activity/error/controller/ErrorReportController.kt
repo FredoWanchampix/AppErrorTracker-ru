@@ -46,6 +46,7 @@ import com.fankes.apperrortracker.utils.tool.FrameworkTool
 import com.fankes.apperrortracker.utils.tool.StackTraceShareHelper
 import com.highcapable.betterandroid.ui.extension.component.base.getColorCompat
 import com.highcapable.betterandroid.ui.extension.component.launch
+import com.highcapable.betterandroid.ui.extension.component.runDelayed
 import com.highcapable.betterandroid.ui.extension.view.textColor
 import com.highcapable.yukihookapi.hook.log.YLog
 import kotlinx.coroutines.Dispatchers
@@ -279,7 +280,7 @@ class ErrorReportController(
 
         private var currentIconRes = defaultIconRes
         private var animator: ValueAnimator? = null
-        private val resetFeedback = Runnable { setFeedback(false) }
+        private var resetFeedbackJob: Job? = null
 
         fun bind(action: () -> Boolean) {
             cancelFeedback()
@@ -289,13 +290,17 @@ class ErrorReportController(
                 button.isEnabled = false
                 if (action()) {
                     setFeedback(true)
-                    button.postDelayed(resetFeedback, STACK_ACTION_FEEDBACK_DURATION)
+                    resetFeedbackJob = activity.runDelayed(STACK_ACTION_FEEDBACK_DURATION) {
+                        resetFeedbackJob = null
+                        setFeedback(false)
+                    }
                 } else button.isEnabled = true
             }
         }
 
         fun cancelFeedback() {
-            button.removeCallbacks(resetFeedback)
+            resetFeedbackJob?.cancel()
+            resetFeedbackJob = null
             animator?.cancel()
             animator = null
         }

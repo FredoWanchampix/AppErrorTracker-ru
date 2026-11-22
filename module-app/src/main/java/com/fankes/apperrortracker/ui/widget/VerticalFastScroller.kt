@@ -31,7 +31,10 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.highcapable.betterandroid.ui.extension.component.base.getDrawableCompat
 import com.highcapable.betterandroid.ui.extension.component.base.toPx
+import com.highcapable.betterandroid.ui.extension.component.requireLifecycleOwner
+import com.highcapable.betterandroid.ui.extension.component.runDelayed
 import com.highcapable.betterandroid.ui.extension.graphics.AttrState
+import kotlinx.coroutines.Job
 import kotlin.math.max
 import kotlin.math.roundToInt
 
@@ -75,7 +78,7 @@ class VerticalFastScroller(
     private val minimumThumbHeight = thumbDrawable.intrinsicHeight.coerceAtLeast(1)
     private val trackWidth = trackDrawable.intrinsicWidth.coerceAtLeast(1)
     private val minimumTouchTargetSize = MINIMUM_TOUCH_TARGET_SIZE_DP.toPx(recyclerView.context)
-    private val hideRunnable = Runnable { hide() }
+    private var hideJob: Job? = null
 
     private val fadeAnimator = ValueAnimator().apply {
         duration = FADE_DURATION
@@ -228,16 +231,20 @@ class VerticalFastScroller(
     }
 
     private fun show() {
-        recyclerView.removeCallbacks(hideRunnable)
         animateTo(FULL_ALPHA)
         if (!isDragging) scheduleHide(HIDE_DELAY)
+        else {
+            hideJob?.cancel()
+            hideJob = null
+        }
     }
 
-    private fun hide() = animateTo(0)
-
-    private fun scheduleHide(delay: Long) {
-        recyclerView.removeCallbacks(hideRunnable)
-        recyclerView.postDelayed(hideRunnable, delay)
+    private fun scheduleHide(delayMillis: Long) {
+        hideJob?.cancel()
+        hideJob = recyclerView.requireLifecycleOwner().runDelayed(delayMillis) {
+            hideJob = null
+            animateTo(0)
+        }
     }
 
     private fun animateTo(alpha: Int) {

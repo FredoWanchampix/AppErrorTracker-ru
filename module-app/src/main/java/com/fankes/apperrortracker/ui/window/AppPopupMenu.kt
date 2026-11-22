@@ -35,7 +35,10 @@ import com.highcapable.betterandroid.ui.component.adapter.factory.bindAdapter
 import com.highcapable.betterandroid.ui.component.adapter.recycler.cosmetic.RecyclerCosmetic
 import com.highcapable.betterandroid.ui.extension.component.base.getDrawableCompat
 import com.highcapable.betterandroid.ui.extension.component.base.toPx
+import com.highcapable.betterandroid.ui.extension.component.requireLifecycleOwner
+import com.highcapable.betterandroid.ui.extension.component.runDelayed
 import com.highcapable.betterandroid.ui.extension.view.layoutInflater
+import kotlinx.coroutines.Job
 import androidx.appcompat.R as AppCompat_R
 
 /**
@@ -81,7 +84,7 @@ class AppPopupMenu<T>(
         val isSingleSelection = !isMultiSelectEnabled && selectedItem != null
         val showsCheckmarks = isMultiSelectEnabled || isSingleSelection
         var pendingPosition: Int? = null
-        var pendingSelection: Runnable? = null
+        var pendingSelectionJob: Job? = null
 
         fun isPositionChecked(position: Int) = if (isSingleSelection && pendingPosition != null) position == pendingPosition
         else position in selectedPositions
@@ -95,8 +98,8 @@ class AppPopupMenu<T>(
 
             override fun onViewDetachedFromWindow(view: View) {
                 val position = pendingPosition ?: return
-                pendingSelection?.let(view::removeCallbacks)
-                pendingSelection = null
+                pendingSelectionJob?.cancel()
+                pendingSelectionJob = null
                 pendingPosition = null
                 if (isSingleSelection && position !in selectedPositions) {
                     updateCheckmark(position)
@@ -153,19 +156,17 @@ class AppPopupMenu<T>(
                         if (previousPosition != position) previousPosition?.let(::updateCheckmark)
                     }
                     // 给水波纹留出扩散时间，多选回调已在切换对钩时执行
-                    val finishSelection = Runnable {
-                        if (!isShowing) return@Runnable
+                    pendingSelectionJob = menuView.requireLifecycleOwner().runDelayed(ITEM_CLICK_DISMISS_DELAY) {
+                        if (!isShowing) return@runDelayed
                         if (isSingleSelection) {
                             selectedPositions.clear()
                             selectedPositions.add(position)
                         }
                         val shouldDismiss = isMultiSelectEnabled || onItemSelected(item)
-                        pendingSelection = null
+                        pendingSelectionJob = null
                         pendingPosition = null
                         if (shouldDismiss) dismiss()
                     }
-                    pendingSelection = finishSelection
-                    menuView.postDelayed(finishSelection, ITEM_CLICK_DISMISS_DELAY)
                 }
             }
         }

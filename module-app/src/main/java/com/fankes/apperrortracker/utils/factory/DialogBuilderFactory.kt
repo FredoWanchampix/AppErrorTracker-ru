@@ -25,18 +25,16 @@ package com.fankes.apperrortracker.utils.factory
 
 import android.app.Dialog
 import android.content.Context
-import android.os.Handler
-import android.os.Looper
 import android.view.View
 import android.view.WindowManager
 import androidx.appcompat.app.AlertDialog
-import androidx.core.os.postDelayed
 import androidx.viewbinding.ViewBinding
 import com.fankes.apperrortracker.R
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.shape.MaterialShapeDrawable
 import com.highcapable.betterandroid.ui.extension.binding.ViewBinding
 import com.highcapable.betterandroid.ui.extension.component.base.toPx
+import com.highcapable.betterandroid.ui.extension.component.runDelayed
 import com.highcapable.betterandroid.ui.extension.view.layoutInflater
 import com.highcapable.kavaref.extension.classOf
 import com.highcapable.yukihookapi.YukiHook
@@ -94,8 +92,6 @@ class DialogBuilder<VB : ViewBinding>(
 
     /** 是否允许点击对话框外部取消 */
     private var isCanceledOnTouchOutside = true
-
-    private val mainHandler = Handler(Looper.getMainLooper())
 
     /**
      * 获取 [DialogBuilder] 绑定布局对象
@@ -194,9 +190,10 @@ class DialogBuilder<VB : ViewBinding>(
                 setOnCancelListener { onCancel?.invoke() }
                 if (isPreventMisoperation) {
                     setOnShowListener {
+                        if (!isShowing) return@setOnShowListener
                         window?.run {
                             addFlags(WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE)
-                            mainHandler.postDelayed(1000) {
+                            this@apply.runDelayed(1000) {
                                 clearFlags(WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE)
                             }
                         }

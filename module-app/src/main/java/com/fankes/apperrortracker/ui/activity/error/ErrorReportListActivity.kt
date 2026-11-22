@@ -84,7 +84,6 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -808,8 +807,7 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
         setHistoryViewControlsEnabled(false)
         reportsVersion = FrameworkTool.appErrorReportsVersion.value
         if (scrollToTop) history.swipeRefreshLayout.isRefreshing = false
-        else if (!history.swipeRefreshLayout.isRefreshing) launch {
-            delay(REFRESH_INDICATOR_DELAY_MS)
+        else if (!history.swipeRefreshLayout.isRefreshing) runDelayed(REFRESH_INDICATOR_DELAY_MS) {
             if (requestId == refreshRequestId && (activeRefreshScrollToTop != null || submittedScrollToTop != null))
                 history.swipeRefreshLayout.isRefreshing = true
         }
