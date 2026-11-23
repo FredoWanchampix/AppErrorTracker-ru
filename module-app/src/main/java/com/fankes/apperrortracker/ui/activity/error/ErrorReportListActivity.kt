@@ -393,6 +393,7 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
                 context = this,
                 initialFilters = appFilters,
                 isFiltering = isFiltering,
+                showCandidatesOnEmptyClick = true,
                 loadCandidates = { request, callback -> FrameworkTool.fetchReportAppCandidates(this, request, callback) },
                 onConfirm = ::applyAppFilters,
                 onClear = ::clearAppFilters,

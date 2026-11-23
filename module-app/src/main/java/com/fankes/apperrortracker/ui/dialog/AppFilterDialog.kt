@@ -53,6 +53,7 @@ import kotlinx.coroutines.Job
  * @param initialFilters 当前过滤条件
  * @param isFiltering 是否显示清除过滤按钮
  * @param maxCandidates 候选数量上限，默认为 5
+ * @param showCandidatesOnEmptyClick 是否在点击空输入框时展开候选，默认为 false
  * @param loadCandidates 按名称或包名和应用游标读取一页候选
  * @param onConfirm 提交过滤条件
  * @param onClear 清除过滤条件
@@ -63,6 +64,7 @@ class AppFilterDialog(
     private val initialFilters: AppFiltersBean,
     private val isFiltering: Boolean,
     private val maxCandidates: Int = 5,
+    private val showCandidatesOnEmptyClick: Boolean = false,
     private val loadCandidates: (
         ReportHistoryBean.AppCandidatesRequest,
         (ReportStorageResult<ReportHistoryBean.AppCandidatesPage>) -> Unit
@@ -123,6 +125,9 @@ class AppFilterDialog(
         input.setOnFocusChangeListener { _, hasFocus ->
             if (!hasFocus) popup.dismiss()
         }
+        if (showCandidatesOnEmptyClick) input.setOnClickListener {
+            if (input.textToString().isEmpty()) updateQuery("", allowEmpty = true)
+        }
         input.setOnKeyListener { _, keyCode, event ->
             if (!popup.isShowing || !event.hasNoModifiers() ||
                 (keyCode != KeyEvent.KEYCODE_DPAD_UP && keyCode != KeyEvent.KEYCODE_DPAD_DOWN)
@@ -142,7 +147,7 @@ class AppFilterDialog(
             }
         }
         binding.filtersChipGroup.setOnCheckedStateChangeListener { _, _ ->
-            updateQuery(input.textToString(), allowShow = false)
+            updateQuery(input.textToString(), allowShow = false, allowEmpty = showCandidatesOnEmptyClick && popup.isShowing)
         }
     }
 
@@ -160,13 +165,14 @@ class AppFilterDialog(
         queryJob = null
         textWatcher?.let(binding.appFiltersEdit::removeTextChangedListener)
         binding.appFiltersEdit.onFocusChangeListener = null
+        binding.appFiltersEdit.setOnClickListener(null)
         binding.appFiltersEdit.setOnKeyListener(null)
         binding.appFiltersEdit.setOnEditorActionListener(null)
         popup.dismiss()
         iconLoader.release()
     }
 
-    private fun updateQuery(text: String, allowShow: Boolean = true) {
+    private fun updateQuery(text: String, allowShow: Boolean = true, allowEmpty: Boolean = false) {
         popup.invalidateSelection()
         queryGeneration++
         queryJob?.cancel()
@@ -175,7 +181,7 @@ class AppFilterDialog(
         query = text.trim()
         isLoading = false
         isSuppressed = !allowShow && (isSuppressed || !popup.isShowing)
-        hasMore = query.isNotEmpty()
+        hasMore = query.isNotEmpty() || allowEmpty
         if (hasMore && !isSuppressed) queryJob = context.requireLifecycleOwner().runDelayed(QUERY_DELAY_MS) {
             queryJob = null
             loadNextPage()
