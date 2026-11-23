@@ -35,6 +35,7 @@ import androidx.core.widget.TextViewCompat
 import com.fankes.apperrortracker.R
 import com.fankes.apperrortracker.bean.AppErrorReportBean
 import com.fankes.apperrortracker.data.ConfigData
+import com.fankes.apperrortracker.data.enum.ReportShareField
 import com.fankes.apperrortracker.data.factory.bind
 import com.fankes.apperrortracker.databinding.ActivityErrorReportDetailBinding
 import com.fankes.apperrortracker.ui.activity.base.BaseActivity
@@ -126,29 +127,28 @@ class ErrorReportController(
         /**
          * 选择要包含的内容后生成错误报告
          * @param title 对话框标题
+         * @param actionText 执行操作的按钮文本
          * @param callback 回调文件名和文件内容
          */
-        fun chooseReport(title: String, callback: (fileName: String, content: String) -> Unit) =
-            StackTraceShareHelper.showChoose(context = activity, title) { sDeviceBrand, sDeviceModel, sDisplay, sPackageName ->
-                val packageName = if (sPackageName) appErrorReport.packageName else "anonymous"
-                callback(
-                    "${packageName}_${appErrorReport.fileTime}.log",
-                    appErrorReport.stackOutputFileContent(sDeviceBrand, sDeviceModel, sDisplay, sPackageName)
-                )
+        fun chooseReport(title: String, actionText: String, callback: (fileName: String, content: String) -> Unit) =
+            StackTraceShareHelper.showChoose(context = activity, title, actionText) { includedFields ->
+                val packageName = if (ReportShareField.PACKAGE_NAME in includedFields) appErrorReport.packageName else "anonymous"
+                callback("${packageName}_${appErrorReport.fileTime}.log", appErrorReport.stackOutputFileContent(includedFields))
             }
         binding.exportIcon.setOnClickListener {
-            chooseReport(getString(R.string.export_to_file)) { fileName, content ->
+            chooseReport(getString(R.string.export_to_file), getString(R.string.export)) { fileName, content ->
                 logExport.launch(fileName, content)
             }
         }
         binding.shareIcon.setOnClickListener {
-            chooseReport(getString(R.string.share_error_report)) { fileName, content ->
+            chooseReport(getString(R.string.share_error_report), getString(R.string.share)) { fileName, content ->
                 runCatching {
                     val file = File(activity.cacheDir, fileName)
                     file.deleteOnExit()
                     file.writeText(content)
                     activity.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
                         type = "application/octet-stream"
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                         putExtra(Intent.EXTRA_STREAM, FileProvider.getUriForFile(activity, "${activity.packageName}.provider", file))
                     }, getString(R.string.share_error_report)))
                 }.onFailure { activity.toast(msg = "Create temp file failed") }

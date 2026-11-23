@@ -87,7 +87,7 @@
     <string name="alert_rules">Regras de alerta</string>
     <string name="error_recording">Registro de erros</string>
     <string name="alert_options">Opções de alerta</string>
-    <string name="report_appearance">Aparência do relatório</string>
+    <string name="error_reports">Relatórios de erro</string>
     <string name="only_show_errors_in_front">Só erros em primeiro plano</string>
     <string name="only_show_errors_in_main_process">Só erros do processo principal</string>
     <string name="only_show_errors_in_front_tip">Após ativar, os erros só serão exibidos quando o app estiver em primeiro plano (em uso). Os erros de apps em segundo plano não serão exibidos, mas ainda serão registrados no histórico de erros.</string>
@@ -186,8 +186,12 @@
     </plurals>
     <string name="ci_notice_dialog_title">Sobre versões de CI</string>
     <string name="ci_notice_dialog_content">Você está usando uma versão de CI com o ID de commit %1$s.\n\nAs versões de CI são geradas e publicadas automaticamente após cada commit, sem testes de estabilidade. Use por sua conta e risco.</string>
-    <string name="stack_trace_share_top_tip">Selecione o conteúdo que deseja compartilhar. Você pode ocultar o que não quiser mostrar.</string>
-    <string name="stack_trace_share_bottom_tip">O idioma e a região do sistema, as versões e os registros de erro não podem ser ocultados. Eles ajudam os desenvolvedores a localizar o problema.</string>
+    <string name="share">Compartilhar</string>
+    <string name="options">Opção</string>
+    <string name="privacy_settings">Configurações de privacidade</string>
+    <string name="privacy_settings_summary">Gerenciar as informações incluídas ao compartilhar ou exportar relatórios</string>
+    <string name="privacy_settings_tip">O idioma e a região do sistema, as versões e os registros de erro não podem ser ocultados. Eles ajudam os desenvolvedores a localizar o problema.</string>
+    <string name="stack_trace_share_top_tip">O conteúdo do relatório segue suas configurações de privacidade. Use “Opção” para ajustá-lo.</string>
     <string name="stack_trace_share_device_brand">Marca do dispositivo</string>
     <string name="stack_trace_share_device_model">Modelo do dispositivo</string>
     <string name="stack_trace_share_system_build_id">ID da compilação do sistema</string>

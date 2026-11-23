@@ -22,7 +22,11 @@
 package com.fankes.apperrortracker.utils.tool
 
 import android.content.Context
-import com.fankes.apperrortracker.databinding.DiaStackTraceShareBinding
+import android.view.Gravity
+import com.fankes.apperrortracker.R
+import com.fankes.apperrortracker.data.ConfigData
+import com.fankes.apperrortracker.data.enum.ReportShareField
+import com.fankes.apperrortracker.ui.window.AppPopupMenu
 import com.fankes.apperrortracker.utils.factory.showDialog
 
 /**
@@ -31,27 +35,40 @@ import com.fankes.apperrortracker.utils.factory.showDialog
 object StackTraceShareHelper {
 
     /**
-     * 显示分享选择器
+     * 显示报告分享或导出对话框，选项的调整仅对本次操作生效
      * @param context 当前实例
      * @param title 对话框标题
-     * @param onChoose 回调选择的结果
+     * @param actionText 执行操作的按钮文本
+     * @param message 操作的补充说明
+     * @param onChoose 回调本次包含的信息快照
      */
     fun showChoose(
         context: Context,
         title: String,
-        onChoose: (sDeviceBrand: Boolean, sDeviceModel: Boolean, sDisplay: Boolean, sPackageName: Boolean) -> Unit
+        actionText: String,
+        message: String? = null,
+        onChoose: (Set<ReportShareField>) -> Unit
     ) {
-        context.showDialog<DiaStackTraceShareBinding> {
+        val includedFields = ReportShareField.entries.filterTo(mutableSetOf()) { ConfigData.getBoolean(it.preference) }
+        context.showDialog {
             this.title = title
-            confirmButton {
-                val sDeviceBrand = binding.configCheck0.isChecked
-                val sDeviceModel = binding.configCheck1.isChecked
-                val sDisplay = binding.configCheck2.isChecked
-                val sPackageName = binding.configCheck3.isChecked
-                onChoose(sDeviceBrand, sDeviceModel, sDisplay, sPackageName)
-                cancel()
-            }
+            msg = listOfNotNull(
+                message,
+                context.getString(R.string.stack_trace_share_top_tip)
+            ).joinToString("\n\n")
+            confirmButton(actionText) { onChoose(includedFields.toSet()) }
             cancelButton()
+            neutralButton(context.getString(R.string.options), autoDismiss = false) { anchor ->
+                AppPopupMenu(
+                    context,
+                    ReportShareField.entries.map { it.titleRes to it },
+                    isMultiSelectEnabled = true,
+                    initialSelectedItems = includedFields
+                ) { field ->
+                    if (!includedFields.add(field)) includedFields.remove(field)
+                    false
+                }.show(anchor, gravity = Gravity.START)
+            }
         }
     }
 }

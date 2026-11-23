@@ -71,6 +71,18 @@ object ConfigData {
     /** 异常堆栈内容自动换行 */
     val ENABLE_AUTO_WRAP_ERROR_STACK_TRACE = PreferenceData("_enable_auto_wrap_error_stack_trace", false)
 
+    /** 分享和导出报告时默认包含设备品牌 */
+    val REPORT_INCLUDE_DEVICE_BRAND = PreferenceData("_report_include_device_brand", true)
+
+    /** 分享和导出报告时默认包含设备型号 */
+    val REPORT_INCLUDE_DEVICE_MODEL = PreferenceData("_report_include_device_model", true)
+
+    /** 分享和导出报告时默认包含系统构建 ID */
+    val REPORT_INCLUDE_SYSTEM_BUILD_ID = PreferenceData("_report_include_system_build_id", true)
+
+    /** 分享和导出报告时默认包含应用包名 */
+    val REPORT_INCLUDE_PACKAGE_NAME = PreferenceData("_report_include_package_name", true)
+
     /** 当前实例 - [Context] or [PackageParam] */
     private var instance: Any? = null
 

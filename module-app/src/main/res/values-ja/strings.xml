@@ -87,7 +87,7 @@
     <string name="alert_rules">通知条件</string>
     <string name="error_recording">エラー記録</string>
     <string name="alert_options">通知設定</string>
-    <string name="report_appearance">レポートの外観</string>
+    <string name="error_reports">エラーレポート</string>
     <string name="only_show_errors_in_front">使用中のアプリのエラーのみ表示</string>
     <string name="only_show_errors_in_main_process">メインプロセスのエラーのみ表示</string>
     <string name="only_show_errors_in_front_tip">有効化すると、エラーが発生したアプリがフォアグラウンド(使用中)にある場合にのみエラー情報が表示されます。バックグラウンドのアプリで発生したエラーは表示されませんが、エラー履歴には記録されます。</string>
@@ -179,8 +179,12 @@
     </plurals>
     <string name="ci_notice_dialog_title">CI 自動ビルドの説明</string>
     <string name="ci_notice_dialog_content">あなたはコミット ID %1$s の CI 自動ビルドを使用しています。\n\nこれはコードがコミットされた後に自動的にトリガーおよびビルドされ、自動的にコンパイルおよびリリースされるものであり、安定性はテストされていないため、自己責任で使用してください。</string>
-    <string name="stack_trace_share_top_tip">共有する情報を選択し、見せたくない情報の一部を非表示にする事ができます。</string>
-    <string name="stack_trace_share_bottom_tip">システムの言語地域、バージョン、アプリのバージョン、およびエラーログは隠してはいけない情報として共有する必要があります。これらの情報は、開発者が問題を特定するのに役立ちます。</string>
+    <string name="share">共有</string>
+    <string name="options">オプション</string>
+    <string name="privacy_settings">プライバシー設定</string>
+    <string name="privacy_settings_summary">レポートの共有・エクスポート時に含める情報を管理</string>
+    <string name="privacy_settings_tip">システムの言語地域、バージョン、アプリのバージョン、およびエラーログは隠してはいけない情報として共有する必要があります。これらの情報は、開発者が問題を特定するのに役立ちます。</string>
+    <string name="stack_trace_share_top_tip">レポートの内容にはプライバシー設定が適用されます。「オプション」で変更できます。</string>
     <string name="stack_trace_share_device_brand">デバイスのブランド</string>
     <string name="stack_trace_share_device_model">デバイスのモデル</string>
     <string name="stack_trace_share_system_build_id">システムビルド ID</string>

@@ -24,6 +24,7 @@
 package com.fankes.apperrortracker.ui.activity.main
 
 import android.content.Context
+import android.graphics.Rect
 import android.os.Build
 import android.transition.ChangeBounds
 import android.transition.Fade
@@ -31,6 +32,7 @@ import android.transition.TransitionManager
 import android.transition.TransitionSet
 import android.view.View
 import android.view.ViewGroup
+import androidx.core.view.doOnNextLayout
 import androidx.core.view.isVisible
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.repeatOnLifecycle
@@ -41,6 +43,7 @@ import com.fankes.apperrortracker.const.ModuleVersion
 import com.fankes.apperrortracker.data.AppErrorConfigData
 import com.fankes.apperrortracker.data.ConfigData
 import com.fankes.apperrortracker.data.enum.AppErrorConfigType
+import com.fankes.apperrortracker.data.enum.ReportShareField
 import com.fankes.apperrortracker.data.factory.bind
 import com.fankes.apperrortracker.databinding.ActivityMainBinding
 import com.fankes.apperrortracker.databinding.PageAboutBinding
@@ -143,7 +146,7 @@ class MainActivity : BaseActivity<ActivityMainBinding>() {
     }
 
     private fun onCreate(available: Boolean) {
-        initConfigBindings()
+        initConfigBindings(available)
         // Application 启动时框架服务还未连接，这时读到的应用配置是空的，需要在连接后重新读取
         AppErrorConfigData.refresh()
         refreshTemplateSummary()
@@ -236,8 +239,9 @@ class MainActivity : BaseActivity<ActivityMainBinding>() {
      * 初始化读写偏好设置的开关绑定
      *
      * YukiHook 在 modern 下需要连接框架服务后才会装载偏好设置，否则读到的是回退的私有存储，所以必须在框架服务回调后调用
+     * @param isAvailable 框架服务是否就绪
      */
-    private fun initConfigBindings() {
+    private fun initConfigBindings(isAvailable: Boolean) {
         configBinding.onlyShowErrorsInFrontSwitch.bind(ConfigData.ENABLE_ONLY_SHOW_ERRORS_IN_FRONT)
         configBinding.onlyShowErrorsInMainProcessSwitch.bind(ConfigData.ENABLE_ONLY_SHOW_ERRORS_IN_MAIN)
         configBinding.autoMuteCrashFloodsSwitch.bind(ConfigData.ENABLE_AUTO_MUTE_CRASH_FLOODS) {
@@ -253,12 +257,29 @@ class MainActivity : BaseActivity<ActivityMainBinding>() {
         configBinding.errorsDialogPreventMisoperationSwitch.bind(ConfigData.ENABLE_PREVENT_MISOPERATION_FOR_DIALOG)
         configBinding.enableMaterial3AppErrorsDialogSwitch.bind(ConfigData.ENABLE_MATERIAL3_STYLE_APP_ERRORS_DIALOG)
         configBinding.alwaysUseDarkStackTraceSwitch.bind(ConfigData.ALWAYS_USE_DARK_STACK_TRACE)
+        listOf(
+            ReportShareField.DEVICE_BRAND to configBinding.deviceBrandSwitch,
+            ReportShareField.DEVICE_MODEL to configBinding.deviceModelSwitch,
+            ReportShareField.SYSTEM_BUILD_ID to configBinding.systemBuildIdSwitch,
+            ReportShareField.PACKAGE_NAME to configBinding.packageNameSwitch
+        ).forEach { (field, button) ->
+            button.text = getString(field.titleRes)
+            button.isEnabled = isAvailable
+            if (isAvailable) button.bind(field.preference)
+        }
         configBinding.showProjectPromotionSwitch.bind(ConfigData.SHOW_PROJECT_PROMOTION)
     }
 
     /** 初始化按钮的点击事件，它们不依赖模块是否激活 */
     private fun initListeners() {
         configBinding.recordUnreportedErrorsContainer.isVisible = AndroidVersion.isAtLeast(AndroidVersion.O)
+        configBinding.privacySettingsItem.setOnClickListener {
+            val content = configBinding.privacySettingsContent
+            toggleExpandableGroup(configBinding.root, content, configBinding.privacySettingsArrow)
+            if (content.isVisible) content.doOnNextLayout {
+                if (it.isVisible) it.requestRectangleOnScreen(Rect(0, 0, it.width, it.height), false)
+            }
+        }
         // 系统版本点击事件
         homeBinding.mainTextSystemVersion.setOnClickListener {
             showDialog {
@@ -289,8 +310,12 @@ class MainActivity : BaseActivity<ActivityMainBinding>() {
         // 关于页面的链接点击事件
         aboutBinding.aboutProfileItem.setOnClickListener { openBrowser(url = GITHUB_PROFILE_URL) }
         aboutBinding.aboutRepoItem.setOnClickListener { openBrowser(url = GITHUB_REPO_URL) }
-        aboutBinding.linkTelegram.setOnClickListener { toggleLinkGroup(aboutBinding.linkTelegramContent, aboutBinding.linkTelegramArrow) }
-        aboutBinding.linkQq.setOnClickListener { toggleLinkGroup(aboutBinding.linkQqContent, aboutBinding.linkQqArrow) }
+        aboutBinding.linkTelegram.setOnClickListener {
+            toggleExpandableGroup(aboutBinding.root, aboutBinding.linkTelegramContent, aboutBinding.linkTelegramArrow)
+        }
+        aboutBinding.linkQq.setOnClickListener {
+            toggleExpandableGroup(aboutBinding.root, aboutBinding.linkQqContent, aboutBinding.linkQqArrow)
+        }
         aboutBinding.linkTelegramCi.setOnClickListener { openBrowser(url = TELEGRAM_CI_URL) }
         aboutBinding.linkTelegramOfficialChannel.setOnClickListener { openBrowser(url = TELEGRAM_OFFICIAL_CHANNEL_URL) }
         aboutBinding.linkTelegramChannel.setOnClickListener { openBrowser(url = TELEGRAM_CHANNEL_URL) }
@@ -307,14 +332,15 @@ class MainActivity : BaseActivity<ActivityMainBinding>() {
     }
 
     /**
-     * 展开或收起关于页面的联系方式分组
+     * 展开或收起卡片内的设置或联系方式分组
+     * @param root 执行过渡动画的页面容器
      * @param content 分组的子条目容器
      * @param arrow 分组右侧的箭头
      */
-    private fun toggleLinkGroup(content: View, arrow: View) {
+    private fun toggleExpandableGroup(root: ViewGroup, content: View, arrow: View) {
         // 默认的 AutoTransition 会先淡出再变形最后淡入，这里改为同时进行
         // 面板自身只做淡入淡出，其隐藏时保留的是旧位置，参与位移会从旧位置飘过来
-        TransitionManager.beginDelayedTransition(aboutBinding.root, TransitionSet().apply {
+        TransitionManager.beginDelayedTransition(root, TransitionSet().apply {
             duration = 200
             ordering = TransitionSet.ORDERING_TOGETHER
             addTransition(Fade())

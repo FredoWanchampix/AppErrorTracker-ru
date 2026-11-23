@@ -47,6 +47,7 @@ import com.fankes.apperrortracker.bean.AppFiltersBean
 import com.fankes.apperrortracker.bean.ReportHistoryBean
 import com.fankes.apperrortracker.bean.ReportStorageResult
 import com.fankes.apperrortracker.bean.enum.AppFiltersType
+import com.fankes.apperrortracker.data.enum.ReportShareField
 import com.fankes.apperrortracker.databinding.ActivityErrorReportDetailBinding
 import com.fankes.apperrortracker.databinding.ActivityErrorReportHistoryBinding
 import com.fankes.apperrortracker.databinding.AdapterErrorReportListBinding
@@ -95,9 +96,7 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
     companion object {
 
         private const val PAGE_PREFETCH = 8
-
         private const val GROUP_PRE_LAYOUT_MAX_ROWS = 1_000
-
         private const val REFRESH_INDICATOR_DELAY_MS = 500L
 
         private const val STATE_REPORT_FILE = "report_file"
@@ -1161,29 +1160,21 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
         cancelButton()
     }
 
-    private fun showExportReportsDialog(fileNames: List<String>) = showDialog {
-        title = resources.getQuantityString(R.plurals.export_records, fileNames.size, fileNames.size)
-        msg = getString(R.string.are_you_sure_export_error_reports)
-        confirmButton { exportReports(fileNames) }
-        cancelButton()
-    }
-
-    /** 分批读取报告并生成压缩包，整个过程使用一个可取消的协程 */
-    private fun exportReports(fileNames: List<String>) {
+    private fun showExportReportsDialog(fileNames: List<String>) {
         if (exportJob?.isCompleted == false || pendingExportArchive != null) return
-        StackTraceShareHelper.showChoose(context = this, getString(R.string.export)) { sDeviceBrand, sDeviceModel, sDisplay, sPackageName ->
+        StackTraceShareHelper.showChoose(
+            context = this,
+            title = resources.getQuantityString(R.plurals.export_records, fileNames.size, fileNames.size),
+            actionText = getString(R.string.export),
+            message = getString(R.string.are_you_sure_export_error_reports)
+        ) { includedFields ->
             if (exportJob?.isCompleted == false || pendingExportArchive != null) return@showChoose
-            startReportExport(fileNames, sDeviceBrand, sDeviceModel, sDisplay, sPackageName)
+            startReportExport(fileNames, includedFields)
         }
     }
 
-    private fun startReportExport(
-        fileNames: List<String>,
-        showDeviceBrand: Boolean,
-        showDeviceModel: Boolean,
-        showDisplay: Boolean,
-        showPackageName: Boolean
-    ) {
+    /** 分批读取报告并生成压缩包，整个过程使用一个可取消的协程 */
+    private fun startReportExport(fileNames: List<String>, includedFields: Set<ReportShareField>) {
         val directory = File(cacheDir, "temp")
         val archive = File(cacheDir, "temp_${System.currentTimeMillis()}.zip")
         showDialog<DiaProgressBinding> {
@@ -1220,9 +1211,10 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
                             runCatching {
                                 reports.forEachIndexed { index, bean ->
                                     ensureActive()
-                                    val packageName = if (showPackageName) bean.packageName else "anonymous_${count + index}"
+                                    val packageName = if (ReportShareField.PACKAGE_NAME in includedFields) bean.packageName
+                                    else "anonymous_${count + index}"
                                     File(directory, "${packageName}_${bean.fileTime}_${bean.pid}.log")
-                                        .writeText(bean.stackOutputFileContent(showDeviceBrand, showDeviceModel, showDisplay, showPackageName))
+                                        .writeText(bean.stackOutputFileContent(includedFields))
                                 }
                             }.also { ensureActive() }
                         }

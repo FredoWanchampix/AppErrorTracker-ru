@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
@@ -313,7 +314,7 @@
             android:alpha="0.6"
             android:ellipsize="end"
             android:singleLine="true"
-            android:text="@string/report_appearance"
+            android:text="@string/error_reports"
             android:textColor="@color/colorTextGray"
             android:textSize="13sp" />
 
@@ -322,12 +323,137 @@
             android:layout_height="wrap_content"
             android:layout_marginLeft="15dp"
             android:layout_marginRight="15dp"
-            android:animateLayoutChanges="true"
             android:background="@drawable/bg_permotion_round"
+            android:clipToOutline="true"
             android:elevation="0dp"
             android:gravity="center"
-            android:orientation="vertical"
-            android:paddingTop="10dp">
+            android:orientation="vertical">
+
+            <LinearLayout
+                android:id="@+id/privacy_settings_item"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:padding="15dp">
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:minHeight="20dp"
+                        android:text="@string/privacy_settings"
+                        android:textColor="@color/colorTextGray"
+                        android:textSize="15sp" />
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:alpha="0.6"
+                        android:lineSpacingExtra="6dp"
+                        android:text="@string/privacy_settings_summary"
+                        android:textColor="@color/colorTextDark"
+                        android:textSize="12sp" />
+                </LinearLayout>
+
+                <ImageView
+                    android:id="@+id/privacy_settings_arrow"
+                    android:layout_width="16dp"
+                    android:layout_height="16dp"
+                    android:layout_marginStart="10dp"
+                    android:alpha="0.5"
+                    android:src="@drawable/ic_arrow_right"
+                    app:tint="@color/colorTextGray" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/privacy_settings_content"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="15dp"
+                android:layout_marginEnd="15dp"
+                android:layout_marginBottom="15dp"
+                android:background="@drawable/bg_sub_card_round"
+                android:clipToOutline="true"
+                android:orientation="vertical"
+                android:paddingHorizontal="15dp"
+                android:paddingVertical="8dp"
+                android:visibility="gone">
+
+                <com.fankes.apperrortracker.ui.widget.AppSwitch
+                    android:id="@+id/device_brand_switch"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:enabled="false"
+                    android:paddingTop="5dp"
+                    android:paddingBottom="8dp"
+                    android:textAllCaps="false"
+                    android:textColor="@color/colorTextGray"
+                    android:textSize="15sp"
+                    tools:text="@string/stack_trace_share_device_brand" />
+
+                <com.fankes.apperrortracker.ui.widget.AppSwitch
+                    android:id="@+id/device_model_switch"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:enabled="false"
+                    android:paddingTop="5dp"
+                    android:paddingBottom="8dp"
+                    android:textAllCaps="false"
+                    android:textColor="@color/colorTextGray"
+                    android:textSize="15sp"
+                    tools:text="@string/stack_trace_share_device_model" />
+
+                <com.fankes.apperrortracker.ui.widget.AppSwitch
+                    android:id="@+id/system_build_id_switch"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:enabled="false"
+                    android:paddingTop="5dp"
+                    android:paddingBottom="8dp"
+                    android:textAllCaps="false"
+                    android:textColor="@color/colorTextGray"
+                    android:textSize="15sp"
+                    tools:text="@string/stack_trace_share_system_build_id" />
+
+                <com.fankes.apperrortracker.ui.widget.AppSwitch
+                    android:id="@+id/package_name_switch"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:enabled="false"
+                    android:paddingTop="5dp"
+                    android:paddingBottom="8dp"
+                    android:textAllCaps="false"
+                    android:textColor="@color/colorTextGray"
+                    android:textSize="15sp"
+                    tools:text="@string/stack_trace_share_package_name" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="5dp"
+                    android:alpha="0.6"
+                    android:lineSpacingExtra="6dp"
+                    android:text="@string/privacy_settings_tip"
+                    android:textColor="@color/colorTextDark"
+                    android:textSize="12sp" />
+            </LinearLayout>
+
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="0.5dp"
+                android:layout_marginStart="15dp"
+                android:layout_marginEnd="15dp"
+                android:alpha="0.15"
+                android:background="@color/colorTextGray" />
 
             <com.fankes.apperrortracker.ui.widget.AppSwitch
                 android:id="@+id/always_use_dark_stack_trace_switch"
@@ -335,7 +461,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginLeft="15dp"
                 android:layout_marginRight="15dp"
-                android:paddingTop="5dp"
+                android:paddingTop="15dp"
                 android:paddingBottom="8dp"
                 android:text="@string/always_use_dark_stack_trace"
                 android:textAllCaps="false"

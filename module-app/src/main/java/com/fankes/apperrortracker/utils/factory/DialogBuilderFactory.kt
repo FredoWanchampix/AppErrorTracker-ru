@@ -23,7 +23,6 @@
 
 package com.fankes.apperrortracker.utils.factory
 
-import android.app.Dialog
 import android.content.Context
 import android.view.View
 import android.view.WindowManager
@@ -84,8 +83,11 @@ class DialogBuilder<VB : ViewBinding>(
     /** 对话框取消监听 */
     private var onCancel: (() -> Unit)? = null
 
+    /** 第三个按钮保持对话框打开时的点击事件 */
+    private var onNeutralButtonClick: ((View) -> Unit)? = null
+
     /** 对话框实例 */
-    private var dialogInstance: Dialog? = null
+    private var dialogInstance: AlertDialog? = null
 
     /** 自定义布局 */
     private var customLayoutView: View? = null
@@ -158,10 +160,12 @@ class DialogBuilder<VB : ViewBinding>(
     /**
      * 设置对话框第三个按钮
      * @param text 按钮文本内容
-     * @param callback 点击事件
+     * @param autoDismiss 点击后是否自动关闭对话框
+     * @param callback 点击事件，提供按钮视图作为弹出菜单的锚点
      */
-    fun neutralButton(text: String = context.getString(R.string.more), callback: () -> Unit = {}) {
-        instance?.setNeutralButton(text) { _, _ -> callback() }
+    fun neutralButton(text: String = context.getString(R.string.more), autoDismiss: Boolean = true, callback: (View) -> Unit = {}) {
+        onNeutralButtonClick = if (autoDismiss) null else callback
+        instance?.setNeutralButton(text) { _, _ -> dialogInstance?.getButton(AlertDialog.BUTTON_NEUTRAL)?.let(callback) }
     }
 
     /**
@@ -199,7 +203,11 @@ class DialogBuilder<VB : ViewBinding>(
                         }
                     }
                 }
-            }?.show()
+            }?.apply {
+                show()
+                // AlertDialog 默认会在按钮回调后关闭，保留对话框时需要替换按钮监听
+                onNeutralButtonClick?.let { getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(it) }
+            }
         }
     }
 }

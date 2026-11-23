@@ -86,7 +86,7 @@
     <string name="alert_rules">Alert Rules</string>
     <string name="error_recording">Error Recording</string>
     <string name="alert_options">Alert Options</string>
-    <string name="report_appearance">Report Appearance</string>
+    <string name="error_reports">Error Reports</string>
     <string name="only_show_errors_in_front">Foreground app errors only</string>
     <string name="only_show_errors_in_main_process">Main process errors only</string>
     <string name="only_show_errors_in_front_tip">After enabling, errors are only shown when the crashing app is in the foreground (in use). Errors from background apps are not shown but are still saved in the error history.</string>
@@ -192,8 +192,12 @@
     <string name="ci_notice_dialog_content">You are using a CI build with Commit ID %1$s.\n\nCI builds are triggered, built and released automatically after each code commit, without any stability testing. Use at your own risk.</string>
     <string name="app_target_sdk" translatable="false">Target %1$s</string>
     <string name="app_min_sdk" translatable="false">Min %1$s</string>
-    <string name="stack_trace_share_top_tip">Select the content you want to share. You can hide anything you do not want to show.</string>
-    <string name="stack_trace_share_bottom_tip">The system language and region, versions and error logs cannot be hidden. They help developers locate the problem.</string>
+    <string name="share">Share</string>
+    <string name="options">Option</string>
+    <string name="privacy_settings">Privacy Settings</string>
+    <string name="privacy_settings_summary">Manage the information included when sharing or exporting reports</string>
+    <string name="privacy_settings_tip">The system language and region, versions and error logs cannot be hidden. They help developers locate the problem.</string>
+    <string name="stack_trace_share_top_tip">Report content follows your privacy settings. Use “Option” to adjust it.</string>
     <string name="stack_trace_share_device_brand">Device Brand</string>
     <string name="stack_trace_share_device_model">Device Model</string>
     <string name="stack_trace_share_system_build_id">System Build ID</string>

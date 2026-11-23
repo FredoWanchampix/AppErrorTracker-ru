@@ -88,7 +88,7 @@
     <string name="alert_rules">提醒规则</string>
     <string name="error_recording">异常记录</string>
     <string name="alert_options">提醒选项</string>
-    <string name="report_appearance">报告外观</string>
+    <string name="error_reports">错误报告</string>
     <string name="only_show_errors_in_front">仅显示前台应用发生的异常</string>
     <string name="only_show_errors_in_main_process">仅显示应用主进程发生的异常</string>
     <string name="only_show_errors_in_front_tip">启用后，只有应用处于前台 (正在使用中) 时才会显示其发生的异常，发生异常的后台应用虽然不会有任何提醒信息，但是它们都会被记录到异常历史中。</string>
@@ -179,8 +179,12 @@
     </plurals>
     <string name="ci_notice_dialog_title">CI 自动构建说明</string>
     <string name="ci_notice_dialog_content">你正在使用的是 CI 自动构建版本，Commit ID 为 %1$s。\n\n它是由代码提交后自动触发并构建、自动编译发布的，并未经任何稳定性测试，使用风险自负。</string>
-    <string name="stack_trace_share_top_tip">选择你想要分享的内容，你可以隐藏部分你不想展示的内容。</string>
-    <string name="stack_trace_share_bottom_tip">系统语言区域、版本、应用版本和错误日志为必须分享的内容，不能被隐藏，它们有助于开发者定位问题。</string>
+    <string name="share">分享</string>
+    <string name="options">选项</string>
+    <string name="privacy_settings">隐私设置</string>
+    <string name="privacy_settings_summary">管理分享和导出报告时所包含的信息</string>
+    <string name="privacy_settings_tip">系统语言区域、版本、应用版本和错误日志为必须分享的内容，不能被隐藏，它们有助于开发者定位问题。</string>
+    <string name="stack_trace_share_top_tip">报告内容将跟随隐私设置，你可以通过 “选项” 重新进行调整。</string>
     <string name="stack_trace_share_device_brand">设备制造商</string>
     <string name="stack_trace_share_device_model">设备型号</string>
     <string name="stack_trace_share_system_build_id">系统构建 ID</string>
