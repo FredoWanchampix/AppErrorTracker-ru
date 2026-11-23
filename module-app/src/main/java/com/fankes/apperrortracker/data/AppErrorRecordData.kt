@@ -398,7 +398,7 @@ object AppErrorRecordData {
             "Cannot discard incomplete report index"
         }
         database = buildReportIndex(context)
-        YLog.info("Rebuilding report index from $fileCount report files")
+        if (fileCount > 0) YLog.info("Rebuilding report index from $fileCount report files")
         listReportFiles(errorReportsDataFolder).chunked(INDEX_BATCH_SIZE).forEach { files ->
             checkActive()
             dao.putReports(files.map { ReportIndexRow.fromReport(readReportFile(it)) })
@@ -406,7 +406,7 @@ object AppErrorRecordData {
         checkActive()
         check(dao.count() == fileCount) { "Report files changed while the index was being built" }
         dao.setCompletion(ReportIndexDatabase.Completion(complete = true))
-        YLog.info("Built report index for $fileCount reports")
+        if (fileCount > 0) YLog.info("Built report index for $fileCount reports")
     }
 
     private fun closeReportIndex() {
