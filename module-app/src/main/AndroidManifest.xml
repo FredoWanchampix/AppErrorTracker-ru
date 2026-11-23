@@ -24,7 +24,6 @@
         <activity
             android:name=".ui.activity.main.MainActivity"
             android:exported="true"
-            android:screenOrientation="behind"
             android:theme="@style/Theme.AppErrorTracker.Starting">
 
             <intent-filter>
@@ -38,7 +37,6 @@
             android:name="${applicationId}.Home"
             android:exported="true"
             android:label="@string/app_name"
-            android:screenOrientation="behind"
             android:targetActivity=".ui.activity.main.MainActivity">
 
             <intent-filter>
@@ -50,23 +48,19 @@
 
         <activity
             android:name=".ui.activity.main.ConfigureActivity"
-            android:exported="false"
-            android:screenOrientation="behind" />
+            android:exported="false" />
 
         <activity
             android:name=".ui.activity.debug.LoggerActivity"
-            android:exported="false"
-            android:screenOrientation="behind" />
+            android:exported="false" />
 
         <activity
             android:name=".ui.activity.error.ErrorReportListActivity"
-            android:exported="true"
-            android:screenOrientation="behind" />
+            android:exported="true" />
 
         <activity
             android:name=".ui.activity.error.MutedAppsActivity"
-            android:exported="true"
-            android:screenOrientation="behind" />
+            android:exported="true" />
 
         <activity
             android:name=".ui.activity.error.ErrorReportDetailActivity"
@@ -92,6 +86,7 @@
             android:authorities="${applicationId}.provider"
             android:exported="false"
             android:grantUriPermissions="true">
+
             <meta-data
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths" />
