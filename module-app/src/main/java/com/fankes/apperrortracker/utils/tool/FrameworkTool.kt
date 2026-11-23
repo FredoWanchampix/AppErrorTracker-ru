@@ -41,6 +41,7 @@ import com.highcapable.yukihookapi.hook.factory.systemDataChannel
 import com.highcapable.yukihookapi.hook.log.YLog
 import com.highcapable.yukihookapi.hook.param.PackageParam
 import com.highcapable.yukihookapi.hook.xposed.channel.data.ChannelData
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -415,8 +416,10 @@ object FrameworkTool {
     /** 分批获取完整范围的选择标识 */
     fun fetchReportSelectionScope(context: Context, scope: ReportHistoryBean.ScopeRequest,
         result: (ReportStorageResult<ReportHistoryBean.Scope>) -> Unit) = requestHistory(context, scope, {
-        val header = it.first() as ReportHistoryBean.ScopeHeader
-        ReportHistoryBean.Scope(decodeScope(it[1] as ByteArray), header.revision, header.nextKey)
+        withContext(Dispatchers.Default) {
+            val header = it.first() as ReportHistoryBean.ScopeHeader
+            ReportHistoryBean.Scope(decodeScope(it[1] as ByteArray), header.revision, header.nextKey)
+        }
     }, result)
 
     /** 按文件名分批获取完整报告 */
@@ -625,14 +628,14 @@ object FrameworkTool {
     private fun <T> requestHistory(
         context: Context,
         payload: Any,
-        decode: (List<Any>) -> T,
+        decode: suspend (List<Any>) -> T,
         result: (ReportStorageResult<T>) -> Unit
     ) = requestHistory(context, payload, decode, REQUEST_TIMEOUT_MS, result)
 
     private fun <T> requestHistory(
         context: Context,
         payload: Any,
-        decode: (List<Any>) -> T,
+        decode: suspend (List<Any>) -> T,
         timeoutMs: Long,
         result: (ReportStorageResult<T>) -> Unit
     ) {
@@ -643,7 +646,7 @@ object FrameworkTool {
         context: Context,
         payload: Any,
         timeoutMs: Long,
-        decode: (List<Any>) -> T
+        decode: suspend (List<Any>) -> T
     ): ReportStorageResult<T> {
         val id = UUID.randomUUID().toString()
         val channel = context.systemDataChannel()
@@ -667,6 +670,7 @@ object FrameworkTool {
         val status = response?.getOrNull(1) as? ReportStorageResult.Status ?: ReportStorageResult.Status.TIMEOUT
         return if (status != ReportStorageResult.Status.READY) ReportStorageResult(status)
         else runCatching { ReportStorageResult(status, decode(response.orEmpty().drop(2))) }.getOrElse {
+            if (it is CancellationException) throw it
             YLog.error("Cannot decode error history response", it)
             ReportStorageResult(ReportStorageResult.Status.FAILED)
         }

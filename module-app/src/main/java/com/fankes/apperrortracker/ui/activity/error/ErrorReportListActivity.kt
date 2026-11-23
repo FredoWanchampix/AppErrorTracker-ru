@@ -250,6 +250,8 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
     private val selection = ListSelection(RecordItem::rowKey)
     private var isSelectingScope = false
     private var selectionScopeId = 0
+    private var selectionScopeJob: Job? = null
+    private var pendingScopeInvert: Boolean? = null
 
     /** 按启用顺序记录历史列表的显示模式 */
     private val viewModes = linkedSetOf<ViewMode>()
@@ -422,7 +424,9 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
                             addTransition(Fade().addTarget(R.id.item_check))
                         })
                     }
-                    selection.bind(header.root, header.itemCheck, item)
+                    val isChecked = pendingScopeInvert?.let { !it || !selection.contains(item) } ?: selection.contains(item)
+                    selection.bind(header.root, header.itemCheck, item, isChecked)
+                    header.itemCheck.isEnabled = pendingScopeInvert == null
                     header.itemCheck.setOnClickListener {
                         val index = position.value
                         val current = displayedItems.getOrNull(index) ?: return@setOnClickListener
@@ -780,6 +784,10 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
             return
         }
         val query = historyQuery
+        if (isSelectingScope) {
+            cancelSelectionOperation()
+            notifySelectionChanged()
+        }
         val anchor = if (!scrollToTop) pendingHistoryAnchor ?: findListAnchor() else null
         if (anchor != null) pendingHistoryAnchor = anchor
         val requestId = ++refreshRequestId
@@ -895,12 +903,11 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
         if (isGroupMode != isEnabled) {
             history.listView.stopScroll()
             pendingHistoryAnchor = findListAnchor() ?: pendingHistoryAnchor
-            selectionScopeId++
-            isSelectingScope = false
-            if (selection.count > 0) {
+            val hasSelection = selection.count > 0 || pendingScopeInvert != null
+            cancelSelectionOperation()
+            if (hasSelection) {
                 selection.clear()
-                updateSelectionViews()
-                reportAdapter.wrapper.notifyItemRangeChanged(0, reportAdapter.itemCount, selection)
+                notifySelectionChanged()
             }
             if (isEnabled) viewModes.add(ViewMode.GROUP) else viewModes.remove(ViewMode.GROUP)
         }
@@ -925,8 +932,7 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
     }
 
     private fun setSelecting(isEnabled: Boolean, initialItem: RecordItem? = null) {
-        selectionScopeId++
-        isSelectingScope = false
+        cancelSelectionOperation()
         selection.isActive = isEnabled
         if (isEnabled) viewModes.add(ViewMode.SELECTION) else viewModes.remove(ViewMode.SELECTION)
         restoreViewCallback.isEnabled = viewModes.isNotEmpty()
@@ -951,6 +957,7 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
             icon.isVisible = selection.isActive
         }
         history.titleCountText.text = when {
+            pendingScopeInvert != null -> getString(R.string.loading)
             selection.isActive -> getString(R.string.selected_count, selection.count)
             isGroupMode -> resources.getQuantityString(R.plurals.issue_count, totalRows, totalRows)
             isFiltering -> resources.getQuantityString(R.plurals.result_count, totalRows, totalRows)
@@ -978,21 +985,53 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
     private fun finishSelectionOperation(operation: Int): Boolean {
         if (isDestroyed || operation != selectionScopeId) return false
         isSelectingScope = false
+        selectionScopeJob = null
+        pendingScopeInvert = null
         updateSelectionViews()
         return selection.isActive
     }
 
-    private fun selectScope(invert: Boolean) = withSelectionOperation { operation ->
-        val query = committedQuery
-        fetchSelectionScope(query, pageRevision, operation) { result ->
-            if (!finishSelectionOperation(operation)) return@fetchSelectionScope
-            val reports = result.value ?: return@fetchSelectionScope showStorageFailure(result.status)
-            val items = if (query.grouped) reports.groupBy { it.fingerprint }.values.map { group ->
-                RecordItem(AppErrorReportBean.SummaryBean(fingerprint = group.first().fingerprint), "", "",
-                    memberCount = group.size, selectedFiles = group.map { it.fileName })
-            } else reports.map { RecordItem(AppErrorReportBean.SummaryBean(fileName = it.fileName), "", "") }
-            items.forEach { if (invert) selection.toggle(it) else selection.select(it) }
+    private fun cancelSelectionOperation() {
+        selectionScopeId++
+        selectionScopeJob?.cancel()
+        selectionScopeJob = null
+        isSelectingScope = false
+        pendingScopeInvert = null
+    }
+
+    private fun selectScope(invert: Boolean) {
+        if (committedQuery != historyQuery || activeRefreshScrollToTop != null || submittedScrollToTop != null) return
+        withSelectionOperation { operation ->
+            val query = committedQuery
+            pendingScopeInvert = invert
             notifySelectionChanged()
+            fetchSelectionScope(query, pageRevision, operation) { result ->
+                if (isDestroyed || operation != selectionScopeId || !selection.isActive) return@fetchSelectionScope
+                val reports = result.value
+                if (reports == null) {
+                    finishSelectionOperation(operation)
+                    notifySelectionChanged()
+                    showStorageFailure(result.status)
+                    return@fetchSelectionScope
+                }
+                val selectedItems = selection.items
+                selectionScopeJob = launch {
+                    val prepared = withContext(Dispatchers.Default) {
+                        val updated = ListSelection(RecordItem::rowKey)
+                        selectedItems.forEach(updated::select)
+                        val items = if (query.grouped) reports.groupBy { it.fingerprint }.values.map { group ->
+                            RecordItem(AppErrorReportBean.SummaryBean(fingerprint = group.first().fingerprint), "", "",
+                                memberCount = group.size, selectedFiles = group.map { it.fileName })
+                        } else reports.map { RecordItem(AppErrorReportBean.SummaryBean(fileName = it.fileName), "", "") }
+                        items.forEach { if (invert) updated.toggle(it) else updated.select(it) }
+                        updated
+                    }
+                    if (isDestroyed || operation != selectionScopeId || !selection.isActive) return@launch
+                    selection.swapWith(prepared)
+                    finishSelectionOperation(operation)
+                    notifySelectionChanged()
+                }
+            }
         }
     }
 

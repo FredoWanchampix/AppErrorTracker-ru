@@ -33,7 +33,7 @@ import com.fankes.apperrortracker.ui.window.AppPopupMenu
  */
 class ListSelection<K : Any, E : Any>(private val keyOf: (E) -> K) {
 
-    private val selected = mutableMapOf<K, E>()
+    private var selected = mutableMapOf<K, E>()
 
     /** 当前是否处于多选模式，退出时清空选择 */
     var isActive = false
@@ -62,12 +62,19 @@ class ListSelection<K : Any, E : Any>(private val keyOf: (E) -> K) {
         selected[keyOf(item)] = item
     }
 
-    /** 更新选择框及条目的选中状态 */
-    fun bind(row: View, button: CompoundButton, item: E) {
-        val isSelected = isActive && contains(item)
+    /** 更新选择框及条目的选中状态，可指定临时勾选状态 */
+    fun bind(row: View, button: CompoundButton, item: E, isChecked: Boolean = contains(item)) {
+        val isSelected = isActive && isChecked
         button.isVisible = isActive
         button.isChecked = isSelected
         row.isSelected = isSelected
+    }
+
+    /** 交换已选择的条目，不改变双方的多选模式 */
+    fun swapWith(other: ListSelection<K, E>) {
+        val previous = selected
+        selected = other.selected
+        other.selected = previous
     }
 
     /** 清空已选择的条目 */
