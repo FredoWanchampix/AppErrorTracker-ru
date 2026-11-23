@@ -958,9 +958,10 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
         history.multiSelectIcon.imageTintList = ColorStateList.valueOf(
             getColorCompat(if (selection.isActive) R.color.colorGroupActive else R.color.colorTextGray)
         )
+        val hasSelection = selection.isActive && selection.count > 0
         listOf(history.removeRecordsIcon, history.exportRecordsIcon).forEach { icon ->
-            icon.isEnabled = selection.isActive && selection.count > 0 && !isSelectingScope
-            icon.imageAlpha = if (icon.isEnabled) 255 else 128
+            icon.isEnabled = hasSelection && !isSelectingScope
+            icon.imageAlpha = if (hasSelection) 255 else 128
             icon.isVisible = selection.isActive
         }
         history.titleCountText.text = when {
