@@ -158,6 +158,10 @@ class AppPopupMenu<T>(
                 }
                 onItemViewClick { view, (_, item), position ->
                     if (pendingPosition != null || !isShowing) return@onItemViewClick
+                    if (!showsCheckmarks) {
+                        if (onItemSelected(item)) dismiss()
+                        return@onItemViewClick
+                    }
                     if (isMultiSelectEnabled) {
                         val isChecked = selectedPositions.add(position)
                         if (!isChecked) selectedPositions.remove(position)
