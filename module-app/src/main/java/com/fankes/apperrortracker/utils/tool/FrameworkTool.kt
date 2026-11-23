@@ -295,6 +295,7 @@ object FrameworkTool {
             is ReportHistoryBean.Request -> AppErrorRecordData.readHistoryPage(payload, appInfo)?.let {
                 listOf(it.copy(rows = arrayListOf())) + it.rows
             }
+            is ReportHistoryBean.AppCandidatesRequest -> listOf(AppErrorRecordData.readAppCandidates(payload, appInfo))
             is ReportHistoryBean.ScopeRequest -> AppErrorRecordData.readSelectionScope(payload, appInfo)?.let {
                 listOf(ReportHistoryBean.ScopeHeader(it.revision, it.nextKey), encodeScope(it.keys))
             }
@@ -405,6 +406,11 @@ object FrameworkTool {
         requestHistory(context, page, {
             (it.first() as ReportHistoryBean.Page).copy(rows = ArrayList(it.filterIsInstance<ReportHistoryBean.Row>()))
         }, result)
+
+    /** 获取匹配的历史应用候选及是否还有下一页 */
+    fun fetchReportAppCandidates(context: Context, request: ReportHistoryBean.AppCandidatesRequest,
+        callback: (ReportStorageResult<ReportHistoryBean.AppCandidatesPage>) -> Unit) =
+        requestHistory(context, request, { it.single() as ReportHistoryBean.AppCandidatesPage }, callback)
 
     /** 分批获取完整范围的选择标识 */
     fun fetchReportSelectionScope(context: Context, scope: ReportHistoryBean.ScopeRequest,

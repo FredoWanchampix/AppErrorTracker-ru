@@ -29,15 +29,17 @@ import androidx.core.view.isVisible
 import com.fankes.apperrortracker.R
 import com.fankes.apperrortracker.bean.AppFiltersBean
 import com.fankes.apperrortracker.bean.AppInfoBean
+import com.fankes.apperrortracker.bean.ReportHistoryBean
+import com.fankes.apperrortracker.bean.ReportStorageResult
 import com.fankes.apperrortracker.bean.enum.AppFiltersType
 import com.fankes.apperrortracker.data.AppErrorConfigData
 import com.fankes.apperrortracker.data.enum.AppErrorConfigType
 import com.fankes.apperrortracker.databinding.ActivityConfigBinding
 import com.fankes.apperrortracker.databinding.AdapterAppConfigContentBinding
 import com.fankes.apperrortracker.databinding.AdapterAppInfoBinding
-import com.fankes.apperrortracker.databinding.DiaAppsFilterBinding
 import com.fankes.apperrortracker.ui.activity.base.BaseActivity
 import com.fankes.apperrortracker.ui.activity.controller.ListSelection
+import com.fankes.apperrortracker.ui.dialog.AppFilterDialog
 import com.fankes.apperrortracker.ui.widget.ExpandableListPanel
 import com.fankes.apperrortracker.ui.widget.VerticalFastScroller
 import com.fankes.apperrortracker.ui.window.AppPopupMenu
@@ -55,7 +57,6 @@ import com.highcapable.betterandroid.ui.extension.component.runDelayed
 import com.highcapable.betterandroid.ui.extension.view.layoutInflater
 import com.highcapable.betterandroid.ui.extension.view.layoutManager
 import com.highcapable.betterandroid.ui.extension.view.tag
-import com.highcapable.betterandroid.ui.extension.view.textToString
 
 class ConfigureActivity : BaseActivity<ActivityConfigBinding>() {
 
@@ -183,30 +184,31 @@ class ConfigureActivity : BaseActivity<ActivityConfigBinding>() {
             } else setSelecting(true)
         }
         binding.filterIcon.setOnClickListener {
-            showDialog<DiaAppsFilterBinding> {
-                title = getString(R.string.filter_by_condition)
-                binding.filtersChipUser.isChecked = appFilters.type == AppFiltersType.USER
-                binding.filtersChipSystem.isChecked = appFilters.type == AppFiltersType.SYSTEM
-                binding.appFiltersEdit.apply {
-                    requestFocus()
-                    invalidate()
-                    if (appFilters.name.isNotBlank()) {
-                        setText(appFilters.name)
-                        setSelection(appFilters.name.length)
-                    }
-                }
-                confirmButton {
-                    val type = when {
-                        binding.filtersChipUser.isChecked -> AppFiltersType.USER
-                        binding.filtersChipSystem.isChecked -> AppFiltersType.SYSTEM
-                        else -> AppFiltersType.ALL
-                    }
-                    applyAppFilters(AppFiltersBean(name = binding.appFiltersEdit.textToString().trim(), type = type))
-                }
-                cancelButton()
-                if (isFiltering)
-                    neutralButton(getString(R.string.clear_filters)) { applyAppFilters(AppFiltersBean(type = AppFiltersType.ALL)) }
-            }
+            val apps = allApps.toList()
+            AppFilterDialog(
+                context = this,
+                initialFilters = appFilters,
+                isFiltering = isFiltering,
+                loadCandidates = { request, callback ->
+                    val size = ReportHistoryBean.APP_CANDIDATES_PAGE_SIZE
+                    val start = if (request.afterPackageName.isEmpty()) 0 else apps.indexOfFirst {
+                        it.packageName == request.afterPackageName && it.userId == request.afterUserId
+                    } + 1
+                    val matches = apps.asSequence().drop(start).filter {
+                        when (request.type) {
+                            AppFiltersType.USER -> !it.isSystemApp
+                            AppFiltersType.SYSTEM -> it.isSystemApp
+                            AppFiltersType.ALL -> true
+                        }
+                    }.filter {
+                        it.name.contains(request.name, ignoreCase = true) || it.packageName.contains(request.name, ignoreCase = true)
+                    }.take(size + 1).toList()
+                    callback(ReportStorageResult(ReportStorageResult.Status.READY,
+                        ReportHistoryBean.AppCandidatesPage(ArrayList(matches.take(size)), matches.size > size)))
+                },
+                onConfirm = ::applyAppFilters,
+                onClear = { applyAppFilters(AppFiltersBean(type = AppFiltersType.ALL)) }
+            ).show()
         }
         binding.listView.apply {
             configAdapter = bindAdapter<AppConfigItem> {
@@ -229,8 +231,9 @@ class ConfigureActivity : BaseActivity<ActivityConfigBinding>() {
                             ?: AdapterAppConfigContentBinding.inflate(layoutInflater, binding.configContent, true).also {
                                 binding.configContent.tag = it
                             }
-                        val options = listOf(content.configGlobal, content.configDialog, content.configNotify, content.configToast, content.configNothing)
-                            .zip(configOptions)
+                        val options = listOf(
+                            content.configGlobal, content.configDialog, content.configNotify, content.configToast, content.configNothing
+                        ).zip(configOptions)
                         fun updateSelection() {
                             binding.configTypeText.text = getString(configOptions.first { it.second == item.type }.first)
                             options.forEach { (option, config) ->
@@ -398,7 +401,9 @@ class ConfigureActivity : BaseActivity<ActivityConfigBinding>() {
 
     /** 按过滤条件从快照更新列表 */
     private fun updateList(scrollToTop: Boolean = false) {
-        binding.filterIcon.imageTintList = ColorStateList.valueOf(getColorCompat(if (isFiltering) R.color.colorGroupActive else R.color.colorTextGray))
+        binding.filterIcon.imageTintList = ColorStateList.valueOf(
+            getColorCompat(if (isFiltering) R.color.colorGroupActive else R.color.colorTextGray)
+        )
         listData.clear()
         listData.addAll(allApps.filter { app ->
             val isNameMatched = appFilters.name.isBlank() || app.packageName.contains(appFilters.name, ignoreCase = true) ||

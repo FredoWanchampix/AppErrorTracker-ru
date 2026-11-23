@@ -83,6 +83,9 @@ class DialogBuilder<VB : ViewBinding>(
     /** 对话框取消监听 */
     private var onCancel: (() -> Unit)? = null
 
+    /** 对话框关闭监听 */
+    private var onDismiss: (() -> Unit)? = null
+
     /** 第三个按钮保持对话框打开时的点击事件 */
     private var onNeutralButtonClick: ((View) -> Unit)? = null
 
@@ -176,6 +179,14 @@ class DialogBuilder<VB : ViewBinding>(
         onCancel = callback
     }
 
+    /**
+     * 当对话框关闭时回调
+     * @param callback 回调
+     */
+    fun onDismiss(callback: () -> Unit) {
+        onDismiss = callback
+    }
+
     /** 取消对话框 */
     fun cancel() = dialogInstance?.cancel()
 
@@ -192,6 +203,7 @@ class DialogBuilder<VB : ViewBinding>(
                 dialogInstance = this
                 if (!isCanceledOnTouchOutside) setCanceledOnTouchOutside(false)
                 setOnCancelListener { onCancel?.invoke() }
+                setOnDismissListener { onDismiss?.invoke() }
                 if (isPreventMisoperation) {
                     setOnShowListener {
                         if (!isShowing) return@setOnShowListener

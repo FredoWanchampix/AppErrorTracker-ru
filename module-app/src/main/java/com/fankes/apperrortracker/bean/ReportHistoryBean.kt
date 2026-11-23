@@ -38,6 +38,9 @@ data class ReportHistoryBean(
         /** 单次读取的最大历史行数 */
         const val PAGE_SIZE = 64
 
+        /** 单次读取的最大应用候选数 */
+        const val APP_CANDIDATES_PAGE_SIZE = 32
+
         /** 单次传输的最大选择标识数 */
         const val SELECTION_PAGE_SIZE = 4096
 
@@ -70,6 +73,24 @@ data class ReportHistoryBean(
         val offset: Int,
         val revision: String,
         val anchorPosition: Int = -1
+    ) : Serializable
+
+    /**
+     * 按应用与用户组合键继续读取匹配的历史应用
+     */
+    data class AppCandidatesRequest(
+        val name: String,
+        val afterPackageName: String = "",
+        val afterUserId: Int = Int.MIN_VALUE,
+        val type: AppFiltersType = AppFiltersType.ALL
+    ) : Serializable
+
+    /**
+     * 历史应用候选及是否还有下一页
+     */
+    data class AppCandidatesPage(
+        val apps: ArrayList<AppInfoBean>,
+        val hasMore: Boolean
     ) : Serializable
 
     /**

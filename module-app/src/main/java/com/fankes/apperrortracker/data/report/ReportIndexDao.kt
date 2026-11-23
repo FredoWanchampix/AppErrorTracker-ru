@@ -177,6 +177,28 @@ interface ReportIndexDao {
     """)
     fun readAppKeys(pkg: String, user: Int, limit: Int): List<AppKey>
 
+    /** 按应用最近一次崩溃时间读取候选，以包名和用户定位下一页 */
+    @Query("""
+        WITH candidates AS (
+            SELECT r.${ReportIndexSchema.PACKAGE_NAME}, r.${ReportIndexSchema.USER_ID},
+                MAX(r.${ReportIndexSchema.TIMESTAMP}) AS ${ReportIndexSchema.TIMESTAMP}
+            $REPORTS_WITH_APP_METADATA
+            WHERE $APP_FILTER
+            GROUP BY r.${ReportIndexSchema.PACKAGE_NAME}, r.${ReportIndexSchema.USER_ID}
+        ),
+        anchor AS (
+            SELECT ${ReportIndexSchema.TIMESTAMP} FROM candidates
+            WHERE ${ReportIndexSchema.PACKAGE_NAME} = :pkg AND ${ReportIndexSchema.USER_ID} = :user
+        )
+        SELECT ${ReportIndexSchema.PACKAGE_NAME}, ${ReportIndexSchema.USER_ID} FROM candidates
+        WHERE :pkg = '' OR ${ReportIndexSchema.TIMESTAMP} < (SELECT ${ReportIndexSchema.TIMESTAMP} FROM anchor)
+            OR (${ReportIndexSchema.TIMESTAMP} = (SELECT ${ReportIndexSchema.TIMESTAMP} FROM anchor)
+                AND (${ReportIndexSchema.PACKAGE_NAME} > :pkg
+                    OR (${ReportIndexSchema.PACKAGE_NAME} = :pkg AND ${ReportIndexSchema.USER_ID} > :user)))
+        ORDER BY ${ReportIndexSchema.TIMESTAMP} DESC, ${ReportIndexSchema.PACKAGE_NAME}, ${ReportIndexSchema.USER_ID} LIMIT :limit
+    """)
+    fun readAppCandidates(name: String, type: Int, pkg: String, user: Int, limit: Int): List<AppKey>
+
     /** 清理不再使用的应用元数据 */
     @Query("DELETE FROM ${ReportIndexSchema.APP_METADATA_TABLE}")
     fun clearAppMetadata()

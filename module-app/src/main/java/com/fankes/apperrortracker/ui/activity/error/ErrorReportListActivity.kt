@@ -51,12 +51,12 @@ import com.fankes.apperrortracker.data.enum.ReportShareField
 import com.fankes.apperrortracker.databinding.ActivityErrorReportDetailBinding
 import com.fankes.apperrortracker.databinding.ActivityErrorReportHistoryBinding
 import com.fankes.apperrortracker.databinding.AdapterErrorReportListBinding
-import com.fankes.apperrortracker.databinding.DiaAppsFilterBinding
 import com.fankes.apperrortracker.databinding.DiaProgressBinding
 import com.fankes.apperrortracker.ui.activity.base.BaseActivity
 import com.fankes.apperrortracker.ui.activity.controller.ListSelection
 import com.fankes.apperrortracker.ui.activity.error.controller.ErrorReportController
 import com.fankes.apperrortracker.ui.activity.error.controller.ReportLogExport
+import com.fankes.apperrortracker.ui.dialog.AppFilterDialog
 import com.fankes.apperrortracker.ui.widget.VerticalFastScroller
 import com.fankes.apperrortracker.utils.factory.showDialog
 import com.fankes.apperrortracker.utils.factory.showReportStorageNotice
@@ -80,7 +80,6 @@ import com.highcapable.betterandroid.ui.extension.component.launch
 import com.highcapable.betterandroid.ui.extension.component.runDelayed
 import com.highcapable.betterandroid.ui.extension.insets.factory.handleOnWindowInsetsChanged
 import com.highcapable.betterandroid.ui.extension.view.layoutManager
-import com.highcapable.betterandroid.ui.extension.view.textToString
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -390,29 +389,15 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
         }
         history.filterIcon.setOnClickListener {
             if (!it.isEnabled) return@setOnClickListener
-            showDialog<DiaAppsFilterBinding> {
-                title = getString(R.string.filter_by_condition)
-                binding.filtersChipUser.isChecked = appFilters.type == AppFiltersType.USER
-                binding.filtersChipSystem.isChecked = appFilters.type == AppFiltersType.SYSTEM
-                binding.appFiltersEdit.apply {
-                    requestFocus()
-                    invalidate()
-                    if (appFilters.name.isNotBlank()) {
-                        setText(appFilters.name)
-                        setSelection(appFilters.name.length)
-                    }
-                }
-                confirmButton {
-                    val type = when {
-                        binding.filtersChipUser.isChecked -> AppFiltersType.USER
-                        binding.filtersChipSystem.isChecked -> AppFiltersType.SYSTEM
-                        else -> AppFiltersType.ALL
-                    }
-                    applyAppFilters(appFilters.copy(name = binding.appFiltersEdit.textToString().trim(), type = type))
-                }
-                cancelButton()
-                if (isFiltering) neutralButton(getString(R.string.clear_filters)) { clearAppFilters() }
-            }
+            AppFilterDialog(
+                context = this,
+                initialFilters = appFilters,
+                isFiltering = isFiltering,
+                loadCandidates = { request, callback -> FrameworkTool.fetchReportAppCandidates(this, request, callback) },
+                onConfirm = ::applyAppFilters,
+                onClear = ::clearAppFilters,
+                onFailure = ::showStorageFailure
+            ).show()
         }
         history.removeRecordsIcon.setOnClickListener { withSelectedFiles(::showDeleteReportsDialog) }
         history.exportRecordsIcon.setOnClickListener { withSelectedFiles(::showExportReportsDialog) }

@@ -228,7 +228,7 @@ object AppErrorRecordData {
         if (request.revision != null && request.revision != revision) return null
         val query = request.query
         val name = query.filters.name.foldForSearch()
-        val type = query.appType()
+        val type = query.filters.type.appType()
         if (name.isNotEmpty() || type != -1) refreshAppMetadata(appInfo)
         val fingerprint = query.fingerprint
         val allReports = dao.count()
@@ -270,12 +270,24 @@ object AppErrorRecordData {
         return ReportHistoryBean.Page(rows, total, allReports, offset, revision, anchorPosition = anchor)
     }
 
+    /** 刷新应用元数据后读取一页历史应用候选，保留原始名称和当前安装状态 */
+    fun readAppCandidates(request: ReportHistoryBean.AppCandidatesRequest,
+        appInfo: (String, Int) -> AppInfoBean): ReportHistoryBean.AppCandidatesPage {
+        refreshAppMetadata(appInfo)
+        val keys = dao.readAppCandidates(
+            request.name.foldForSearch(), request.type.appType(), request.afterPackageName, request.afterUserId,
+            ReportHistoryBean.APP_CANDIDATES_PAGE_SIZE + 1
+        )
+        val apps = keys.take(ReportHistoryBean.APP_CANDIDATES_PAGE_SIZE).mapTo(arrayListOf()) { appInfo(it.packageName, it.userId) }
+        return ReportHistoryBean.AppCandidatesPage(apps, hasMore = keys.size > ReportHistoryBean.APP_CANDIDATES_PAGE_SIZE)
+    }
+
     /** 读取选择范围，分页只返回文件名和所需指纹 */
     fun readSelectionScope(request: ReportHistoryBean.ScopeRequest, appInfo: (String, Int) -> AppInfoBean): ReportHistoryBean.Scope? {
         if (request.revision != null && request.revision != revision) return null
         val query = request.query
         val name = query.filters.name.foldForSearch()
-        val type = query.appType()
+        val type = query.filters.type.appType()
         if (name.isNotEmpty() || type != -1) refreshAppMetadata(appInfo)
         val keys = dao.readSelectionKeys(name, type, query.fingerprint, query.grouped, ReportHistoryBean.SELECTION_PAGE_SIZE + 1, request.after)
         val page = keys.take(ReportHistoryBean.SELECTION_PAGE_SIZE)
@@ -529,7 +541,7 @@ object AppErrorRecordData {
         check(file.delete() || !file.exists()) { "Cannot delete error report $name" }
     }
 
-    private fun ReportHistoryBean.appType() = when (filters.type) {
+    private fun AppFiltersType.appType() = when (this) {
         AppFiltersType.ALL -> -1
         AppFiltersType.USER -> 0
         AppFiltersType.SYSTEM -> 1
