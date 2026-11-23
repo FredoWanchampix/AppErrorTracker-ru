@@ -77,12 +77,14 @@ data class ReportHistoryBean(
 
     /**
      * 按应用与用户组合键继续读取匹配的历史应用
+     * @param limit 单次读取的候选数，限制在 1 到 [APP_CANDIDATES_PAGE_SIZE] 之间
      */
     data class AppCandidatesRequest(
         val name: String,
         val afterPackageName: String = "",
         val afterUserId: Int = Int.MIN_VALUE,
-        val type: AppFiltersType = AppFiltersType.ALL
+        val type: AppFiltersType = AppFiltersType.ALL,
+        val limit: Int = APP_CANDIDATES_PAGE_SIZE
     ) : Serializable
 
     /**

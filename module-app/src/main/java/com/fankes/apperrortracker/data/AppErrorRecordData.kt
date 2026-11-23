@@ -274,12 +274,12 @@ object AppErrorRecordData {
     fun readAppCandidates(request: ReportHistoryBean.AppCandidatesRequest,
         appInfo: (String, Int) -> AppInfoBean): ReportHistoryBean.AppCandidatesPage {
         refreshAppMetadata(appInfo)
+        val size = request.limit.coerceIn(1, ReportHistoryBean.APP_CANDIDATES_PAGE_SIZE)
         val keys = dao.readAppCandidates(
-            request.name.foldForSearch(), request.type.appType(), request.afterPackageName, request.afterUserId,
-            ReportHistoryBean.APP_CANDIDATES_PAGE_SIZE + 1
+            request.name.foldForSearch(), request.type.appType(), request.afterPackageName, request.afterUserId, size + 1
         )
-        val apps = keys.take(ReportHistoryBean.APP_CANDIDATES_PAGE_SIZE).mapTo(arrayListOf()) { appInfo(it.packageName, it.userId) }
-        return ReportHistoryBean.AppCandidatesPage(apps, hasMore = keys.size > ReportHistoryBean.APP_CANDIDATES_PAGE_SIZE)
+        val apps = keys.take(size).mapTo(arrayListOf()) { appInfo(it.packageName, it.userId) }
+        return ReportHistoryBean.AppCandidatesPage(apps, hasMore = keys.size > size)
     }
 
     /** 读取选择范围，分页只返回文件名和所需指纹 */

@@ -75,7 +75,7 @@ class AppFilterDialog(
 ) {
 
     private companion object {
-        const val QUERY_DELAY_MS = 200L
+        const val QUERY_DELAY_MS = 100L
     }
 
     private val iconLoader = AppIconLoader(context)
@@ -126,7 +126,7 @@ class AppFilterDialog(
             if (!hasFocus) popup.dismiss()
         }
         if (showCandidatesOnEmptyClick) input.setOnClickListener {
-            if (input.textToString().isEmpty()) updateQuery("", allowEmpty = true)
+            if (input.textToString().isEmpty()) updateQuery("", allowEmpty = true, delayMs = 0L)
         }
         input.setOnKeyListener { _, keyCode, event ->
             if (!popup.isShowing || !event.hasNoModifiers() ||
@@ -147,7 +147,7 @@ class AppFilterDialog(
             }
         }
         binding.filtersChipGroup.setOnCheckedStateChangeListener { _, _ ->
-            updateQuery(input.textToString(), allowShow = false, allowEmpty = showCandidatesOnEmptyClick && popup.isShowing)
+            updateQuery(input.textToString(), allowShow = false, allowEmpty = showCandidatesOnEmptyClick && popup.isShowing, delayMs = 0L)
         }
     }
 
@@ -172,7 +172,7 @@ class AppFilterDialog(
         iconLoader.release()
     }
 
-    private fun updateQuery(text: String, allowShow: Boolean = true, allowEmpty: Boolean = false) {
+    private fun updateQuery(text: String, allowShow: Boolean = true, allowEmpty: Boolean = false, delayMs: Long = QUERY_DELAY_MS) {
         popup.invalidateSelection()
         queryGeneration++
         queryJob?.cancel()
@@ -182,10 +182,12 @@ class AppFilterDialog(
         isLoading = false
         isSuppressed = !allowShow && (isSuppressed || !popup.isShowing)
         hasMore = query.isNotEmpty() || allowEmpty
-        if (hasMore && !isSuppressed) queryJob = context.requireLifecycleOwner().runDelayed(QUERY_DELAY_MS) {
+        if (!hasMore || isSuppressed) popup.dismiss()
+        else if (delayMs == 0L) loadNextPage()
+        else queryJob = context.requireLifecycleOwner().runDelayed(delayMs) {
             queryJob = null
             loadNextPage()
-        } else popup.dismiss()
+        }
     }
 
     private fun loadNextPage() {
@@ -193,7 +195,7 @@ class AppFilterDialog(
         val generation = queryGeneration
         val last = candidates.lastOrNull()
         val request = ReportHistoryBean.AppCandidatesRequest(
-            query, last?.packageName.orEmpty(), last?.userId ?: Int.MIN_VALUE, type = selectedAppType()
+            query, last?.packageName.orEmpty(), last?.userId ?: Int.MIN_VALUE, type = selectedAppType(), limit = maxCandidates - candidates.size
         )
         isLoading = true
         loadCandidates(request) { result ->

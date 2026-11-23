@@ -190,7 +190,7 @@ class ConfigureActivity : BaseActivity<ActivityConfigBinding>() {
                 initialFilters = appFilters,
                 isFiltering = isFiltering,
                 loadCandidates = { request, callback ->
-                    val size = ReportHistoryBean.APP_CANDIDATES_PAGE_SIZE
+                    val size = request.limit.coerceIn(1, ReportHistoryBean.APP_CANDIDATES_PAGE_SIZE)
                     val start = if (request.afterPackageName.isEmpty()) 0 else apps.indexOfFirst {
                         it.packageName == request.afterPackageName && it.userId == request.afterUserId
                     } + 1
