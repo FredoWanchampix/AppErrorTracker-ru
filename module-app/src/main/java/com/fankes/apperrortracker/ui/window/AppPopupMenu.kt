@@ -27,6 +27,7 @@ import android.view.Gravity
 import android.view.View
 import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.PopupWindow
+import android.widget.TextView
 import androidx.recyclerview.widget.RecyclerView
 import com.fankes.apperrortracker.R
 import com.fankes.apperrortracker.databinding.AdapterPopupMenuBinding
@@ -45,7 +46,7 @@ import androidx.appcompat.R as AppCompat_R
  * 应用弹出菜单
  * @param context 当前实例
  * @param items 菜单项，文本资源 ID 与对应值
- * @param widthMatchedToAnchor 是否与锚点等宽
+ * @param widthMatchedToAnchor 是否将锚点宽度作为菜单的最小宽度
  * @param selectedItem 初始选中项，未启用多选且为空时仅执行菜单操作
  * @param minWidthDp 菜单内容的最小宽度，单位 dp
  * @param isMultiSelectEnabled 是否允许多选，启用后点击条目会切换选中状态
@@ -93,6 +94,14 @@ class AppPopupMenu<T>(
             menuList.findViewHolderForAdapterPosition(position)?.itemView?.isActivated = isPositionChecked(position)
         }
 
+        fun setCheckIcon(view: TextView) {
+            val checkIcon = context.getDrawableCompat(R.drawable.popup_menu_item_check).apply {
+                val size = 20.toPx(context)
+                setBounds(0, 0, size, size)
+            }
+            view.setCompoundDrawablesRelative(null, null, checkIcon, null)
+        }
+
         menuView.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
             override fun onViewAttachedToWindow(view: View) = Unit
 
@@ -114,8 +123,19 @@ class AppPopupMenu<T>(
                 info.isSelected = host.isActivated
             }
         }
+        // 用外层容器提供布局参数，并明确布局方向，让未挂接条目也能测出对钩占用的宽度
+        val itemWidth = AdapterPopupMenuBinding.inflate(context.layoutInflater, menuView, false).root.run {
+            layoutDirection = context.resources.configuration.layoutDirection
+            if (showsCheckmarks) setCheckIcon(this)
+            // 先按条目的自然宽度测量文字、内边距和对钩，再确定列表的最小宽度
+            items.maxOfOrNull { (title, _) ->
+                setText(title)
+                measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
+                measuredWidth
+            } ?: 0
+        }
         menuList.apply {
-            minimumWidth = minWidthDp.toPx(context)
+            minimumWidth = maxOf(minWidthDp.toPx(context), itemWidth)
             itemAnimator = null
             if (showsCheckmarks) addOnChildAttachStateChangeListener(object : RecyclerView.OnChildAttachStateChangeListener {
                 override fun onChildViewAttachedToWindow(view: View) {
@@ -131,12 +151,8 @@ class AppPopupMenu<T>(
                         setText(title)
                         if (showsCheckmarks) {
                             isActivated = isPositionChecked(position.value)
-                            setAccessibilityDelegate(selectionAccessibility)
-                            val checkIcon = context.getDrawableCompat(R.drawable.popup_menu_item_check).apply {
-                                val size = 20.toPx(context)
-                                setBounds(0, 0, size, size)
-                            }
-                            setCompoundDrawablesRelative(null, null, checkIcon, null)
+                            accessibilityDelegate = selectionAccessibility
+                            setCheckIcon(this)
                         }
                     }
                 }
@@ -181,8 +197,8 @@ class AppPopupMenu<T>(
     fun show(anchor: View, gravity: Int = Gravity.END, verticalOffsetDp: Int = 4) {
         contentView.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
         val backgroundPadding = Rect().also { background?.getPadding(it) }
-        width = if (widthMatchedToAnchor) anchor.width
-        else contentView.measuredWidth + backgroundPadding.left + backgroundPadding.right
+        val minWidth = if (widthMatchedToAnchor) maxOf(width, anchor.width) else width
+        width = maxOf(minWidth, contentView.measuredWidth + backgroundPadding.left + backgroundPadding.right)
         val horizontalGravity = Gravity.getAbsoluteGravity(gravity, anchor.layoutDirection) and Gravity.HORIZONTAL_GRAVITY_MASK
         @Suppress("RtlHardcoded")
         animationStyle = if (horizontalGravity == Gravity.RIGHT) R.style.Animation_AppErrorTracker_PopupMenu_Right
