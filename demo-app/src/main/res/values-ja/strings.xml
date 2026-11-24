@@ -8,5 +8,6 @@
     <string name="throw_exception">Exception をスロー</string>
     <string name="trigger_native_error">ネイティブエラーを発生</string>
     <string name="throw_separate_process_error">別プロセスで例外をスロー</string>
+    <string name="throw_background_process_error">バックグラウンドプロセスで例外をスロー</string>
     <string name="crashing_the_app">まもなくクラッシュします</string>
 </resources>

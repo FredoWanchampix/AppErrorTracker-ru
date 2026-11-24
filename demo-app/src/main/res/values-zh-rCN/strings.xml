@@ -8,5 +8,6 @@
     <string name="throw_exception">抛出 Exception</string>
     <string name="trigger_native_error">触发原生层异常</string>
     <string name="throw_separate_process_error">抛出独立进程异常</string>
+    <string name="throw_background_process_error">抛出后台进程异常</string>
     <string name="crashing_the_app">应用即将崩溃</string>
 </resources>

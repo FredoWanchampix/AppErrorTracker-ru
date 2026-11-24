@@ -8,5 +8,6 @@
     <string name="throw_exception">拋出 Exception</string>
     <string name="trigger_native_error">觸發原生層異常</string>
     <string name="throw_separate_process_error">拋出獨立進程異常</string>
+    <string name="throw_background_process_error">拋出背景進程異常</string>
     <string name="crashing_the_app">應用即將閃退</string>
 </resources>

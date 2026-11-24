@@ -150,11 +150,24 @@
                 android:id="@+id/throw_multi_process_error_button"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:layout_marginBottom="10dp"
                 android:background="@drawable/bg_button_round"
                 android:gravity="center"
                 android:padding="10dp"
                 android:singleLine="true"
                 android:text="@string/throw_separate_process_error"
+                android:textColor="@color/colorTextGray"
+                android:textSize="15sp" />
+
+            <TextView
+                android:id="@+id/throw_background_process_error_button"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="@drawable/bg_button_round"
+                android:gravity="center"
+                android:padding="10dp"
+                android:singleLine="true"
+                android:text="@string/throw_background_process_error"
                 android:textColor="@color/colorTextGray"
                 android:textSize="15sp" />
         </LinearLayout>

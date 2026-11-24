@@ -8,5 +8,6 @@
     <string name="throw_exception">Lançar Exception</string>
     <string name="trigger_native_error">Disparar erro nativo</string>
     <string name="throw_separate_process_error">Lançar exceção em processo separado</string>
+    <string name="throw_background_process_error">Lançar exceção em processo em segundo plano</string>
     <string name="crashing_the_app">O app vai travar</string>
 </resources>

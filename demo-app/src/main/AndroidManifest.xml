@@ -37,5 +37,10 @@
             android:exported="false"
             android:process=":separate"
             android:theme="@style/Theme.AppErrorDemo" />
+
+        <service
+            android:name=".service.BackgroundService"
+            android:exported="false"
+            android:process=":background" />
     </application>
 </manifest>

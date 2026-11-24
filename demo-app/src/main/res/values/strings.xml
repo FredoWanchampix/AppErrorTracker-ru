@@ -7,5 +7,6 @@
     <string name="throw_exception">Throw Exception</string>
     <string name="trigger_native_error">Trigger Native Error</string>
     <string name="throw_separate_process_error">Throw Separate-Process Exception</string>
+    <string name="throw_background_process_error">Throw Background-Process Exception</string>
     <string name="crashing_the_app">App is about to crash</string>
 </resources>

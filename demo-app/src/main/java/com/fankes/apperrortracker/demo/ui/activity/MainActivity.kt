@@ -29,7 +29,9 @@ import com.fankes.apperrortracker.demo.databinding.ActivityMainBinding
 import com.fankes.apperrortracker.demo.databinding.ActivitySeparateProcessBinding
 import com.fankes.apperrortracker.demo.generated.DemoAppProperties
 import com.fankes.apperrortracker.demo.native.Channel
+import com.fankes.apperrortracker.demo.service.BackgroundService
 import com.fankes.apperrortracker.demo.ui.activity.base.BaseActivity
+import com.highcapable.betterandroid.system.extension.component.startService
 import com.highcapable.betterandroid.ui.extension.component.startActivity
 import kotlin.concurrent.thread
 
@@ -45,6 +47,7 @@ class MainActivity : BaseActivity<ActivityMainBinding>() {
         binding.throwExceptionButton.setOnClickListener { Channel.throwException() }
         binding.throwNativeErrorButton.setOnClickListener { Channel.throwNativeException() }
         binding.throwMultiProcessErrorButton.setOnClickListener { startActivity<SeparateProcessActivity>() }
+        binding.throwBackgroundProcessErrorButton.setOnClickListener { startService<BackgroundService>() }
     }
 
     class SeparateProcessActivity : BaseActivity<ActivitySeparateProcessBinding>() {
