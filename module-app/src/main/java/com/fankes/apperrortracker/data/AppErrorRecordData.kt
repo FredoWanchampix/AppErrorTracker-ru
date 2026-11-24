@@ -274,6 +274,10 @@ object AppErrorRecordData {
     fun readAppCandidates(request: ReportHistoryBean.AppCandidatesRequest,
         appInfo: (String, Int) -> AppInfoBean): ReportHistoryBean.AppCandidatesPage {
         refreshAppMetadata(appInfo)
+        val exactMatch = if (request.name.isEmpty()) null
+        else dao.findAppCandidate(request.name, request.type.appType())?.let { appInfo(it.packageName, it.userId) }
+        if (request.resolveOnly || exactMatch != null)
+            return ReportHistoryBean.AppCandidatesPage(arrayListOf(), hasMore = false, exactMatch = exactMatch)
         val size = request.limit.coerceIn(1, ReportHistoryBean.APP_CANDIDATES_PAGE_SIZE)
         val keys = dao.readAppCandidates(
             request.name.foldForSearch(), request.type.appType(), request.afterPackageName, request.afterUserId, size + 1

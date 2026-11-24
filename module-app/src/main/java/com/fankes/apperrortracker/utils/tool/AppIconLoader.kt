@@ -57,6 +57,7 @@ class AppIconLoader(private val context: Context) {
 
     private val cache = LruCache<Pair<String, Int>, Drawable>(CACHE_SIZE)
     private val pending = mutableMapOf<Pair<String, Int>, MutableList<PendingIcon>>()
+    private val drawableCallbacks = mutableMapOf<Pair<String, Int>, MutableList<(Drawable) -> Unit>>()
     private val queue = ArrayDeque<Pair<String, Int>>()
     private val deferredIcons = mutableMapOf<Pair<String, Int>, Drawable?>()
     private val executor = Executors.newFixedThreadPool(MAX_LOADING)
@@ -95,6 +96,25 @@ class AppIconLoader(private val context: Context) {
     }
 
     /**
+     * 读取供文本标签等内容使用的图标，共用控件加载的缓存与请求
+     * @param packageName APP 包名
+     * @param userId 用户 ID - 默认当前模块所属用户
+     * @param onLoaded 先返回缓存或默认图标，未命中缓存时在读取完成后再次回调
+     */
+    fun load(packageName: String, userId: Int = currentUserId, onLoaded: (Drawable) -> Unit) {
+        if (released) return
+        val key = packageName to userId
+        val cached = cache[key]
+        onLoaded(cached ?: defaultIcon)
+        if (cached != null) return
+        drawableCallbacks.getOrPut(key) { mutableListOf() }.add(onLoaded)
+        if (key in pending) return
+        pending[key] = mutableListOf()
+        queue.addLast(key)
+        loadNext()
+    }
+
+    /**
      * 按列表滚动状态暂停加载，停止滚动后恢复
      * @param recyclerView 目标列表
      */
@@ -125,7 +145,7 @@ class AppIconLoader(private val context: Context) {
                 val view = reference.view.get()
                 view == null || view.tag != key
             }
-            references.isEmpty()
+            references.isEmpty() && drawableCallbacks[key].isNullOrEmpty()
         }
         deferredIcons.forEach { (key, icon) -> bindIcon(key, icon) }
         deferredIcons.clear()
@@ -140,6 +160,7 @@ class AppIconLoader(private val context: Context) {
                 reference.onLoaded()
             }
         }
+        drawableCallbacks.remove(key)?.forEach { it(icon ?: defaultIcon) }
     }
 
     private fun loadNext() {
@@ -147,7 +168,7 @@ class AppIconLoader(private val context: Context) {
             val key = queue.removeFirst()
             val references = pending[key] ?: continue
             references.removeAll { it.view.get()?.tag != key }
-            if (references.isEmpty()) {
+            if (references.isEmpty() && drawableCallbacks[key].isNullOrEmpty()) {
                 pending.remove(key)
                 continue
             }
@@ -175,6 +196,7 @@ class AppIconLoader(private val context: Context) {
         released = true
         queue.clear()
         pending.clear()
+        drawableCallbacks.clear()
         deferredIcons.clear()
         cache.evictAll()
         executor.shutdownNow()

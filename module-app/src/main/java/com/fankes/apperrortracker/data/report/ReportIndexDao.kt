@@ -177,6 +177,16 @@ interface ReportIndexDao {
     """)
     fun readAppKeys(pkg: String, user: Int, limit: Int): List<AppKey>
 
+    /** 按完整包名读取历史应用，同包名多用户时取最近崩溃的应用 */
+    @Query("""
+        SELECT r.${ReportIndexSchema.PACKAGE_NAME}, r.${ReportIndexSchema.USER_ID}
+        $REPORTS_WITH_APP_METADATA
+        WHERE r.${ReportIndexSchema.PACKAGE_NAME} = :pkg AND (:type = -1 OR a.${ReportIndexSchema.SYSTEM_APP} = :type)
+        GROUP BY r.${ReportIndexSchema.PACKAGE_NAME}, r.${ReportIndexSchema.USER_ID}
+        ORDER BY MAX(r.${ReportIndexSchema.TIMESTAMP}) DESC, r.${ReportIndexSchema.USER_ID} LIMIT 1
+    """)
+    fun findAppCandidate(pkg: String, type: Int): AppKey?
+
     /** 按应用最近一次崩溃时间读取候选，以包名和用户定位下一页 */
     @Query("""
         WITH candidates AS (

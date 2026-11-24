@@ -78,21 +78,24 @@ data class ReportHistoryBean(
     /**
      * 按应用与用户组合键继续读取匹配的历史应用
      * @param limit 单次读取的候选数，限制在 1 到 [APP_CANDIDATES_PAGE_SIZE] 之间
+     * @param resolveOnly 仅按完整包名读取应用，不查询候选列表
      */
     data class AppCandidatesRequest(
         val name: String,
         val afterPackageName: String = "",
         val afterUserId: Int = Int.MIN_VALUE,
         val type: AppFiltersType = AppFiltersType.ALL,
-        val limit: Int = APP_CANDIDATES_PAGE_SIZE
+        val limit: Int = APP_CANDIDATES_PAGE_SIZE,
+        val resolveOnly: Boolean = false
     ) : Serializable
 
     /**
-     * 历史应用候选及是否还有下一页
+     * 历史应用候选、是否还有下一页及完整包名匹配的应用
      */
     data class AppCandidatesPage(
         val apps: ArrayList<AppInfoBean>,
-        val hasMore: Boolean
+        val hasMore: Boolean,
+        val exactMatch: AppInfoBean? = null
     ) : Serializable
 
     /**

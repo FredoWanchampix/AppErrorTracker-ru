@@ -13,7 +13,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content">
 
-        <com.google.android.material.textfield.TextInputEditText
+        <com.fankes.apperrortracker.ui.widget.AppCandidateEditText
             android:id="@+id/app_filters_edit"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"

@@ -190,21 +190,25 @@ class ConfigureActivity : BaseActivity<ActivityConfigBinding>() {
                 initialFilters = appFilters,
                 isFiltering = isFiltering,
                 loadCandidates = { request, callback ->
-                    val size = request.limit.coerceIn(1, ReportHistoryBean.APP_CANDIDATES_PAGE_SIZE)
-                    val start = if (request.afterPackageName.isEmpty()) 0 else apps.indexOfFirst {
-                        it.packageName == request.afterPackageName && it.userId == request.afterUserId
-                    } + 1
-                    val matches = apps.asSequence().drop(start).filter {
-                        when (request.type) {
-                            AppFiltersType.USER -> !it.isSystemApp
-                            AppFiltersType.SYSTEM -> it.isSystemApp
-                            AppFiltersType.ALL -> true
-                        }
-                    }.filter {
-                        it.name.contains(request.name, ignoreCase = true) || it.packageName.contains(request.name, ignoreCase = true)
-                    }.take(size + 1).toList()
-                    callback(ReportStorageResult(ReportStorageResult.Status.READY,
-                        ReportHistoryBean.AppCandidatesPage(ArrayList(matches.take(size)), matches.size > size)))
+                    fun matchesType(app: AppInfoBean) = when (request.type) {
+                        AppFiltersType.USER -> !app.isSystemApp
+                        AppFiltersType.SYSTEM -> app.isSystemApp
+                        AppFiltersType.ALL -> true
+                    }
+                    val exactMatch = apps.firstOrNull { it.packageName == request.name && matchesType(it) }
+                    val page = if (request.resolveOnly || exactMatch != null)
+                        ReportHistoryBean.AppCandidatesPage(arrayListOf(), hasMore = false, exactMatch = exactMatch)
+                    else {
+                        val size = request.limit.coerceIn(1, ReportHistoryBean.APP_CANDIDATES_PAGE_SIZE)
+                        val start = if (request.afterPackageName.isEmpty()) 0 else apps.indexOfFirst {
+                            it.packageName == request.afterPackageName && it.userId == request.afterUserId
+                        } + 1
+                        val matches = apps.asSequence().drop(start).filter(::matchesType).filter {
+                            it.name.contains(request.name, ignoreCase = true) || it.packageName.contains(request.name, ignoreCase = true)
+                        }.take(size + 1).toList()
+                        ReportHistoryBean.AppCandidatesPage(ArrayList(matches.take(size)), matches.size > size)
+                    }
+                    callback(ReportStorageResult(ReportStorageResult.Status.READY, page))
                 },
                 onConfirm = ::applyAppFilters,
                 onClear = { applyAppFilters(AppFiltersBean(type = AppFiltersType.ALL)) }
