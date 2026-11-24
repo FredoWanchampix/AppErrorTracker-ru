@@ -3,6 +3,7 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:background="@drawable/bg_permotion_round"
+    android:foreground="@drawable/fg_permotion_ripple"
     android:orientation="horizontal">
 
     <TextView
