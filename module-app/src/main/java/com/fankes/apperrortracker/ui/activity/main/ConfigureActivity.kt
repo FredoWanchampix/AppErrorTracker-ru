@@ -374,7 +374,7 @@ class ConfigureActivity : BaseActivity<ActivityConfigBinding>() {
         val items = configOptions.filter { isShowGlobalConfig || it.second != AppErrorConfigType.GLOBAL }
         val selectedItem = if (isNotSetDefaultValue) null
         else items.first { AppErrorConfigData.isAppShowingType(it.second, packageName) }.second
-        AppPopupMenu(this, items, selectedItem = selectedItem) { type ->
+        AppPopupMenu(this, items, selectedItem = selectedItem, minWidthDp = 0) { type ->
             result(type)
             true
         }.show(anchor, verticalOffsetDp = verticalOffsetDp)

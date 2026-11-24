@@ -98,7 +98,7 @@ class ListSelection<K : Any, E : Any>(private val keyOf: (E) -> K) {
     /** 显示同一组多选菜单，由调用方处理操作范围 */
     fun showMenu(anchor: View, onAction: (Int) -> Unit) {
         val items = listOf(R.string.select_all, R.string.deselect_all, R.string.invert_selection).map { it to it }
-        AppPopupMenu(anchor.context, items) {
+        AppPopupMenu(anchor.context, items, minWidthDp = 0) {
             onAction(it)
             true
         }.show(anchor, verticalOffsetDp = 16)
