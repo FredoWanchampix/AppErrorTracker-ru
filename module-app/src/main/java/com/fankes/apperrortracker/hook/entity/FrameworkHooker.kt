@@ -577,13 +577,33 @@ object FrameworkHooker : YukiBaseHooker() {
         return app in mutedErrorsIfUnlockApps || app in mutedErrorsIfRestartApps
     }
 
-    private fun addManualMute(packageName: String, userId: Int, apps: MutableSet<Pair<String, Int>>) {
+    private fun addManualMute(context: Context, packageName: String, userId: Int, untilUnlock: Boolean, appName: String) {
         synchronized(muteLock) {
+            val apps = if (untilUnlock) mutedErrorsIfUnlockApps else mutedErrorsIfRestartApps
             val changed = apps.add(packageName to userId)
             val timed = crashFloods.resetApp(packageName, userId)
             if (timed != null) onTimedMutesRemoved(listOf(timed))
             else if (changed) hostMainHandler.post { FrameworkTool.Host.notifyMutedAppsChanged() }
             scheduleFloodCleanup(SystemClock.elapsedRealtime())
+        }
+        val message = if (untilUnlock) R.string.mute_if_unlock_tip else R.string.mute_if_restart_tip
+        context.toast(module.resources.getString(message, appName))
+    }
+
+    private fun muteErrorApp(app: MutedAppBean) {
+        val context = (hostApplication ?: error("Host application is unavailable")).forUser(app.userId)
+        synchronized(muteLock) {
+            check(!isReleased) { "Host is released" }
+            if (isManuallyMuted(app.packageName, app.userId) || crashFloods.isMuted(app.packageName, app.userId, SystemClock.elapsedRealtime())) return
+            when (app.type) {
+                MutedAppBean.MuteType.TIMED -> addTimedManualMute(
+                    context, app.packageName, app.userId, SystemClock.elapsedRealtime() + CrashFloodTracker.MUTE_DURATION_MS
+                )
+                MutedAppBean.MuteType.UNTIL_UNLOCKS, MutedAppBean.MuteType.UNTIL_REBOOTS -> addManualMute(
+                    context, app.packageName, app.userId, app.type == MutedAppBean.MuteType.UNTIL_UNLOCKS,
+                    context.appNameOf(app.packageName).ifBlank { app.packageName }
+                )
+            }
         }
     }
 
@@ -648,9 +668,11 @@ object FrameworkHooker : YukiBaseHooker() {
     private fun unmuteAllErrorApps() {
         synchronized(muteLock) {
             YLog.info("Unmute all errors apps --unlocks ${mutedErrorsIfUnlockApps.size} --restarts ${mutedErrorsIfRestartApps.size}")
+            val changed = mutedErrorsIfUnlockApps.isNotEmpty() || mutedErrorsIfRestartApps.isNotEmpty()
             mutedErrorsIfUnlockApps.clear()
             mutedErrorsIfRestartApps.clear()
             clearCrashFloods()
+            if (changed) hostMainHandler.post { FrameworkTool.Host.notifyMutedAppsChanged() }
         }
     }
 
@@ -763,19 +785,13 @@ object FrameworkHooker : YukiBaseHooker() {
                     }
                     ACTION_MUTE_UNTIL_UNLOCK -> {
                         if (!AppErrorRecordData.isReady) return@registerReceiver
-                        addManualMute(packageName, userId, mutedErrorsIfUnlockApps)
+                        addManualMute(context, packageName, userId, untilUnlock = true, context.appNameOf(packageName).ifBlank { packageName })
                         YLog.info("Muted \"$packageName\" --user $userId until unlocks")
-                        context.toast(
-                            module.resources.getString(R.string.mute_if_unlock_tip, context.appNameOf(packageName).ifBlank { packageName })
-                        )
                     }
                     ACTION_MUTE_UNTIL_RESTART -> {
                         if (!AppErrorRecordData.isReady) return@registerReceiver
-                        addManualMute(packageName, userId, mutedErrorsIfRestartApps)
+                        addManualMute(context, packageName, userId, untilUnlock = false, context.appNameOf(packageName).ifBlank { packageName })
                         YLog.info("Muted \"$packageName\" --user $userId until restarts")
-                        context.toast(
-                            module.resources.getString(R.string.mute_if_restart_tip, context.appNameOf(packageName).ifBlank { packageName })
-                        )
                     }
                 }
                 context.notificationManager.cancel(notificationTag, 0)
@@ -783,8 +799,10 @@ object FrameworkHooker : YukiBaseHooker() {
             // 解锁后清空已记录的忽略错误 APP
             registerReceiver(Intent.ACTION_USER_PRESENT) { _, _ ->
                 synchronized(muteLock) {
+                    val changed = mutedErrorsIfUnlockApps.isNotEmpty()
                     mutedErrorsIfUnlockApps.clear()
                     updateCrashFloods(SystemClock.elapsedRealtime())
+                    if (changed) hostMainHandler.post { FrameworkTool.Host.notifyMutedAppsChanged() }
                 }
             }
             registerReceiver(Intent.ACTION_SCREEN_ON) { _, _ ->
@@ -830,6 +848,7 @@ object FrameworkHooker : YukiBaseHooker() {
                 },
                 mutedApps = ::getMutedErrorAppsData,
                 mutedCount = ::getMutedErrorAppsCount,
+                mute = ::muteErrorApp,
                 unmute = ::unmuteErrorApp,
                 unmuteAll = ::unmuteAllErrorApps
             )
@@ -1061,9 +1080,7 @@ object FrameworkHooker : YukiBaseHooker() {
                     )
                     ErrorDisplayDialog.Action.MUTE_UNTIL_UNLOCK, ErrorDisplayDialog.Action.MUTE_UNTIL_RESTART -> {
                         val untilUnlock = action == ErrorDisplayDialog.Action.MUTE_UNTIL_UNLOCK
-                        addManualMute(packageName, userId, if (untilUnlock) mutedErrorsIfUnlockApps else mutedErrorsIfRestartApps)
-                        val message = if (untilUnlock) R.string.mute_if_unlock_tip else R.string.mute_if_restart_tip
-                        context.toast(module.resources.getString(message, display.appName))
+                        addManualMute(context, packageName, userId, untilUnlock, display.appName)
                     }
                     ErrorDisplayDialog.Action.CLOSE -> Unit
                 }

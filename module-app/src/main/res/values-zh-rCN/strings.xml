@@ -108,6 +108,7 @@
     <string name="record_unreported_errors_tip">启用后，将同时记录系统崩溃日志中的线程异常，即使应用设置了自己的异常处理器。记录会进入异常历史，展示方案仍交由应用自身处理，模块不会额外发出提醒。</string>
     <string name="auto_print_error_stack_to_logcat">自动打印异常堆栈到控制台</string>
     <string name="auto_print_error_stack_to_logcat_tip">启用后，新捕获的应用异常堆栈将自动打印到控制台 (logcat)，异常信息仍会被记录到异常历史中。</string>
+    <string name="mute_app">忽略此应用</string>
     <string name="muted_apps">已忽略的应用</string>
     <string name="unmute">取消忽略</string>
     <string name="unmute_all">取消全部忽略</string>

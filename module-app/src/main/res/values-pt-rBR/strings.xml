@@ -107,6 +107,7 @@
     <string name="record_unreported_errors_tip">Após ativar, os erros de threads que aparecem nos registros de falhas do sistema também serão registrados, mesmo que o app tenha seu próprio tratador de exceções. Os registros ficam no histórico de erros. O app continua responsável por exibir os erros, e o módulo não emite alertas adicionais.</string>
     <string name="auto_print_error_stack_to_logcat">Imprimir pilhas de erros</string>
     <string name="auto_print_error_stack_to_logcat_tip">Após ativar, a pilha de cada novo erro de app que o módulo capturar será impressa automaticamente no logcat. Os detalhes dos erros continuarão a ser registrados no histórico de erros.</string>
+    <string name="mute_app">Silenciar este app</string>
     <string name="muted_apps">Apps com erros silenciados</string>
     <string name="unmute">Reativar</string>
     <string name="unmute_all">Reativar todos</string>

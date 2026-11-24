@@ -107,6 +107,7 @@
     <string name="record_unreported_errors_tip">有効化すると、アプリが独自のエラーハンドラーを設定している場合でも、システムのクラッシュログに含まれるスレッドのエラーを併せて記録します。記録はエラー履歴に保存され、表示方法は引き続きアプリ自身に任せます。モジュールから追加の通知は行いません。</string>
     <string name="auto_print_error_stack_to_logcat">スタックトレースの自動出力</string>
     <string name="auto_print_error_stack_to_logcat_tip">有効化すると、新たに検出したアプリのエラーのスタックトレースを logcat に自動で出力します。エラー情報は引き続きエラー履歴に記録されます。</string>
+    <string name="mute_app">このアプリをミュート</string>
     <string name="muted_apps">ミュートされたアプリ</string>
     <string name="unmute">ミュートを解除</string>
     <string name="unmute_all">すべてのミュートを解除</string>

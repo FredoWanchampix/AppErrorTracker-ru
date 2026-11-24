@@ -107,6 +107,7 @@
     <string name="record_unreported_errors_tip">啟用後，將同時記錄系統閃退日誌中的執行緒異常，即使應用設定了自己的異常處理器。記錄會進入異常歷史，顯示方式仍交由應用本身處理，模組不會額外發出提醒。</string>
     <string name="auto_print_error_stack_to_logcat">自動輸出異常堆疊到控制台</string>
     <string name="auto_print_error_stack_to_logcat_tip">啟用後，新擷取的應用異常堆疊會自動輸出到控制台 (logcat)，異常資料仍會記錄到異常歷史中。</string>
+    <string name="mute_app">忽略此應用</string>
     <string name="muted_apps">已忽略的應用</string>
     <string name="unmute">取消忽略</string>
     <string name="unmute_all">取消全部忽略</string>

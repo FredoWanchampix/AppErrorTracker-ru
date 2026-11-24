@@ -24,6 +24,7 @@ package com.fankes.apperrortracker.ui.activity.error.controller
 import android.animation.ValueAnimator
 import android.content.Intent
 import android.content.res.ColorStateList
+import android.os.SystemClock
 import android.widget.ImageButton
 import android.widget.TextView
 import androidx.core.content.FileProvider
@@ -32,8 +33,12 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.isGone
 import androidx.core.view.isVisible
 import androidx.core.widget.TextViewCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import com.fankes.apperrortracker.R
 import com.fankes.apperrortracker.bean.AppErrorReportBean
+import com.fankes.apperrortracker.bean.MutedAppBean
+import com.fankes.apperrortracker.bean.ReportStorageResult
 import com.fankes.apperrortracker.const.MimeType
 import com.fankes.apperrortracker.data.ConfigData
 import com.fankes.apperrortracker.data.enum.ReportShareField
@@ -43,8 +48,11 @@ import com.fankes.apperrortracker.ui.activity.base.BaseActivity
 import com.fankes.apperrortracker.ui.window.AppPopupMenu
 import com.fankes.apperrortracker.utils.factory.copyToClipboard
 import com.fankes.apperrortracker.utils.factory.openSelfSetting
+import com.fankes.apperrortracker.utils.factory.showReportStorageNotice
+import com.fankes.apperrortracker.utils.factory.timedMuteText
 import com.fankes.apperrortracker.utils.factory.toast
 import com.fankes.apperrortracker.utils.tool.AppIconLoader
+import com.fankes.apperrortracker.utils.tool.CrashFloodTracker
 import com.fankes.apperrortracker.utils.tool.FrameworkTool
 import com.fankes.apperrortracker.utils.tool.StackTraceShareHelper
 import com.highcapable.betterandroid.ui.extension.component.base.getColorCompat
@@ -76,6 +84,7 @@ class ErrorReportController(
     private companion object {
         const val STACK_ACTION_FADE_DURATION = 150L
         const val STACK_ACTION_FEEDBACK_DURATION = 1_000L
+        const val MUTE_REPORT_MAX_AGE = 600_000L
     }
 
     private val iconLoader = AppIconLoader(activity)
@@ -89,11 +98,22 @@ class ErrorReportController(
     private var isStackTraceReady = false
     private var stackJob: Job? = null
     private var onReady: (() -> Unit)? = null
+    private var reportTimestamp = 0L
+    private var muteRequestId = 0
+    private var mutePending = false
+    private var muteExpiryJob: Job? = null
+    private var muteMenu: AppPopupMenu<MutedAppBean.MuteType>? = null
+    private val mutedAppsJob = activity.launch {
+        activity.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            FrameworkTool.mutedErrorAppsVersion.collect { refreshMuteAction() }
+        }
+    }
 
     private val printStackAction = StackActionFeedback(binding.printIcon, R.drawable.ic_print, R.string.print_to_logcat_success)
     private val copyStackAction = StackActionFeedback(binding.copyStackIcon, R.drawable.ic_copy, R.string.copied)
 
     init {
+        binding.titleBar.layoutTransition?.setAnimateParentHierarchy(false)
         binding.titleBackIcon.setOnClickListener { onBack() }
         binding.filterAppIcon.isVisible = onFilterApp != null
         binding.autoWrapErrorStackTraceSwitch.bind(ConfigData.ENABLE_AUTO_WRAP_ERROR_STACK_TRACE) {
@@ -128,6 +148,11 @@ class ErrorReportController(
             binding.appInfoItem.isClickable = false
         }
         reportApp = app
+        reportTimestamp = appErrorReport.timestamp
+        mutePending = false
+        setMuteActionVisible(false)
+        refreshMuteAction()
+        binding.muteAppIcon.setOnClickListener { showMuteMenu() }
         printStackAction.bind {
             YLog.error(msg = appErrorReport.stackTrace)
             true
@@ -282,6 +307,77 @@ class ErrorReportController(
         binding.errorStackTraceMovableText.textColor = textColor
         binding.errorStackTraceFixedText.textColor = textColor
         updateAppInfoItem()
+        refreshMuteAction()
+    }
+
+    private fun muteActionRemaining(): Long {
+        val age = System.currentTimeMillis() - reportTimestamp
+        return if (reportTimestamp > 0 && age in 0 until MUTE_REPORT_MAX_AGE) MUTE_REPORT_MAX_AGE - age else 0L
+    }
+
+    private fun setMuteActionVisible(visible: Boolean) {
+        muteExpiryJob?.cancel()
+        muteExpiryJob = null
+        binding.muteAppIcon.isVisible = visible
+        if (!visible) {
+            muteMenu?.dismiss()
+            muteMenu = null
+            return
+        }
+        muteExpiryJob = activity.runDelayed(muteActionRemaining()) { setMuteActionVisible(false) }
+    }
+
+    private fun refreshMuteAction() {
+        val app = reportApp ?: return
+        val requestId = ++muteRequestId
+        if (mutePending || muteActionRemaining() == 0L) {
+            setMuteActionVisible(false)
+            return
+        }
+        FrameworkTool.fetchMutedErrorAppsData(activity) { result ->
+            if (activity.isDestroyed || requestId != muteRequestId || reportApp != app) return@fetchMutedErrorAppsData
+            val now = SystemClock.elapsedRealtime()
+            val muted = result.value?.any {
+                it.packageName == app.first && it.userId == app.second &&
+                    (it.type != MutedAppBean.MuteType.TIMED || now < it.expiresAt)
+            } ?: true
+            setMuteActionVisible(result.status == ReportStorageResult.Status.READY && !muted && !mutePending && muteActionRemaining() > 0L)
+        }
+    }
+
+    private fun showMuteMenu() {
+        if (!binding.muteAppIcon.isVisible || mutePending || muteActionRemaining() == 0L) {
+            setMuteActionVisible(false)
+            return
+        }
+        muteMenu?.dismiss()
+        val timedText = activity.timedMuteText(SystemClock.elapsedRealtime() + CrashFloodTracker.MUTE_DURATION_MS)
+        muteMenu = AppPopupMenu(activity, listOf(
+            R.string.notify_mute_timed to MutedAppBean.MuteType.TIMED,
+            R.string.mute_if_unlock to MutedAppBean.MuteType.UNTIL_UNLOCKS,
+            R.string.mute_if_restart to MutedAppBean.MuteType.UNTIL_REBOOTS
+        ), minWidthDp = 0, itemText = { type ->
+            when (type) {
+                MutedAppBean.MuteType.TIMED -> timedText
+                MutedAppBean.MuteType.UNTIL_UNLOCKS -> getString(R.string.mute_if_unlock)
+                MutedAppBean.MuteType.UNTIL_REBOOTS -> getString(R.string.mute_if_restart)
+            }
+        }) { type ->
+            val app = reportApp
+            if (app != null && !mutePending && binding.muteAppIcon.isVisible && muteActionRemaining() > 0L) {
+                mutePending = true
+                muteRequestId++
+                val version = reportVersion
+                setMuteActionVisible(false)
+                FrameworkTool.muteErrorApp(activity, MutedAppBean(type, app.first, app.second)) { result ->
+                    if (activity.isDestroyed || version != reportVersion) return@muteErrorApp
+                    mutePending = false
+                    if (result.status != ReportStorageResult.Status.READY) activity.showReportStorageNotice(result.status)
+                    refreshMuteAction()
+                }
+            }
+            true
+        }.also { it.show(binding.muteAppIcon, verticalOffsetDp = 16) }
     }
 
     private fun notifyReady() {
@@ -297,6 +393,9 @@ class ErrorReportController(
         appInfoRequestId++
         onReady = null
         stackJob?.cancel()
+        muteRequestId++
+        mutedAppsJob.cancel()
+        setMuteActionVisible(false)
         printStackAction.cancelFeedback()
         copyStackAction.cancelFeedback()
         iconLoader.release()

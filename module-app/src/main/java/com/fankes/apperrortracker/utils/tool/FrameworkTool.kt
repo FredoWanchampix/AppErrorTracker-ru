@@ -125,7 +125,7 @@ object FrameworkTool {
     private data class ExportBatch(val names: ArrayList<String>) : Serializable
 
     private data class MuteAction(val type: Type, val app: MutedAppBean? = null) : Serializable {
-        enum class Type { LIST, COUNT, UNMUTE, CLEAR }
+        enum class Type { LIST, COUNT, MUTE, UNMUTE, CLEAR }
     }
 
     /**
@@ -167,6 +167,7 @@ object FrameworkTool {
             appInfo: (String, Int) -> AppInfoBean,
             mutedApps: () -> List<MutedAppBean>,
             mutedCount: () -> Int,
+            mute: (MutedAppBean) -> Unit,
             unmute: (MutedAppBean) -> Unit,
             unmuteAll: () -> Unit
         ) {
@@ -183,7 +184,7 @@ object FrameworkTool {
                     }
                     when (payload) {
                         is ExportBatch -> AppErrorRecordData.readReportsForExport(id, payload.names, ::reply)
-                        is MuteAction -> reply(handleMutedAppsRequest(payload, mutedApps, mutedCount, unmute, unmuteAll))
+                        is MuteAction -> reply(handleMutedAppsRequest(payload, mutedApps, mutedCount, mute, unmute, unmuteAll))
                         else -> AppErrorRecordData.request({ handleReportHistoryRequest(payload, appInfo) }, ::reply)
                     }
                 }
@@ -274,6 +275,7 @@ object FrameworkTool {
             action: MuteAction,
             mutedApps: () -> List<MutedAppBean>,
             mutedCount: () -> Int,
+            mute: (MutedAppBean) -> Unit,
             unmute: (MutedAppBean) -> Unit,
             unmuteAll: () -> Unit
         ): ReportStorageResult<List<Any>> {
@@ -283,6 +285,10 @@ object FrameworkTool {
                 val value = when (action.type) {
                     MuteAction.Type.LIST -> mutedApps()
                     MuteAction.Type.COUNT -> listOf(mutedCount())
+                    MuteAction.Type.MUTE -> {
+                        mute(checkNotNull(action.app))
+                        emptyList()
+                    }
                     MuteAction.Type.UNMUTE -> {
                         unmute(checkNotNull(action.app))
                         emptyList()
@@ -489,6 +495,10 @@ object FrameworkTool {
     /** 获取已忽略异常的应用数量 */
     fun fetchMutedErrorAppsCount(context: Context, result: (ReportStorageResult<Int>) -> Unit) =
         requestHistory(context, MuteAction(MuteAction.Type.COUNT), { it.single() as Int }, result)
+
+    /** 忽略指定用户下应用的异常提醒，由宿主计算期限并显示操作反馈 */
+    fun muteErrorApp(context: Context, app: MutedAppBean, callback: (ReportStorageResult<Unit>) -> Unit) =
+        requestHistory(context, MuteAction(MuteAction.Type.MUTE, app), {}, callback)
 
     /** 取消指定应用的异常忽略 */
     fun unmuteErrorApp(context: Context, mutedErrorApp: MutedAppBean, callback: (ReportStorageResult<Unit>) -> Unit) =

@@ -54,6 +54,7 @@ import androidx.appcompat.R as AppCompat_R
  * @param minWidthDp 菜单内容的最小宽度，单位 dp
  * @param isMultiSelectEnabled 是否允许多选，启用后点击条目会切换选中状态
  * @param initialSelectedItems 多选模式下的其他初始选中项
+ * @param itemText 按菜单项提供文本，为空时使用文本资源
  * @param onItemSelected 菜单项被点击的回调，返回 true 关闭菜单，返回 false 保持打开，多选时取消选中也会触发
  */
 class AppPopupMenu<T>(
@@ -64,6 +65,7 @@ class AppPopupMenu<T>(
     minWidthDp: Int = 144,
     isMultiSelectEnabled: Boolean = false,
     initialSelectedItems: Set<T> = emptySet(),
+    itemText: ((T) -> CharSequence)? = null,
     onItemSelected: (T) -> Boolean
 ) : PopupWindow(context, null, AppCompat_R.attr.popupMenuStyle) {
 
@@ -158,8 +160,8 @@ class AppPopupMenu<T>(
             layoutDirection = context.resources.configuration.layoutDirection
             if (showsCheckmarks) setCheckIcon(this)
             // 先按条目的自然宽度测量文字、内边距和对钩，再确定列表的最小宽度
-            items.maxOfOrNull { (title, _) ->
-                setText(title)
+            items.maxOfOrNull { (title, item) ->
+                text = itemText?.invoke(item) ?: context.getText(title)
                 measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
                 measuredWidth
             } ?: 0
@@ -176,9 +178,9 @@ class AppPopupMenu<T>(
             })
             bindAdapter<Pair<Int, T>>(RecyclerCosmetic.fromLinearVertical(context, rowSpacing = 4.toPx(context))) {
                 onBindData { items }
-                onBindItemView<AdapterPopupMenuBinding> { binding, (title, _), position ->
+                onBindItemView<AdapterPopupMenuBinding> { binding, (title, item), position ->
                     binding.root.apply {
-                        setText(title)
+                        text = itemText?.invoke(item) ?: context.getText(title)
                         if (showsCheckmarks) {
                             isActivated = isPositionChecked(position.value)
                             accessibilityDelegate = selectionAccessibility
