@@ -47,6 +47,9 @@ object MimeType {
      * 这里使用系统无法识别的类型，让文件名保持不变
      */
     const val LOG = "application/x-apperrortracker-log"
+
+    /** Markdown 报告文件，使用自定义类型保持文件扩展名不变 */
+    const val MD = "application/x-apperrortracker-md"
 }
 
 /**

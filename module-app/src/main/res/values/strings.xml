@@ -147,6 +147,8 @@
     <string name="fast_restart_problem">Some custom systems may experience errors after using fast restart.\n\nDo you want to continue?</string>
     <string name="enable_md3_crash_dialog">Enable Material 3 style crash dialog</string>
     <string name="enable_md3_crash_dialog_tip">Enabled by default when the target Android version is 12 or above. Dynamic theme colors only take effect on Android 12 or above.</string>
+    <string name="use_markdown_report">Markdown reports</string>
+    <string name="use_markdown_report_tip">When enabled, error information and stack traces in exported or shared reports are automatically formatted as Markdown for display in chats or technical documents.</string>
     <string name="always_use_dark_stack_trace">Always dark stack traces</string>
     <string name="always_use_dark_stack_trace_tip">When enabled, stack traces always use the dark background and colors of night mode.</string>
     <string name="project_promotion">Project Promotion</string>

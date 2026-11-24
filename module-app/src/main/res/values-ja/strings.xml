@@ -146,6 +146,8 @@
     <string name="fast_restart_problem">カスタムされたシステムによっては、高速再起動の使用後にエラーが発生する場合があります。\n\n続行しますか？</string>
     <string name="enable_md3_crash_dialog">ダイアログに Material 3 を適用</string>
     <string name="enable_md3_crash_dialog_tip">この機能は、Android のターゲットバージョンが 12 以降の場合にデフォルトで有効化され、テーマのダイナミックカラー機能は Android 12 以降でのみ有効になります。</string>
+    <string name="use_markdown_report">レポートを Markdown 形式に</string>
+    <string name="use_markdown_report_tip">有効にすると、エクスポート・共有するエラーレポートのエラー情報とスタックトレースを Markdown 形式に整え、チャットや技術文書で表示しやすくします。</string>
     <string name="always_use_dark_stack_trace">スタックトレースを常にダーク表示</string>
     <string name="always_use_dark_stack_trace_tip">有効にすると、スタックトレースの背景は常にナイトモードの暗い配色で表示されます。</string>
     <string name="project_promotion">宣伝の設定</string>

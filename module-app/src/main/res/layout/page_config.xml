@@ -456,12 +456,37 @@
                 android:background="@color/colorTextGray" />
 
             <com.fankes.apperrortracker.ui.widget.AppSwitch
-                android:id="@+id/always_use_dark_stack_trace_switch"
+                android:id="@+id/use_markdown_report_switch"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginLeft="15dp"
                 android:layout_marginRight="15dp"
                 android:paddingTop="15dp"
+                android:paddingBottom="8dp"
+                android:text="@string/use_markdown_report"
+                android:textAllCaps="false"
+                android:textColor="@color/colorTextGray"
+                android:textSize="15sp" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginLeft="15dp"
+                android:layout_marginRight="15dp"
+                android:layout_marginBottom="10dp"
+                android:alpha="0.6"
+                android:lineSpacingExtra="6dp"
+                android:text="@string/use_markdown_report_tip"
+                android:textColor="@color/colorTextDark"
+                android:textSize="12sp" />
+
+            <com.fankes.apperrortracker.ui.widget.AppSwitch
+                android:id="@+id/always_use_dark_stack_trace_switch"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginLeft="15dp"
+                android:layout_marginRight="15dp"
+                android:paddingTop="5dp"
                 android:paddingBottom="8dp"
                 android:text="@string/always_use_dark_stack_trace"
                 android:textAllCaps="false"

@@ -47,6 +47,7 @@ import com.fankes.apperrortracker.bean.AppFiltersBean
 import com.fankes.apperrortracker.bean.ReportHistoryBean
 import com.fankes.apperrortracker.bean.ReportStorageResult
 import com.fankes.apperrortracker.bean.enum.AppFiltersType
+import com.fankes.apperrortracker.data.ConfigData
 import com.fankes.apperrortracker.data.enum.ReportShareField
 import com.fankes.apperrortracker.databinding.ActivityErrorReportDetailBinding
 import com.fankes.apperrortracker.databinding.ActivityErrorReportHistoryBinding
@@ -1244,6 +1245,8 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
                     binding.linearProgress.isIndeterminate = false
                     binding.progressText.text = percentFormat.format(0.0)
                     binding.progressText.isVisible = true
+                    val useMarkdown = ConfigData.getBoolean(ConfigData.USE_MARKDOWN_REPORT)
+                    val extension = if (useMarkdown) "md" else "log"
                     var count = 0
                     for (offset in fileNames.indices step ReportHistoryBean.EXPORT_BATCH_SIZE) {
                         val end = (offset + ReportHistoryBean.EXPORT_BATCH_SIZE).coerceAtMost(fileNames.size)
@@ -1259,8 +1262,8 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
                                     ensureActive()
                                     val packageName = if (ReportShareField.PACKAGE_NAME in includedFields) bean.packageName
                                     else "anonymous_${count + index}"
-                                    File(directory, "${packageName}_${bean.fileTime}_${bean.pid}.log")
-                                        .writeText(bean.stackOutputFileContent(includedFields))
+                                    File(directory, "${packageName}_${bean.fileTime}_${bean.pid}.$extension")
+                                        .writeText(bean.stackOutputFileContent(includedFields, useMarkdown))
                                 }
                             }.also { ensureActive() }
                         }

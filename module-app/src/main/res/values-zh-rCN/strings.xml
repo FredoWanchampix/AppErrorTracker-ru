@@ -146,6 +146,8 @@
     <string name="fast_restart_problem">部分定制系统使用快速重启后可能会发生错误，仍然要继续吗？</string>
     <string name="enable_md3_crash_dialog">启用 Material 3 风格崩溃对话框</string>
     <string name="enable_md3_crash_dialog_tip">此功能在 Android 目标版本为 12 及以上时默认启用，动态主题色功能仅会在 Android 12 及以上版本生效。</string>
+    <string name="use_markdown_report">使用 Markdown 处理报告</string>
+    <string name="use_markdown_report_tip">启用后，导出、分享错误报告时，将自动处理异常信息和堆栈为 Markdown 风格文本，方便展示在即时聊天对话或技术文档中。</string>
     <string name="always_use_dark_stack_trace">异常堆栈始终使用深色背景</string>
     <string name="always_use_dark_stack_trace_tip">启用后，异常堆栈的背景始终使用夜间模式的深色配色显示。</string>
     <string name="project_promotion">推广设置</string>

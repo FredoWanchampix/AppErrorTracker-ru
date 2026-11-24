@@ -148,6 +148,8 @@
     <string name="fast_restart_problem">Alguns sistemas personalizados podem apresentar erros após usar o reinício rápido.\n\nDeseja continuar?</string>
     <string name="enable_md3_crash_dialog">Diálogo de erro em Material 3</string>
     <string name="enable_md3_crash_dialog_tip">O recurso é ativado por padrão quando a versão alvo do Android é 12 ou superior. As cores dinâmicas do tema só funcionam no Android 12 ou superior.</string>
+    <string name="use_markdown_report">Relatórios em Markdown</string>
+    <string name="use_markdown_report_tip">Após ativar, as informações de erro e a pilha de chamadas dos relatórios exportados ou compartilhados são formatadas automaticamente em Markdown para exibição em conversas ou documentos técnicos.</string>
     <string name="always_use_dark_stack_trace">Pilha de erros sempre escura</string>
     <string name="always_use_dark_stack_trace_tip">Após ativar, a pilha de erros sempre usará o fundo e as cores do modo escuro.</string>
     <string name="project_promotion">Configurações de divulgação</string>

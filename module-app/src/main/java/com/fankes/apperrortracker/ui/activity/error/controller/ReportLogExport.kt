@@ -21,6 +21,7 @@
  */
 package com.fankes.apperrortracker.ui.activity.error.controller
 
+import android.content.Context
 import androidx.activity.result.contract.ActivityResultContracts
 import com.fankes.apperrortracker.R
 import com.fankes.apperrortracker.const.MimeType
@@ -33,7 +34,11 @@ import com.fankes.apperrortracker.utils.factory.toast
 class ReportLogExport(private val activity: BaseActivity<*>) {
 
     private var stackTrace = ""
-    private val launcher = activity.registerForActivityResult(ActivityResultContracts.CreateDocument(MimeType.LOG)) { uri ->
+    private val launcher = activity.registerForActivityResult(object : ActivityResultContracts.CreateDocument(MimeType.LOG) {
+        override fun createIntent(context: Context, input: String) = super.createIntent(context, input).apply {
+            type = if (input.endsWith(".md")) MimeType.MD else MimeType.LOG
+        }
+    }) { uri ->
         if (uri != null) runCatching {
             activity.contentResolver.openOutputStream(uri)?.use { it.write(stackTrace.toByteArray()) }
             activity.toast(activity.getString(R.string.export_error_report_success))

@@ -34,6 +34,7 @@ import androidx.core.view.isVisible
 import androidx.core.widget.TextViewCompat
 import com.fankes.apperrortracker.R
 import com.fankes.apperrortracker.bean.AppErrorReportBean
+import com.fankes.apperrortracker.const.MimeType
 import com.fankes.apperrortracker.data.ConfigData
 import com.fankes.apperrortracker.data.enum.ReportShareField
 import com.fankes.apperrortracker.data.factory.bind
@@ -141,7 +142,12 @@ class ErrorReportController(
         fun chooseReport(title: String, actionText: String, callback: (fileName: String, content: String) -> Unit) =
             StackTraceShareHelper.showChoose(context = activity, title, actionText) { includedFields ->
                 val packageName = if (ReportShareField.PACKAGE_NAME in includedFields) appErrorReport.packageName else "anonymous"
-                callback("${packageName}_${appErrorReport.fileTime}.log", appErrorReport.stackOutputFileContent(includedFields))
+                val useMarkdown = ConfigData.getBoolean(ConfigData.USE_MARKDOWN_REPORT)
+                val extension = if (useMarkdown) "md" else "log"
+                callback(
+                    "${packageName}_${appErrorReport.fileTime}.$extension",
+                    appErrorReport.stackOutputFileContent(includedFields, useMarkdown)
+                )
             }
         binding.filterAppIcon.setOnClickListener { onFilterApp?.invoke(appErrorReport.packageName) }
         binding.exportIcon.setOnClickListener {
@@ -158,7 +164,7 @@ class ErrorReportController(
                                 val file = File(activity.cacheDir, fileName)
                                 file.deleteOnExit()
                                 file.writeText(content)
-                                type = "application/octet-stream"
+                                type = if (file.extension == "md") MimeType.MD else MimeType.LOG
                                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                                 putExtra(Intent.EXTRA_STREAM, FileProvider.getUriForFile(activity, "${activity.packageName}.provider", file))
                             } else {

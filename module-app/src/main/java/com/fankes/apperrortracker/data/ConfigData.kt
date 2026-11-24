@@ -65,6 +65,9 @@ object ConfigData {
     /** 启用对话框防误触 */
     val ENABLE_PREVENT_MISOPERATION_FOR_DIALOG = PreferenceData("_enable_prevent_misoperation_for_dialog", false)
 
+    /** 使用 Markdown 处理导出和分享的错误报告 */
+    val USE_MARKDOWN_REPORT = PreferenceData("_use_markdown_report", false)
+
     /** 异常堆栈始终使用深色背景 */
     val ALWAYS_USE_DARK_STACK_TRACE = PreferenceData("_always_use_dark_stack_trace", false)
 
