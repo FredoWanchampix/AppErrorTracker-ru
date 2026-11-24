@@ -9,6 +9,7 @@
     <string name="mute_if_restart">忽略 (直到设备重新启动)</string>
     <string name="mute_until_today">忽略 (直到今天 %1$s)</string>
     <string name="mute_until_tomorrow">忽略 (直到明天 %1$s)</string>
+    <string name="notify_mute_timed">忽略 3 分钟</string>
     <string name="notify_reopen">重新打开</string>
     <string name="notify_mute_until_unlock">忽略至解锁</string>
     <string name="notify_mute_until_restart">忽略至重启</string>
@@ -22,6 +23,8 @@
     <string name="crash_flood_muted_tip">应用频繁出现异常，3 分钟内将不再重复提醒，点击进行操作。</string>
     <string name="app_self_crash_title">异常跟踪已崩溃</string>
     <string name="app_self_crash_content">异常跟踪自身发生错误，请查看日志并反馈给开发者。</string>
+    <string name="mute_until_today_tip">忽略 “%1$s” 的异常直到今天 %2$s</string>
+    <string name="mute_until_tomorrow_tip">忽略 “%1$s” 的异常直到明天 %2$s</string>
     <string name="mute_if_unlock_tip">忽略 “%1$s” 的异常直到设备重新解锁</string>
     <string name="mute_if_restart_tip">忽略 “%1$s” 的异常直到设备重新启动</string>
     <string name="copy_error_stack">复制异常堆栈</string>

@@ -24,6 +24,7 @@ package com.fankes.apperrortracker.ui.dialog
 import android.content.Context
 import android.content.res.Resources
 import android.os.Handler
+import android.os.SystemClock
 import android.util.AttributeSet
 import androidx.appcompat.widget.AppCompatTextView
 import androidx.constraintlayout.utils.widget.ImageFilterView
@@ -36,6 +37,8 @@ import com.fankes.apperrortracker.data.ConfigData
 import com.fankes.apperrortracker.databinding.DiaErrorDisplayBinding
 import com.fankes.apperrortracker.ui.dialog.base.BaseSystemDialog
 import com.fankes.apperrortracker.ui.widget.ItemLinearLayout
+import com.fankes.apperrortracker.utils.factory.timedMuteText
+import com.fankes.apperrortracker.utils.tool.CrashFloodTracker
 import com.highcapable.betterandroid.system.extension.utils.AndroidVersion
 import com.highcapable.betterandroid.ui.extension.component.base.getColorCompat
 import com.highcapable.kavaref.extension.classOf
@@ -66,25 +69,42 @@ class ErrorDisplayDialog(
     /**
      * 异常弹窗的操作
      */
-    enum class Action { APP_INFO, CLOSE, REOPEN, REPORT, MUTE_UNTIL_UNLOCK, MUTE_UNTIL_RESTART }
+    enum class Action { APP_INFO, CLOSE, REOPEN, REPORT, MUTE_TIMED, MUTE_UNTIL_UNLOCK, MUTE_UNTIL_RESTART }
 
-    /** 提交展示请求，在宿主线程执行失败和操作回调 */
+    /**
+     * 提交展示请求，在宿主线程执行失败和操作回调
+     * @param onAction 用户操作及限时忽略的 elapsedRealtime 截止时间，其他操作的截止时间为 0
+     */
     fun show(
         display: ErrorDisplayBean,
         isAllowed: () -> Boolean,
         onFailure: () -> Unit,
-        onAction: (Action) -> Unit
+        onAction: (Action, Long) -> Unit
     ) = showDialog(
-        closeAction = Action.CLOSE,
+        closeAction = Action.CLOSE to 0L,
         isAllowed = isAllowed,
         onFailure = onFailure,
-        onAction = onAction
-    ) { handleAction ->
+        onAction = { (action, expiresAt) -> onAction(action, expiresAt) }
+    ) { dispatchAction ->
+        fun handleAction(action: Action) = dispatchAction(action to 0L)
+        var muteExpiresAt = 0L
+        val muteText = binding.mutedTimedText
+        val context = displayContext
+        // 文案与点击回调共用同一期限，弹窗停留时刷新预览，避免显示已经过期的时间
+        val refreshMuteTime = object : Runnable {
+            override fun run() {
+                muteExpiresAt = SystemClock.elapsedRealtime() + CrashFloodTracker.MUTE_DURATION_MS
+                muteText.text = context.timedMuteText(muteExpiresAt)
+                uiHandler.postDelayed(this, 1_000L)
+            }
+        }
+        binding.root.doOnAttach { refreshMuteTime.run() }
+        binding.root.doOnDetach { uiHandler.removeCallbacks(refreshMuteTime) }
         if (useMaterial3 && AndroidVersion.isAtLeast(AndroidVersion.S)) {
             val color = displayContext.getColorCompat(Android_R.color.system_accent1_600)
             arrayOf(
                 binding.appInfoIcon, binding.closeAppIcon, binding.reopenAppIcon,
-                binding.errorDetailIcon, binding.mutedIfUnlockIcon, binding.mutedIfRestartIcon
+                binding.errorDetailIcon, binding.mutedTimedIcon, binding.mutedIfUnlockIcon, binding.mutedIfRestartIcon
             ).forEach { it.setColorFilter(color) }
         }
         binding.processNameText.isVisible = display.packageName != display.processName
@@ -96,6 +116,11 @@ class ErrorDisplayDialog(
         binding.closeAppItem.setOnClickListener { handleAction(Action.CLOSE) }
         binding.reopenAppItem.setOnClickListener { handleAction(Action.REOPEN) }
         binding.errorDetailItem.setOnClickListener { handleAction(Action.REPORT) }
+        binding.mutedTimedItem.setOnClickListener {
+            uiHandler.removeCallbacks(refreshMuteTime)
+            refreshMuteTime.run()
+            dispatchAction(Action.MUTE_TIMED to muteExpiresAt)
+        }
         binding.mutedIfUnlockItem.setOnClickListener { handleAction(Action.MUTE_UNTIL_UNLOCK) }
         binding.mutedIfRestartItem.setOnClickListener { handleAction(Action.MUTE_UNTIL_RESTART) }
         if (preventMisoperation) preventAccidentalClicks()
@@ -104,7 +129,7 @@ class ErrorDisplayDialog(
     private fun preventAccidentalClicks() {
         val items = arrayOf(
             binding.appInfoItem, binding.closeAppItem, binding.reopenAppItem,
-            binding.errorDetailItem, binding.mutedIfUnlockItem, binding.mutedIfRestartItem
+            binding.errorDetailItem, binding.mutedTimedItem, binding.mutedIfUnlockItem, binding.mutedIfRestartItem
         )
         // 只暂停按钮点击，保留滚动、系统返回及弹窗外点击
         items.forEach { it.isClickable = false }

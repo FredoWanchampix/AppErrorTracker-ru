@@ -64,6 +64,7 @@ import com.fankes.apperrortracker.utils.factory.isSystemAppOf
 import com.fankes.apperrortracker.utils.factory.openApp
 import com.fankes.apperrortracker.utils.factory.openSelfSetting
 import com.fankes.apperrortracker.utils.factory.pushNotify
+import com.fankes.apperrortracker.utils.factory.timedMuteText
 import com.fankes.apperrortracker.utils.factory.toast
 import com.fankes.apperrortracker.utils.tool.CrashFloodTracker
 import com.fankes.apperrortracker.utils.tool.FrameworkTool
@@ -99,6 +100,7 @@ object FrameworkHooker : YukiBaseHooker() {
 
     /** 普通错误通知的操作 */
     private const val ACTION_REOPEN_APP = "${BuildConfigWrapper.APPLICATION_ID}.action.REOPEN_APP"
+    private const val ACTION_MUTE_TIMED = "${BuildConfigWrapper.APPLICATION_ID}.action.MUTE_TIMED"
     private const val ACTION_MUTE_UNTIL_UNLOCK = "${BuildConfigWrapper.APPLICATION_ID}.action.MUTE_UNTIL_UNLOCK"
     private const val ACTION_MUTE_UNTIL_RESTART = "${BuildConfigWrapper.APPLICATION_ID}.action.MUTE_UNTIL_RESTART"
 
@@ -585,6 +587,27 @@ object FrameworkHooker : YukiBaseHooker() {
         }
     }
 
+    private fun addTimedManualMute(context: Context, packageName: String, userId: Int, expiresAt: Long) {
+        val muted = synchronized(muteLock) {
+            val now = SystemClock.elapsedRealtime()
+            if (isReleased || now >= expiresAt) return
+            val previous = crashFloods.activeMutes(now).firstOrNull { it.packageName == packageName && it.userId == userId }
+            val app = crashFloods.muteManually(packageName, userId, expiresAt)
+            if (previous != null) onTimedMutesRemoved(listOf(previous))
+            else hostMainHandler.post { FrameworkTool.Host.notifyMutedAppsChanged() }
+            scheduleFloodCleanup(now)
+            app
+        }
+        context.toast(context.timedMuteText(
+            muted.expiresAt, context.appNameOf(packageName).ifBlank { packageName }, module.resources
+        ))
+    }
+
+    private fun clearAutomaticCrashFloods() {
+        onTimedMutesRemoved(crashFloods.clearAutomatic())
+        updateCrashFloods(SystemClock.elapsedRealtime())
+    }
+
     private fun getMutedErrorAppsData() = synchronized(muteLock) {
         val now = SystemClock.elapsedRealtime()
         updateCrashFloods(now)
@@ -666,8 +689,8 @@ object FrameworkHooker : YukiBaseHooker() {
             if (isReleased) return@synchronized false
             val now = SystemClock.elapsedRealtime()
             if (!enabled) {
-                clearCrashFloods()
-                return@synchronized false
+                clearAutomaticCrashFloods()
+                return@synchronized crashFloods.isMuted(packageName, userId, now)
             }
             updateCrashFloods(now)
             if (showingType == AppErrorConfigType.NOTHING || isManuallyMuted(packageName, userId)) return@synchronized false
@@ -681,7 +704,7 @@ object FrameworkHooker : YukiBaseHooker() {
 
     private fun showCrashFloodNotification(context: Context, app: MutedAppBean) {
         val now = SystemClock.elapsedRealtime()
-        val active = synchronized(muteLock) { !isReleased && crashFloods.isActive(app, now) }
+        val active = synchronized(muteLock) { !isReleased && crashFloods.isAutomaticActive(app, now) }
         if (!active) return
         FrameworkTool.Host.notifyMutedAppsChanged()
         // 与普通崩溃提醒一样，异步通知失败不得终止 system_server
@@ -720,6 +743,7 @@ object FrameworkHooker : YukiBaseHooker() {
             }
             registerReceiver(IntentFilter().apply {
                 addAction(ACTION_REOPEN_APP)
+                addAction(ACTION_MUTE_TIMED)
                 addAction(ACTION_MUTE_UNTIL_UNLOCK)
                 addAction(ACTION_MUTE_UNTIL_RESTART)
                 addDataScheme("apperrortracker")
@@ -731,6 +755,11 @@ object FrameworkHooker : YukiBaseHooker() {
                     ACTION_REOPEN_APP -> {
                         context.openApp(packageName, userId)
                         YLog.info("Opened \"$packageName\" --user $userId")
+                    }
+                    ACTION_MUTE_TIMED -> {
+                        if (!AppErrorRecordData.isReady) return@registerReceiver
+                        addTimedManualMute(context, packageName, userId, SystemClock.elapsedRealtime() + CrashFloodTracker.MUTE_DURATION_MS)
+                        YLog.info("Muted \"$packageName\" --user $userId for 3 minutes")
                     }
                     ACTION_MUTE_UNTIL_UNLOCK -> {
                         if (!AppErrorRecordData.isReady) return@registerReceiver
@@ -791,7 +820,7 @@ object FrameworkHooker : YukiBaseHooker() {
                 SystemClock.sleep(100)
                 // 刷新存储类
                 AppErrorConfigData.refresh()
-                if (!ConfigData.isAutoMuteCrashFloodsEnabled) synchronized(muteLock) { clearCrashFloods() }
+                if (!ConfigData.isAutoMuteCrashFloodsEnabled) synchronized(muteLock) { clearAutomaticCrashFloods() }
                 unreportedErrorRecorder?.refresh()
                 if (preferences.isAvailable.not()) YLog.warn("Cannot refreshing config data, preferences is not available")
             }
@@ -926,6 +955,7 @@ object FrameworkHooker : YukiBaseHooker() {
             val actions = buildList {
                 if (isShowReopenButton)
                     add(action(ACTION_REOPEN_APP, module.resources.getString(R.string.notify_reopen), R.drawable.ic_baseline_refresh))
+                else add(action(ACTION_MUTE_TIMED, module.resources.getString(R.string.notify_mute_timed), R.drawable.ic_baseline_eject))
                 add(action(
                     ACTION_MUTE_UNTIL_UNLOCK, module.resources.getString(R.string.notify_mute_until_unlock), R.drawable.ic_baseline_eject
                 ))
@@ -1021,10 +1051,11 @@ object FrameworkHooker : YukiBaseHooker() {
             display = display,
             isAllowed = ::isAllowed,
             onFailure = ::showFailure,
-            onAction = { action ->
+            onAction = { action, expiresAt ->
                 when (action) {
                     ErrorDisplayDialog.Action.APP_INFO -> context.openSelfSetting(packageName).getOrThrow()
                     ErrorDisplayDialog.Action.REOPEN -> context.openApp(packageName, userId).getOrThrow()
+                    ErrorDisplayDialog.Action.MUTE_TIMED -> addTimedManualMute(context, packageName, userId, expiresAt)
                     ErrorDisplayDialog.Action.REPORT -> context.startActivity(
                         ErrorReportDetailActivity.intent(fileName).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                     )

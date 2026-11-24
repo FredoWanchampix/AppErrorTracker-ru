@@ -32,6 +32,7 @@ import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.content.res.Configuration
+import android.content.res.Resources
 import android.graphics.Bitmap
 import android.graphics.drawable.Drawable
 import android.net.Uri
@@ -39,8 +40,10 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.Process
+import android.os.SystemClock
 import android.os.UserHandle
 import android.provider.Settings
+import android.text.format.DateFormat
 import android.view.View
 import android.widget.Toast
 import androidx.core.app.NotificationCompat
@@ -67,6 +70,7 @@ import com.highcapable.kavaref.extension.classOf
 import com.highcapable.yukihookapi.hook.log.YLog
 import com.topjohnwu.superuser.Shell
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
@@ -410,6 +414,19 @@ fun execShell(cmd: String, isSu: Boolean = true) = runCatching {
         if (it.isNotEmpty()) it[0].trim() else ""
     }
 }.getOrNull() ?: ""
+
+/** 根据 `elapsedRealtime` 截止时间生成限时忽略文案，传入应用名称时生成操作反馈，可指定模块资源 */
+fun Context.timedMuteText(expiresAt: Long, appName: String? = null, resources: Resources = this.resources): String {
+    val now = Calendar.getInstance()
+    val end = (now.clone() as Calendar).apply {
+        timeInMillis += (expiresAt - SystemClock.elapsedRealtime()).coerceAtLeast(0L)
+    }
+    val isToday = now.get(Calendar.YEAR) == end.get(Calendar.YEAR) && now.get(Calendar.DAY_OF_YEAR) == end.get(Calendar.DAY_OF_YEAR)
+    val time = DateFormat.getTimeFormat(this).format(Date(end.timeInMillis))
+    return if (appName != null)
+        resources.getString(if (isToday) R.string.mute_until_today_tip else R.string.mute_until_tomorrow_tip, appName, time)
+    else resources.getString(if (isToday) R.string.mute_until_today else R.string.mute_until_tomorrow, time)
+}
 
 /**
  * 隐藏或显示启动器图标

@@ -28,14 +28,34 @@ import com.fankes.apperrortracker.bean.MutedAppBean
  */
 class CrashFloodTracker {
 
-    private companion object {
-        const val CRASH_LIMIT = 5
-        const val WINDOW_MS = 10_000L
+    companion object {
+
+        private const val CRASH_LIMIT = 5
+        private const val WINDOW_MS = 10_000L
+
+        /** 自动和手动限时忽略的时长，单位毫秒 */
         const val MUTE_DURATION_MS = 180_000L
     }
 
     private val crashes = mutableMapOf<Pair<String, Int>, ArrayDeque<Long>>()
     private val muted = mutableMapOf<Pair<String, Int>, MutedAppBean>()
+    private val manuallyMuted = mutableSetOf<Pair<String, Int>>()
+
+    /** 手动接管限时忽略，不缩短已经生效的期限 */
+    fun muteManually(packageName: String, userId: Int, expiresAt: Long): MutedAppBean {
+        val key = packageName to userId
+        crashes.remove(key)
+        manuallyMuted.add(key)
+        return MutedAppBean(
+            MutedAppBean.MuteType.TIMED, packageName, userId, maxOf(expiresAt, muted[key]?.expiresAt ?: 0L)
+        ).also { muted[key] = it }
+    }
+
+    /** 关闭自动防洪时清除自动忽略与计数，保留用户手动设置的期限 */
+    fun clearAutomatic() = muted.values.filter { (it.packageName to it.userId) !in manuallyMuted }.also { apps ->
+        apps.forEach { unmute(it) }
+        crashes.clear()
+    }
 
     /** 记录一次异常，仅在刚达到阈值时返回新建的限时忽略 */
     fun recordCrash(packageName: String, userId: Int, now: Long): MutedAppBean? {
@@ -52,8 +72,11 @@ class CrashFloodTracker {
     /** 判断指定应用当前是否处于限时忽略 */
     fun isMuted(packageName: String, userId: Int, now: Long) = muted[packageName to userId]?.expiresAt?.let { now < it } == true
 
-    /** 判断列表或通知对应的同一轮忽略是否仍有效 */
-    fun isActive(app: MutedAppBean, now: Long) = now < app.expiresAt && muted[app.packageName to app.userId] == app
+    /** 判断防洪通知对应的同一轮自动忽略是否仍有效，手动接管后不再发送防洪通知 */
+    fun isAutomaticActive(app: MutedAppBean, now: Long): Boolean {
+        val key = app.packageName to app.userId
+        return now < app.expiresAt && muted[key] == app && key !in manuallyMuted
+    }
 
     /** 返回当前未到期的限时忽略 */
     fun activeMutes(now: Long) = muted.values.filter { now < it.expiresAt }
@@ -73,18 +96,25 @@ class CrashFloodTracker {
     ).minOrNull()
 
     /** 取消这一轮限时忽略，忽略旧列表对下一轮的操作 */
-    fun unmute(app: MutedAppBean) = muted.remove(app.packageName to app.userId, app)
+    fun unmute(app: MutedAppBean): Boolean {
+        val key = app.packageName to app.userId
+        if (!muted.remove(key, app)) return false
+        manuallyMuted.remove(key)
+        return true
+    }
 
     /** 手动忽略接管时清除该应用的计数及限时忽略 */
     fun resetApp(packageName: String, userId: Int): MutedAppBean? {
         val key = packageName to userId
         crashes.remove(key)
+        manuallyMuted.remove(key)
         return muted.remove(key)
     }
 
     /** 清除限时忽略和已有累计次数，返回需要撤销通知的条目 */
     fun clear() = muted.values.toList().also {
         muted.clear()
+        manuallyMuted.clear()
         crashes.clear()
     }
 }

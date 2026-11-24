@@ -9,6 +9,7 @@
     <string name="mute_if_restart">デバイスが再起動するまでミュート</string>
     <string name="mute_until_today">今日の %1$s までミュート</string>
     <string name="mute_until_tomorrow">明日の %1$s までミュート</string>
+    <string name="notify_mute_timed">3 分間ミュート</string>
     <string name="notify_reopen">再起動</string>
     <string name="notify_mute_until_unlock">ロック解除までミュート</string>
     <string name="notify_mute_until_restart">再起動までミュート</string>
@@ -22,6 +23,8 @@
     <string name="crash_flood_muted_tip">アプリのエラーが頻発しています。3 分間は再通知しません。タップして設定を変更できます。</string>
     <string name="app_self_crash_title">エラー追跡がクラッシュしました</string>
     <string name="app_self_crash_content">エラー追跡自体でエラーが発生しました。ログを確認し、開発者に報告してください。</string>
+    <string name="mute_until_today_tip">今日の %2$s まで「%1$s」のエラーをミュートにします</string>
+    <string name="mute_until_tomorrow_tip">明日の %2$s まで「%1$s」のエラーをミュートにします</string>
     <string name="mute_if_unlock_tip">デバイスのロックが解除されるまで「%1$s」のエラーをミュートにします</string>
     <string name="mute_if_restart_tip">デバイスが再起動されるまで「%1$s」のエラーをミュートにします</string>
     <string name="copy_error_stack">エラースタックをコピー</string>

@@ -9,6 +9,7 @@
     <string name="mute_if_restart">Silenciar até reiniciar o dispositivo</string>
     <string name="mute_until_today">Silenciar até hoje às %1$s</string>
     <string name="mute_until_tomorrow">Silenciar até amanhã às %1$s</string>
+    <string name="notify_mute_timed">Silenciar por 3 minutos</string>
     <string name="notify_reopen">Reabrir</string>
     <string name="notify_mute_until_unlock">Silenciar até desbloquear</string>
     <string name="notify_mute_until_restart">Silenciar até reiniciar</string>
@@ -22,6 +23,8 @@
     <string name="crash_flood_muted_tip">O app parou várias vezes. Os alertas deste app ficarão silenciados por 3 minutos. Toque para gerenciar.</string>
     <string name="app_self_crash_title">O Rastreador de erros parou</string>
     <string name="app_self_crash_content">O Rastreador de erros encontrou um erro. Consulte os registros e informe o problema ao desenvolvedor.</string>
+    <string name="mute_until_today_tip">Erros de \'%1$s\' silenciados até hoje às %2$s</string>
+    <string name="mute_until_tomorrow_tip">Erros de \'%1$s\' silenciados até amanhã às %2$s</string>
     <string name="mute_if_unlock_tip">Erros de \'%1$s\' silenciados até o dispositivo ser desbloqueado novamente</string>
     <string name="mute_if_restart_tip">Erros de \'%1$s\' silenciados até o dispositivo reiniciar</string>
     <string name="copy_error_stack">Copiar pilha de erros</string>

@@ -9,6 +9,7 @@
     <string name="mute_if_restart">忽略 (直到裝置重新啟動)</string>
     <string name="mute_until_today">忽略 (直到今天 %1$s)</string>
     <string name="mute_until_tomorrow">忽略 (直到明天 %1$s)</string>
+    <string name="notify_mute_timed">忽略 3 分鐘</string>
     <string name="notify_reopen">再次開啟</string>
     <string name="notify_mute_until_unlock">忽略至解鎖</string>
     <string name="notify_mute_until_restart">忽略至重新啟動</string>
@@ -22,6 +23,8 @@
     <string name="crash_flood_muted_tip">應用頻繁發生異常，3 分鐘內不會重複提醒，輕按進行操作。</string>
     <string name="app_self_crash_title">異常追蹤已崩潰</string>
     <string name="app_self_crash_content">異常追蹤自身發生錯誤，請查看日誌並回報給開發者。</string>
+    <string name="mute_until_today_tip">忽略「%1$s」的異常直到今天 %2$s</string>
+    <string name="mute_until_tomorrow_tip">忽略「%1$s」的異常直到明天 %2$s</string>
     <string name="mute_if_unlock_tip">忽略「%1$s」的異常直到裝置重新解鎖</string>
     <string name="mute_if_restart_tip">忽略「%1$s」的異常直到裝置重新啟動</string>
     <string name="copy_error_stack">複製異常堆棧</string>

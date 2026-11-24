@@ -26,7 +26,6 @@ package com.fankes.apperrortracker.ui.activity.error
 import android.content.ComponentName
 import android.content.Intent
 import android.os.SystemClock
-import android.text.format.DateFormat
 import androidx.core.view.isVisible
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.repeatOnLifecycle
@@ -40,6 +39,7 @@ import com.fankes.apperrortracker.ui.activity.base.BaseActivity
 import com.fankes.apperrortracker.ui.widget.VerticalFastScroller
 import com.fankes.apperrortracker.utils.factory.showDialog
 import com.fankes.apperrortracker.utils.factory.showReportStorageNotice
+import com.fankes.apperrortracker.utils.factory.timedMuteText
 import com.fankes.apperrortracker.utils.tool.AppIconLoader
 import com.fankes.apperrortracker.utils.tool.FrameworkTool
 import com.fankes.apperrortracker.wrapper.BuildConfigWrapper
@@ -48,8 +48,6 @@ import com.highcapable.betterandroid.ui.component.adapter.recycler.factory.smoot
 import com.highcapable.betterandroid.ui.extension.component.launch
 import com.highcapable.betterandroid.ui.extension.component.runDelayed
 import com.highcapable.kavaref.extension.classOf
-import java.util.Calendar
-import java.util.Date
 
 class MutedAppsActivity : BaseActivity<ActivityMutedAppsBinding>() {
 
@@ -157,16 +155,6 @@ class MutedAppsActivity : BaseActivity<ActivityMutedAppsBinding>() {
         super.onResume()
         // 执行更新
         refreshData()
-    }
-
-    private fun timedMuteText(expiresAt: Long): String {
-        val now = Calendar.getInstance()
-        val end = (now.clone() as Calendar).apply {
-            timeInMillis += (expiresAt - SystemClock.elapsedRealtime()).coerceAtLeast(0L)
-        }
-        val label = if (now.get(Calendar.DAY_OF_YEAR) == end.get(Calendar.DAY_OF_YEAR)) R.string.mute_until_today
-        else R.string.mute_until_tomorrow
-        return getString(label, DateFormat.getTimeFormat(this).format(Date(end.timeInMillis)))
     }
 
     /** 更新列表数据，可在提交后平滑回顶 */

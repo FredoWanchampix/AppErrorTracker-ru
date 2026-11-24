@@ -8,6 +8,7 @@
     <string name="mute_if_restart">Mute Until Device Restarts</string>
     <string name="mute_until_today">Mute Until %1$s Today</string>
     <string name="mute_until_tomorrow">Mute Until %1$s Tomorrow</string>
+    <string name="notify_mute_timed">Mute for 3 Minutes</string>
     <string name="notify_reopen">Reopen</string>
     <string name="notify_mute_until_unlock">Mute Until Unlock</string>
     <string name="notify_mute_until_restart">Mute Until Restart</string>
@@ -21,6 +22,8 @@
     <string name="crash_flood_muted_tip">This app has crashed frequently. Alerts will not repeat for 3 minutes. Tap to manage.</string>
     <string name="app_self_crash_title">App Error Tracker has crashed</string>
     <string name="app_self_crash_content">App Error Tracker encountered an error. Please check the logs and report it to the developer.</string>
+    <string name="mute_until_today_tip">Muted errors for “%1$s” until %2$s today</string>
+    <string name="mute_until_tomorrow_tip">Muted errors for “%1$s” until %2$s tomorrow</string>
     <string name="mute_if_unlock_tip">Muted errors for “%1$s” until the device is unlocked again</string>
     <string name="mute_if_restart_tip">Muted errors for “%1$s” until the device restarts</string>
     <string name="copy_error_stack">Copy Error Stack</string>
