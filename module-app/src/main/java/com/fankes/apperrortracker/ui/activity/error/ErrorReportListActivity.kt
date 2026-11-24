@@ -301,6 +301,7 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
     private var pendingScrollToTop = false
     private var activeRefreshScrollToTop: Boolean? = null
     private var submittedScrollToTop: Boolean? = null
+    private var pendingHistoryCommit: (() -> Unit)? = null
 
     private val history get() = binding.history
 
@@ -346,7 +347,7 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
             )
         }
         super.onCreate(savedInstanceState)
-        if (issueKey == null && reportFile != null) openReport(reportFile, row = null)
+        if (issueKey == null && reportFile != null) openReport(reportFile, row = null, onFilterApp = ::filterAppReports)
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -442,7 +443,7 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
                     when {
                         selection.isActive -> toggleSelection(item, position)
                         item.isIssue -> openIssue(item, view)
-                        else -> openReport(item.errors.fileName, view, item.sourceKey)
+                        else -> openReport(item.errors.fileName, view, item.sourceKey, onFilterApp = ::filterAppReports)
                     }
                 }
                 onItemViewLongClick { _, item, _ ->
@@ -679,7 +680,7 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
         openIssue(item, row = null, listState = pending.listState, restoreFile = pending.reportFile)
     }
 
-    private fun openReport(fileName: String, row: View?, sourceKey: String = fileName) {
+    private fun openReport(fileName: String, row: View?, sourceKey: String = fileName, onFilterApp: ((String) -> Unit)? = null) {
         if (openedReportFile != null) return
         openedReportFile = fileName
         reportBackCallback.isEnabled = true
@@ -687,7 +688,7 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
         deferHistoryRefresh()
         val container = reportContainer
         val detailBinding = ActivityErrorReportDetailBinding.inflate(layoutInflater, container, false)
-        val controller = ErrorReportController(this, detailBinding, reportLogExport) { container.close() }
+        val controller = ErrorReportController(this, detailBinding, reportLogExport, onFilterApp) { container.close() }
         reportController = controller
         container.prepare(detailBinding.root, onClosed = ::onReportClosed)
         controller.onResume()
@@ -740,6 +741,7 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
         }
         submittedScrollToTop?.let { scrollToTop ->
             // 作废尚未提交的更新，保留详情转场来源
+            pendingHistoryCommit = null
             listUpdateId++
             listUpdateJob?.cancel()
             submittedScrollToTop = null
@@ -750,12 +752,17 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
 
     private fun resumeHistoryRefresh(anchor: ListAnchor? = null) {
         val scrollToTop = pendingScrollToTop
+        val commit = pendingHistoryCommit
         pendingScrollToTop = false
+        pendingHistoryCommit = null
         if (pendingRefresh) {
             pendingRefresh = false
             if (!scrollToTop && anchor != null) pendingHistoryAnchor = anchor
             refreshData(scrollToTop)
-        } else if (scrollToTop) history.listView.smoothScrollToFirstPosition()
+        } else {
+            commit?.invoke()
+            if (scrollToTop) history.listView.smoothScrollToFirstPosition()
+        }
     }
 
     private fun showStorageFailure(status: ReportStorageResult.Status) {
@@ -776,13 +783,15 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
     )
 
     /** 更新列表数据，仅手动下拉时在提交后回顶 */
-    private fun refreshData(scrollToTop: Boolean = false) {
+    private fun refreshData(scrollToTop: Boolean = false, prepareWhileReportOpen: Boolean = false) {
         if (isClosingForStorage) return
-        if (openedReportFile != null || issuePage != null) {
+        if ((openedReportFile != null && !prepareWhileReportOpen) || issuePage != null) {
             pendingRefresh = true
             pendingScrollToTop = pendingScrollToTop || scrollToTop
             return
         }
+        pendingRefresh = false
+        pendingHistoryCommit = null
         val query = historyQuery
         if (isSelectingScope) {
             cancelSelectionOperation()
@@ -890,10 +899,15 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
     private fun applyAppFilters(filters: AppFiltersBean) {
         appFilters = filters
         if (isFiltering) viewModes.add(ViewMode.FILTER) else viewModes.remove(ViewMode.FILTER)
-        refreshData()
+        refreshData(prepareWhileReportOpen = true)
     }
 
     private fun clearAppFilters() = applyAppFilters(AppFiltersBean(type = AppFiltersType.ALL))
+
+    private fun filterAppReports(packageName: String) {
+        applyAppFilters(AppFiltersBean(name = packageName, type = AppFiltersType.ALL))
+        binding.root.close()
+    }
 
     /**
      * 切换是否按问题聚合显示
@@ -1115,6 +1129,11 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
 
         fun commit(updates: (ListUpdateCallback) -> Unit) {
             if (isDestroyed || updateId != listUpdateId) return
+            // 先准备查询结果和列表差分，收起完成后再替换转场使用的来源条目
+            if (openedReportFile != null || issuePage != null) {
+                pendingHistoryCommit = { commit(updates) }
+                return
+            }
             submittedScrollToTop = null
             displayedItems = items
             displayedGroupMode = groupMode

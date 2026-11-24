@@ -57,6 +57,7 @@
     <string name="all_error_reports_delete_success">Todos os relatórios de erro foram excluídos</string>
     <string name="error_reports_delete_success">Relatórios de erro selecionados excluídos</string>
     <string name="are_you_sure_export_error_reports">Tem certeza que deseja exportar estes relatórios de erro? O processo de empacotamento pode demorar um pouco.</string>
+    <string name="filter">Mostrar só este app</string>
     <string name="export_error_reports_success">Relatórios de erro exportados</string>
     <string name="export_error_reports_fail">Falha ao exportar os relatórios de erro</string>
     <string name="please_wait">Aguarde um momento</string>

@@ -49,6 +49,18 @@
             app:autoSizeTextType="uniform" />
 
         <androidx.constraintlayout.utils.widget.ImageFilterView
+            android:id="@+id/filter_app_icon"
+            android:layout_width="24dp"
+            android:layout_height="24dp"
+            android:layout_marginStart="15dp"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/filter"
+            android:src="@drawable/ic_arrow_left_down"
+            android:tint="@color/colorTextGray"
+            android:tooltipText="@string/filter"
+            android:visibility="gone" />
+
+        <androidx.constraintlayout.utils.widget.ImageFilterView
             android:id="@+id/export_icon"
             android:layout_width="22dp"
             android:layout_height="22dp"

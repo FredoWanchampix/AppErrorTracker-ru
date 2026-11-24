@@ -57,11 +57,17 @@ import java.io.File
 
 /**
  * 在独立 Activity 和历史页内复用同一份报告内容与操作
+ * @param activity 当前页面
+ * @param binding 报告布局
+ * @param logExport 报告导出入口
+ * @param onFilterApp 只看此应用的回调，传入时显示入口
+ * @param onBack 收起报告或返回上一页
  */
 class ErrorReportController(
     private val activity: BaseActivity<*>,
     private val binding: ActivityErrorReportDetailBinding,
     private val logExport: ReportLogExport,
+    private val onFilterApp: ((String) -> Unit)? = null,
     onBack: () -> Unit
 ) {
 
@@ -87,6 +93,7 @@ class ErrorReportController(
 
     init {
         binding.titleBackIcon.setOnClickListener { onBack() }
+        binding.filterAppIcon.isVisible = onFilterApp != null
         binding.autoWrapErrorStackTraceSwitch.bind(ConfigData.ENABLE_AUTO_WRAP_ERROR_STACK_TRACE) {
             onInitialize {
                 binding.errorStackTraceScrollView.isGone = it
@@ -135,6 +142,7 @@ class ErrorReportController(
                 val packageName = if (ReportShareField.PACKAGE_NAME in includedFields) appErrorReport.packageName else "anonymous"
                 callback("${packageName}_${appErrorReport.fileTime}.log", appErrorReport.stackOutputFileContent(includedFields))
             }
+        binding.filterAppIcon.setOnClickListener { onFilterApp?.invoke(appErrorReport.packageName) }
         binding.exportIcon.setOnClickListener {
             chooseReport(getString(R.string.export_to_file), getString(R.string.export)) { fileName, content ->
                 logExport.launch(fileName, content)
