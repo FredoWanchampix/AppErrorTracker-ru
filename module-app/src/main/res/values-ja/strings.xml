@@ -27,6 +27,8 @@
     <string name="copy_error_stack">エラースタックをコピー</string>
     <string name="export_to_file">ファイルにエクスポート</string>
     <string name="error_process">プロセス名</string>
+    <string name="error_activity">Activity クラス名</string>
+    <string name="error_background">バックグラウンド</string>
     <string name="error_info">エラー情報</string>
     <string name="error_type">エラーの種類</string>
     <string name="error_file_name">ファイル名</string>

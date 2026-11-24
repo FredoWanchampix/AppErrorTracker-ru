@@ -69,6 +69,8 @@ import kotlinx.serialization.Serializable as KSerializable
  * @param crashLogTimestamp 已关联的崩溃日志时间 (ns)
  * @param crashLogThreadId 崩溃日志中的线程 ID
  * @param processName 发生异常的进程名称
+ * @param isForeground 崩溃进程是否有可见 Activity，null 表示未取得状态
+ * @param errorActivity 崩溃时关联的 Activity 类名，空字符串表示未取得
  */
 @KSerializable
 data class AppErrorReportBean(
@@ -94,7 +96,9 @@ data class AppErrorReportBean(
     var processStartId: String = "",
     var crashLogTimestamp: Long = -1L,
     var crashLogThreadId: Int = -1,
-    var processName: String = ""
+    var processName: String = "",
+    var isForeground: Boolean? = null,
+    var errorActivity: String = ""
 ) : Serializable {
 
     companion object {
@@ -155,6 +159,7 @@ data class AppErrorReportBean(
      * @param throwLocation 异常抛出位置
      * @param fingerprint 崩溃指纹
      * @param timestamp 记录时间戳
+     * @param isForeground 崩溃进程是否有可见 Activity，null 表示未取得状态
      */
     data class SummaryBean(
         @ColumnInfo(name = ReportIndexSchema.FILE_NAME) var fileName: String = "",
@@ -167,7 +172,8 @@ data class AppErrorReportBean(
         var exceptionMessage: String = "",
         var throwLocation: String = "",
         @ColumnInfo(name = ReportIndexSchema.FINGERPRINT) var fingerprint: String = "",
-        @ColumnInfo(name = ReportIndexSchema.TIMESTAMP) var timestamp: Long = -1L
+        @ColumnInfo(name = ReportIndexSchema.TIMESTAMP) var timestamp: Long = -1L,
+        @ColumnInfo(name = ReportIndexSchema.IS_FOREGROUND) var isForeground: Boolean? = null
     ) : Serializable {
 
         /**
@@ -236,7 +242,8 @@ data class AppErrorReportBean(
         exceptionMessage = exceptionMessage.take(SUMMARY_MESSAGE_MAX_LENGTH),
         throwLocation = throwLocation,
         fingerprint = fingerprint,
-        timestamp = timestamp
+        timestamp = timestamp,
+        isForeground = isForeground
     )
 
     /**
@@ -281,9 +288,11 @@ data class AppErrorReportBean(
           ================================================================
         """.trimIndent() + "\n${environmentInfo(includedFields)}"
 
-    /** 不显示应用包名时，进程名称和异常堆栈中匹配到的包名也会被隐藏 */
+    /** 不显示应用包名时，进程名称、活动类名和异常堆栈中匹配到的包名也会被隐藏 */
     private fun environmentInfo(includedFields: Set<ReportShareField>): String {
         val showPackageName = ReportShareField.PACKAGE_NAME in includedFields
+        val processState = isForeground?.let { "\n          [Process State]: ${if (it) "Foreground" else "Background"}" }.orEmpty()
+        val activity = errorActivity.takeIf { it.isNotBlank() }?.let { "\n          [Activity Class]: ${it.by(showPackageName)}" }.orEmpty()
         return """
           [Device Brand]: ${Build.BRAND.by(ReportShareField.DEVICE_BRAND in includedFields)}
           [Device Model]: ${Build.MODEL.by(ReportShareField.DEVICE_MODEL in includedFields)}
@@ -292,7 +301,7 @@ data class AppErrorReportBean(
           [Android API Level]: ${AndroidVersion.code}
           [System Locale]: ${Locale.getDefault()}
           [Process ID]: $pid
-          [Process Name]: ${processName.ifBlank { "unknown" }.by(showPackageName)}
+          [Process Name]: ${processName.ifBlank { "unknown" }.by(showPackageName)}$processState$activity
           [User ID]: $userId
           [CPU ABI]: ${cpuAbi.ifBlank { "none" }}
           [Package Name]: ${packageName.by(showPackageName)}

@@ -401,7 +401,10 @@ object AppErrorRecordData {
         if (!migrated && reportIndexFile.isFile) {
             database = buildReportIndex(context)
             val usable = runCatching { dao.isComplete() == true && dao.count() == fileCount }.getOrElse {
-                if (it !is SQLiteDatabaseCorruptException) throw it
+                // 同版本索引的结构变化会被 Room 身份校验拒绝，和损坏索引一样从 JSON 重建
+                val schemaMismatch = it is IllegalStateException && it.message?.startsWith("Room cannot verify the data integrity.") == true
+                if (it !is SQLiteDatabaseCorruptException && !schemaMismatch) throw it
+                YLog.warn("Cannot reuse report index, rebuilding from JSON", it)
                 false
             }
             if (usable) return
@@ -488,13 +491,17 @@ object AppErrorRecordData {
                 crashLogTimestamp = previous.crashLogTimestamp,
                 crashLogThreadId = previous.crashLogThreadId,
                 processStartId = bean.processStartId.ifBlank { previous.processStartId },
-                processName = bean.processName.ifBlank { previous.processName }
+                processName = bean.processName.ifBlank { previous.processName },
+                isForeground = bean.isForeground ?: previous.isForeground,
+                errorActivity = bean.errorActivity.ifBlank { previous.errorActivity }
             ) else previous.copy(
                 stackTrace = bean.stackTrace,
                 crashLogTimestamp = bean.crashLogTimestamp,
                 crashLogThreadId = bean.crashLogThreadId,
                 processStartId = previous.processStartId.ifBlank { bean.processStartId },
-                processName = previous.processName.ifBlank { bean.processName }
+                processName = previous.processName.ifBlank { bean.processName },
+                isForeground = previous.isForeground ?: bean.isForeground,
+                errorActivity = previous.errorActivity.ifBlank { bean.errorActivity }
             )
             updateReportFilesAndIndex({ saveReportFile(merged) }, { dao.putReports(listOf(ReportIndexRow.fromReport(merged))) })
             return AddResult(merged, isNew = false)

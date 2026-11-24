@@ -25,9 +25,11 @@ package com.fankes.apperrortracker.hook.entity
 
 import android.app.ApplicationErrorReport
 import android.app.PendingIntent
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.ActivityInfo
 import android.content.pm.ApplicationInfo
 import android.graphics.Bitmap
 import android.os.Handler
@@ -209,47 +211,107 @@ object FrameworkHooker : YukiBaseHooker() {
          */
         val isMainProcess = packageName == processName
 
-        private fun windowController(proc: Any) = ProcessRecordClass.resolve()
-            .optional(silent = true)
-            .firstFieldOrNull {
+        /** 系统结束 Activity 前的可见状态，无法读取时为 null */
+        val isForeground: Boolean?
+
+        /** 崩溃进程是否有可见 Activity，未知状态不用于展示前台提醒 */
+        val hasVisibleActivities: Boolean
+
+        /** 系统清理前关联的 Activity 类名，无法确定时为空 */
+        val errorActivity: String
+
+        /** 前台使用活动所在屏幕，后台使用默认屏幕，无法确认状态时不创建系统窗口 */
+        val displayId: Int?
+
+        init {
+            // 只保留现场值，不能持有会反向引用 ProcessRecord 的系统对象，否则弱引用表无法回收进程
+            val windowController = ProcessRecordClass.resolve().optional(silent = true).firstFieldOrNull {
                 name = "mWindowProcessController"
                 superclass()
-            }?.of(proc)?.get()
-
-        /**
-         * 获取当前进程是否有可见的 Activity
-         *
-         * 在系统结束 Activity 前保存可见状态
-         * @return [Boolean]
-         */
-        val hasVisibleActivities = run {
-            val windowController = windowController(proc)
-            if (windowController != null)
-                WindowProcessControllerClass.resolve().optional()
+            }?.of(proc)?.get() ?: ProcessRecordClass.resolve().optional(silent = true).firstMethodOrNull {
+                name = "getWindowProcessController"
+                emptyParameters()
+                superclass()
+            }?.of(proc)?.invoke()
+            val activityLock = windowController?.asResolver()?.optional(silent = true)?.firstFieldOrNull {
+                name = "mAtm"
+                superclass()
+            }?.get()?.asResolver()?.optional(silent = true)?.firstFieldOrNull {
+                name = "mGlobalLock"
+                superclass()
+            }?.get() ?: proc.takeIf { windowController == null }
+            val activities = runCatching {
+                val lock = checkNotNull(activityLock) { "Cannot find ActivityTaskManagerService window lock." }
+                synchronized(lock) {
+                    (windowController ?: proc).asResolver().optional(silent = true).firstFieldOrNull {
+                        name = if (windowController != null) "mActivities" else "activities"
+                        superclass()
+                    }?.get<List<*>>()?.filterNotNull().also {
+                        checkNotNull(it) { "Cannot find crash process Activity list." }
+                    }
+                }
+            }.onFailure { YLog.warn("Cannot resolve crash process activities", it) }.getOrNull()
+            isForeground = runCatching {
+                if (windowController != null) windowController.asResolver().optional(silent = true)
                     .firstMethodOrNull {
                         name = "hasVisibleActivities"
                         emptyParameters()
-                    }?.of(windowController)?.invoke<Boolean>() == true
-            else ProcessRecordClass.resolve().optional()
-                .firstFieldOrNull { name = "activities" }
-                ?.of(proc)?.get<List<*>>()?.any { activity ->
-                    ActivityRecordClass.resolve().optional()
-                        .firstFieldOrNull { name = "visible" }
-                        ?.of(activity)?.get<Boolean>() == true
-                } == true
+                        superclass()
+                    }?.invoke<Boolean>()
+                else activities?.map { activityVisibility(it) }?.let { states ->
+                    when {
+                        true in states -> true
+                        null in states -> null
+                        else -> false
+                    }
+                }
+            }.onFailure { YLog.warn("Cannot resolve crash process visibility", it) }.getOrNull()
+            hasVisibleActivities = isForeground == true
+            errorActivity = runCatching {
+                val lock = activityLock ?: return@runCatching ""
+                synchronized(lock) {
+                    val candidates = activities?.filter { activity ->
+                        activity.asResolver().optional(silent = true).firstFieldOrNull {
+                            name = "finishing"
+                            superclass()
+                        }?.get<Boolean>() == false
+                    }.orEmpty()
+                    val visible = candidates.filter { activityVisibility(it) == true }
+                    val selected = topActivity(visible.ifEmpty { candidates }, windowController != null)
+                    if (selected == null) {
+                        check(isForeground != true) { "Visible crash process has no resolved Activity (${activities?.size ?: -1} associated, ${candidates.size} active)" }
+                        return@runCatching ""
+                    }
+                    val resolver = selected.asResolver().optional(silent = true)
+                    val component = resolver.firstFieldOrNull {
+                        name { it == "mActivityComponent" || it == "realActivity" }
+                        superclass()
+                    }?.get<ComponentName>()
+                    component?.className ?: resolver.firstFieldOrNull {
+                        name = "info"
+                        superclass()
+                    }?.get<ActivityInfo>()?.let { it.targetActivity ?: it.name }.orEmpty().also {
+                        check(it.isNotBlank()) { "Cannot find crash Activity class name" }
+                    }
+                }
+            }.onFailure { YLog.warn("Cannot resolve crash activity", it) }.getOrDefault("")
+            displayId = when {
+                userId != 0 || uid !in 10000 until 100000 -> null
+                isForeground == false -> Display.DEFAULT_DISPLAY
+                isForeground == true -> runCatching {
+                    windowController?.asResolver()?.optional(silent = true)?.firstMethodOrNull {
+                        name = "getTopActivityDisplayArea"
+                        emptyParameters()
+                        superclass()
+                    }?.invoke()?.asResolver()?.optional(silent = true)?.firstMethodOrNull {
+                        name = "getDisplayId"
+                        emptyParameters()
+                        superclass()
+                    }?.invoke<Int>()
+                }.onFailure { YLog.warn("Cannot resolve crash dialog display", it) }.getOrNull()
+                else -> null
+            }
         }
-
-        /** 清理进程前保存活动所在屏幕，无法确认时不创建系统窗口 */
-        val displayId = if (userId == 0 && uid in 10000 until 100000 && hasVisibleActivities) runCatching {
-            windowController(proc)?.asResolver()?.optional(silent = true)?.firstMethodOrNull {
-                name = "getTopActivityDisplayArea"
-                emptyParameters()
-            }?.invoke()?.asResolver()?.optional(silent = true)?.firstMethodOrNull {
-                name = "getDisplayId"
-                emptyParameters()
-                superclass()
-            }?.invoke<Int>()
-        }.onFailure { YLog.warn("Cannot resolve crash dialog display", it) }.getOrNull() else null
 
         /** 当前进程是否短时内重复崩溃 */
         var isRepeatingCrash = false
@@ -272,6 +334,40 @@ object FrameworkHooker : YukiBaseHooker() {
             if (!isCrashFinalized || !isReportRecorded || !AppErrorRecordData.isReady) return
             runCatching { handleShowAppErrorUi(context) }.onFailure { YLog.error("Cannot show app crash UI", it) }
         }
+
+        private fun activityVisibility(activity: Any): Boolean? {
+            val resolver = activity.asResolver().optional(silent = true)
+            return resolver.firstMethodOrNull {
+                name = "isVisibleRequested"
+                emptyParameters()
+                superclass()
+            }?.invoke<Boolean>() ?: resolver.firstFieldOrNull {
+                name = "visible"
+                superclass()
+            }?.get<Boolean>()
+        }
+
+        private fun topActivity(candidates: List<Any>, hasWindowController: Boolean): Any? {
+            if (candidates.size <= 1) return candidates.singleOrNull()
+            // 进程的 Activity 列表按关联时间追加，不代表任务栈顺序；使用窗口层级比较
+            if (!hasWindowController) return null
+            val attached = candidates.filter { activity ->
+                activity.asResolver().optional(silent = true).firstMethodOrNull {
+                    name = "getParent"
+                    emptyParameters()
+                    superclass()
+                }?.invoke() != null
+            }
+            return attached.reduceOrNull { top, next ->
+                val order = next.asResolver().optional(silent = true).firstMethodOrNull {
+                    name = "compareTo"
+                    parameterCount = 1
+                    returnType = Int::class
+                    superclass()
+                }?.invoke<Int>(top) ?: return null
+                if (order > 0) next else top
+            }
+        }
     }
 
     /** 最近一次模块自身崩溃的用户和堆栈 */
@@ -282,8 +378,6 @@ object FrameworkHooker : YukiBaseHooker() {
     private val AppErrorDialogClass by lazyClass("com.android.server.am.AppErrorDialog")
     private val AppErrorDialog_DataClass by lazyClass($$"com.android.server.am.AppErrorDialog$Data")
     private val ProcessRecordClass by lazyClass("com.android.server.am.ProcessRecord")
-    private val WindowProcessControllerClass by lazyClass("com.android.server.wm.WindowProcessController")
-    private val ActivityRecordClass by lazyClass("com.android.server.am.ActivityRecord")
     private val AppErrorResultClass by lazyClass("com.android.server.am.AppErrorResult")
 
     private val PackageListClass by lazyClassOrNull(
@@ -955,6 +1049,8 @@ object FrameworkHooker : YukiBaseHooker() {
         val report = AppErrorReportBean.clone(context, pid, userId, appInfo?.packageName, info).apply {
             processUid = uid
             processStartId = unreportedErrorRecorder?.processStartId(pid).orEmpty()
+            isForeground = this@handleAppErrorReport.isForeground
+            errorActivity = this@handleAppErrorReport.errorActivity
         }
         return handleAppErrorReport(context, report, processName = processName) { saved, type ->
             reportFileName = saved.jsonFileName

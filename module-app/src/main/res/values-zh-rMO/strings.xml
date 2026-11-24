@@ -27,6 +27,8 @@
     <string name="copy_error_stack">複製異常堆棧</string>
     <string name="export_to_file">匯出到檔案</string>
     <string name="error_process">進程名稱</string>
+    <string name="error_activity">活動類名</string>
+    <string name="error_background">背景</string>
     <string name="error_info">異常資料</string>
     <string name="error_type">異常類型</string>
     <string name="error_file_name">文件名</string>

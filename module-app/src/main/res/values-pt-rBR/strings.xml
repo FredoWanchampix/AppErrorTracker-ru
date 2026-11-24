@@ -27,6 +27,8 @@
     <string name="copy_error_stack">Copiar pilha de erros</string>
     <string name="export_to_file">Exportar para arquivo</string>
     <string name="error_process">Nome do processo</string>
+    <string name="error_activity">Classe da Activity</string>
+    <string name="error_background">Segundo plano</string>
     <string name="error_info">Informações do erro</string>
     <string name="error_type">Tipo de erro</string>
     <string name="error_file_name">Nome do arquivo</string>

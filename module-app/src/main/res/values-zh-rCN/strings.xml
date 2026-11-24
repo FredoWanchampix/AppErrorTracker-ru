@@ -27,6 +27,8 @@
     <string name="copy_error_stack">复制异常堆栈</string>
     <string name="export_to_file">导出到文件</string>
     <string name="error_process">进程名称</string>
+    <string name="error_activity">活动类名</string>
+    <string name="error_background">后台</string>
     <string name="error_info">异常信息</string>
     <string name="error_type">异常类型</string>
     <string name="error_file_name">文件名</string>

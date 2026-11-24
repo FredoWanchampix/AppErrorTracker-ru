@@ -7,7 +7,7 @@
     android:baselineAligned="false"
     android:gravity="center_vertical"
     android:orientation="horizontal"
-    tools:ignore="ContentDescription,UseCompoundDrawables,SmallSp,UselessParent,RtlSymmetry">
+    tools:ignore="ContentDescription,UseCompoundDrawables,SmallSp,UselessParent,RtlSymmetry,NestedWeights">
 
     <com.google.android.material.checkbox.MaterialCheckBox
         android:id="@+id/item_check"
@@ -81,6 +81,10 @@
                             android:singleLine="true"
                             android:textColor="@color/colorTextGray"
                             android:textSize="15sp" />
+
+                        <TextView
+                            android:id="@+id/error_background_text"
+                            style="@style/Widget.AppErrorTracker.BackgroundBadge" />
 
                         <TextView
                             android:id="@+id/app_user_id_text"

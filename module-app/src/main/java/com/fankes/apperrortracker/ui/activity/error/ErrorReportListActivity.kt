@@ -92,20 +92,20 @@ import java.text.NumberFormat
 
 class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>() {
 
-    companion object {
+    private companion object {
 
-        private const val PAGE_PREFETCH = 8
-        private const val GROUP_PRE_LAYOUT_MAX_ROWS = 1_000
-        private const val REFRESH_INDICATOR_DELAY_MS = 500L
+        const val PAGE_PREFETCH = 8
+        const val GROUP_PRE_LAYOUT_MAX_ROWS = 1_000
+        const val REFRESH_INDICATOR_DELAY_MS = 500L
 
-        private const val STATE_REPORT_FILE = "report_file"
-        private const val STATE_ISSUE_KEY = "issue_key"
-        private const val STATE_ISSUE_LIST = "issue_list"
-        private const val STATE_FILTER_NAME = "issue_filter_name"
-        private const val STATE_FILTER_TYPE = "issue_filter_type"
-        private const val STATE_GROUP_MODE = "history_group_mode"
-        private const val STATE_FILTER_ENABLED_LAST = "filter_enabled_last"
-        private const val PAYLOAD_GROUP_MODE = "group_mode"
+        const val STATE_REPORT_FILE = "report_file"
+        const val STATE_ISSUE_KEY = "issue_key"
+        const val STATE_ISSUE_LIST = "issue_list"
+        const val STATE_FILTER_NAME = "issue_filter_name"
+        const val STATE_FILTER_TYPE = "issue_filter_type"
+        const val STATE_GROUP_MODE = "history_group_mode"
+        const val STATE_FILTER_ENABLED_LAST = "filter_enabled_last"
+        const val PAYLOAD_GROUP_MODE = "group_mode"
     }
 
     private enum class ViewMode { FILTER, GROUP, SELECTION }
@@ -493,6 +493,7 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
         header.root.setTag(R.id.report_file_name, item.sourceKey)
         iconLoader.load(header.appIcon, bean.packageName, bean.userId)
         header.appNameText.text = item.rowTitle
+        header.errorBackgroundText.isVisible = !item.isIssue && bean.isForeground == false
         header.appUserIdText.isVisible = bean.userId > 0
         header.appUserIdText.text = getString(R.string.user_id, bean.userId.toString())
         header.errorsTimeText.text = item.timeText

@@ -46,6 +46,12 @@
         <item name="android:visibility">gone</item>
     </style>
 
+    <style name="Widget.AppErrorTracker.BackgroundBadge" parent="Widget.AppErrorTracker.UserBadge">
+        <item name="android:background">@drawable/bg_background_badge_round</item>
+        <item name="android:textColor">@color/colorPrimaryAccent</item>
+        <item name="android:text">@string/error_background</item>
+    </style>
+
     <style name="Widget.AppErrorTracker.ErrorTypeBadge" parent="">
         <item name="android:layout_width">wrap_content</item>
         <item name="android:layout_height">wrap_content</item>

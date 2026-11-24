@@ -40,6 +40,6 @@ enum class ReportShareField(val titleRes: Int, val preference: PreferenceData<Bo
     /** 系统构建 ID */
     SYSTEM_BUILD_ID(R.string.stack_trace_share_system_build_id, ConfigData.REPORT_INCLUDE_SYSTEM_BUILD_ID),
 
-    /** 应用包名，同时控制进程名和堆栈中匹配到的包名 */
+    /** 应用包名，同时控制进程名、异常 Activity 和堆栈中匹配到的包名 */
     PACKAGE_NAME(R.string.stack_trace_share_package_name, ConfigData.REPORT_INCLUDE_PACKAGE_NAME)
 }

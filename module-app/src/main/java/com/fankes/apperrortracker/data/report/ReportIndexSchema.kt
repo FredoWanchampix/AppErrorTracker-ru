@@ -36,6 +36,7 @@ object ReportIndexSchema {
     const val VERSION_NAME = "versionName"
     const val VERSION_CODE = "versionCode"
     const val IS_NATIVE_CRASH = "isNativeCrash"
+    const val IS_FOREGROUND = "isForeground"
     const val FINGERPRINT = "fingerprint"
     const val TIMESTAMP = "timestamp"
     const val PID = "pid"

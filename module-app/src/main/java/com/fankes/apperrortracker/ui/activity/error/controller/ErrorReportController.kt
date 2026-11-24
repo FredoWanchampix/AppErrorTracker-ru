@@ -171,6 +171,7 @@ class ErrorReportController(
         binding.appNameText.text = reportAppName
         updateAppInfoItem()
         binding.appVersionText.text = appErrorReport.versionBrand
+        binding.errorBackgroundText.isVisible = appErrorReport.isForeground == false
         binding.appUserIdText.isVisible = appErrorReport.userId > 0
         binding.appUserIdText.text = getString(R.string.user_id, appErrorReport.userId.toString())
         binding.appCpuAbiText.text = appErrorReport.cpuAbi.ifBlank { getString(R.string.no_cpu_abi) }
@@ -180,6 +181,9 @@ class ErrorReportController(
         binding.errorTypeIcon.setImageResource(if (appErrorReport.isNativeCrash) R.drawable.ic_cpp else R.drawable.ic_java)
         binding.errorProcessItem.isVisible = appErrorReport.processName.isNotBlank() && appErrorReport.processName != appErrorReport.packageName
         binding.errorProcessText.text = appErrorReport.processName
+        binding.errorActivityItem.isVisible = appErrorReport.errorActivity.isNotEmpty()
+        binding.errorActivityText.text = appErrorReport.errorActivity
+        binding.errorProcessDivider.isVisible = binding.errorProcessItem.isVisible || binding.errorActivityItem.isVisible
         binding.errorInfoText.text = appErrorReport.exceptionMessage
         binding.errorTypeText.text = appErrorReport.exceptionClassName
         binding.errorFileNameText.text = appErrorReport.throwFileName
