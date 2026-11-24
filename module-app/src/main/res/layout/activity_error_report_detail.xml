@@ -285,10 +285,17 @@
 
                         <TextView
                             android:id="@+id/error_process_text"
-                            android:layout_width="wrap_content"
+                            android:layout_width="0dp"
                             android:layout_height="wrap_content"
-                            android:lineSpacingExtra="5dp"
+                            android:layout_weight="1"
+                            android:ellipsize="none"
+                            android:fadingEdgeLength="10dp"
+                            android:requiresFadingEdge="horizontal"
+                            android:scrollbars="none"
+                            android:scrollHorizontally="true"
+                            android:singleLine="true"
                             android:textColor="@color/colorTextGray"
+                            android:textIsSelectable="true"
                             android:textSize="12sp"
                             android:textStyle="bold" />
                     </LinearLayout>
@@ -317,6 +324,7 @@
                             android:layout_height="wrap_content"
                             android:lineSpacingExtra="5dp"
                             android:textColor="@color/colorTextGray"
+                            android:textIsSelectable="true"
                             android:textSize="12sp"
                             android:textStyle="bold" />
                     </LinearLayout>
@@ -349,11 +357,17 @@
 
                             <TextView
                                 android:id="@+id/error_type_text"
-                                android:layout_width="wrap_content"
+                                android:layout_width="0dp"
                                 android:layout_height="wrap_content"
-                                android:ellipsize="end"
+                                android:layout_weight="1"
+                                android:ellipsize="none"
+                                android:fadingEdgeLength="10dp"
+                                android:requiresFadingEdge="horizontal"
+                                android:scrollbars="none"
+                                android:scrollHorizontally="true"
                                 android:singleLine="true"
                                 android:textColor="#FFEF5350"
+                                android:textIsSelectable="true"
                                 android:textSize="12sp"
                                 android:textStyle="bold" />
                         </LinearLayout>
@@ -378,11 +392,17 @@
 
                             <TextView
                                 android:id="@+id/error_file_name_text"
-                                android:layout_width="wrap_content"
+                                android:layout_width="0dp"
                                 android:layout_height="wrap_content"
-                                android:ellipsize="end"
+                                android:layout_weight="1"
+                                android:ellipsize="none"
+                                android:fadingEdgeLength="10dp"
+                                android:requiresFadingEdge="horizontal"
+                                android:scrollbars="none"
+                                android:scrollHorizontally="true"
                                 android:singleLine="true"
                                 android:textColor="@color/colorTextGray"
+                                android:textIsSelectable="true"
                                 android:textSize="12sp"
                                 android:textStyle="bold" />
                         </LinearLayout>
@@ -407,11 +427,17 @@
 
                             <TextView
                                 android:id="@+id/error_throw_class_text"
-                                android:layout_width="wrap_content"
+                                android:layout_width="0dp"
                                 android:layout_height="wrap_content"
-                                android:ellipsize="end"
+                                android:layout_weight="1"
+                                android:ellipsize="none"
+                                android:fadingEdgeLength="10dp"
+                                android:requiresFadingEdge="horizontal"
+                                android:scrollbars="none"
+                                android:scrollHorizontally="true"
                                 android:singleLine="true"
                                 android:textColor="@color/colorTextGray"
+                                android:textIsSelectable="true"
                                 android:textSize="12sp"
                                 android:textStyle="bold" />
                         </LinearLayout>
@@ -436,11 +462,17 @@
 
                             <TextView
                                 android:id="@+id/error_throw_method_text"
-                                android:layout_width="wrap_content"
+                                android:layout_width="0dp"
                                 android:layout_height="wrap_content"
-                                android:ellipsize="end"
+                                android:layout_weight="1"
+                                android:ellipsize="none"
+                                android:fadingEdgeLength="10dp"
+                                android:requiresFadingEdge="horizontal"
+                                android:scrollbars="none"
+                                android:scrollHorizontally="true"
                                 android:singleLine="true"
                                 android:textColor="@color/colorTextGray"
+                                android:textIsSelectable="true"
                                 android:textSize="12sp"
                                 android:textStyle="bold" />
                         </LinearLayout>
