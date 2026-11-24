@@ -150,10 +150,13 @@ abstract class BaseSystemDialog<VB : ViewBinding>(
     ) {
         val id = requestId.incrementAndGet()
         fun isCurrent() = requestId.get() == id && isAllowed()
-        fun postCallback(callback: () -> Unit) = callbackHandler.post { if (isCurrent()) callback() }
+        fun postCallback(callback: () -> Unit) = callbackHandler.post {
+            runCatching { if (isCurrent()) callback() }
+                .onFailure { YLog.error("Cannot handle system dialog callback", it) }
+        }
         val scheduled = uiHandler.post {
-            if (!isCurrent()) return@post
             runCatching {
+                if (!isCurrent()) return@post
                 dismissWindow()
                 if (!canShow()) return@post
                 val handleAction: (A) -> Unit = { action ->
@@ -163,9 +166,7 @@ abstract class BaseSystemDialog<VB : ViewBinding>(
                         // 按钮关窗后，宿主线程仍可检查并执行当前操作
                         dismissWindow()
                         if (allowed && action != closeAction) postCallback {
-                            runCatching {
-                                if (canShow()) onAction(action)
-                            }.onFailure { YLog.error("Cannot handle system dialog action", it) }
+                            if (canShow()) onAction(action)
                         }
                     }.onFailure { YLog.error("Cannot run system dialog action", it) }
                 }
@@ -183,7 +184,7 @@ abstract class BaseSystemDialog<VB : ViewBinding>(
             }.onFailure {
                 dismissWindow()
                 YLog.error("Cannot show system dialog", it)
-                if (isCurrent()) postCallback(onFailure)
+                postCallback(onFailure)
             }
         }
         if (!scheduled && isCurrent()) {

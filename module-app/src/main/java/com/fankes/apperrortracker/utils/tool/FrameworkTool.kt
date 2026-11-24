@@ -151,10 +151,16 @@ object FrameworkTool {
         fun onRefreshFrameworkPrefsData(callback: () -> Unit) = instance?.dataChannel?.wait(CALL_REFRESH_HOST_PREFS_DATA) { callback() }
 
         /** 通知模块异常记录或索引状态已变更 */
-        fun notifyAppErrorReportsChanged() = instance?.dataChannel?.put(CALL_APP_ERROR_REPORTS_CHANGED)
+        fun notifyAppErrorReportsChanged() {
+            runCatching { instance?.dataChannel?.put(CALL_APP_ERROR_REPORTS_CHANGED) }
+                .onFailure { YLog.error("Cannot notify error history changes", it) }
+        }
 
         /** 通知模块限时忽略已经变更 */
-        fun notifyMutedAppsChanged() = instance?.dataChannel?.put(CALL_MUTED_APPS_CHANGED)
+        fun notifyMutedAppsChanged() {
+            runCatching { instance?.dataChannel?.put(CALL_MUTED_APPS_CHANGED) }
+                .onFailure { YLog.error("Cannot notify muted apps changes", it) }
+        }
 
         /** 监听异常历史与限时忽略请求，未就绪时立即回复 */
         fun onReportHistoryRequest(
@@ -168,10 +174,12 @@ object FrameworkTool {
                 wait(CALL_APP_ERROR_REPORT_HISTORY_EXPORT_CANCEL, result = AppErrorRecordData::cancelExport)
                 wait(CALL_APP_ERROR_REPORT_HISTORY_REQUEST) { (id, payload) ->
                     fun reply(result: ReportStorageResult<List<Any>?>) {
-                        val status = if (result.status == ReportStorageResult.Status.READY && result.value == null)
-                            ReportStorageResult.Status.CHANGED else result.status
-                        // 正文是顶层列表元素，由 DataChannel 拆分，而不是嵌进一个结果对象
-                        put(CALL_APP_ERROR_REPORT_HISTORY_RESULT, arrayListOf<Any>(id, status).apply { result.value?.let(::addAll) })
+                        runCatching {
+                            val status = if (result.status == ReportStorageResult.Status.READY && result.value == null)
+                                ReportStorageResult.Status.CHANGED else result.status
+                            // 正文是顶层列表元素，由 DataChannel 拆分，而不是嵌进一个结果对象
+                            put(CALL_APP_ERROR_REPORT_HISTORY_RESULT, arrayListOf<Any>(id, status).apply { result.value?.let(::addAll) })
+                        }.onFailure { YLog.error("Cannot send error history result for $id", it) }
                     }
                     when (payload) {
                         is ExportBatch -> AppErrorRecordData.readReportsForExport(id, payload.names, ::reply)
@@ -190,13 +198,13 @@ object FrameworkTool {
             instance?.dataChannel?.with {
                 wait(CALL_APP_LIST_DATA_GET) { filters ->
                     thread(isDaemon = true, name = "AppListQuery") {
-                        val apps = try {
-                            result(filters)
-                        } catch (e: Exception) {
-                            YLog.error("Cannot query installed apps", e)
-                            arrayListOf()
-                        }
-                        put(CALL_APP_LIST_DATA_GET_RESULT, apps)
+                        runCatching {
+                            val apps = runCatching { result(filters) }.getOrElse {
+                                YLog.error("Cannot query installed apps", it)
+                                arrayListOf()
+                            }
+                            put(CALL_APP_LIST_DATA_GET_RESULT, apps)
+                        }.onFailure { YLog.error("Cannot deliver installed apps query", it) }
                     }
                 }
             }
@@ -210,13 +218,13 @@ object FrameworkTool {
             instance?.dataChannel?.with {
                 wait(CALL_APP_INFOS_GET) { (requestId, apps) ->
                     thread(isDaemon = true, name = "AppInfoQuery") {
-                        val infos = try {
-                            result(apps)
-                        } catch (e: Exception) {
-                            YLog.error("Cannot query app information", e)
-                            arrayListOf()
-                        }
-                        put(CALL_APP_INFOS_RESULT, requestId to infos)
+                        runCatching {
+                            val infos = runCatching { result(apps) }.getOrElse {
+                                YLog.error("Cannot query app information", it)
+                                arrayListOf()
+                            }
+                            put(CALL_APP_INFOS_RESULT, requestId to infos)
+                        }.onFailure { YLog.error("Cannot deliver app information query for $requestId", it) }
                     }
                 }
             }
@@ -230,13 +238,13 @@ object FrameworkTool {
             instance?.dataChannel?.with {
                 wait(CALL_APP_ICON_GET) { (requestId, app) ->
                     thread(isDaemon = true, name = "AppIconQuery") {
-                        val bytes = try {
-                            result(app)
-                        } catch (e: Exception) {
-                            YLog.error("Cannot load app icon for ${app.first} --user ${app.second}", e)
-                            null
-                        }
-                        put(CALL_APP_ICON_RESULT, requestId to bytes)
+                        runCatching {
+                            val bytes = runCatching { result(app) }.getOrElse {
+                                YLog.error("Cannot load app icon for ${app.first} --user ${app.second}", it)
+                                null
+                            }
+                            put(CALL_APP_ICON_RESULT, requestId to bytes)
+                        }.onFailure { YLog.error("Cannot deliver app icon query for $requestId", it) }
                     }
                 }
             }

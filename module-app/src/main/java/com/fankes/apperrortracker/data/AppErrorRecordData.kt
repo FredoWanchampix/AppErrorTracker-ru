@@ -175,7 +175,10 @@ object AppErrorRecordData {
                 if (!isReleased) YLog.error("Cannot save error report", it)
             }.getOrNull() else null
             synchronized(lifecycleLock) { pendingCrashReports-- }
-            mainHandler.post { if (!isReleased) onRecorded(recorded) }
+            mainHandler.post {
+                runCatching { if (!isReleased) onRecorded(recorded) }
+                    .onFailure { YLog.error("Cannot handle recorded error report", it) }
+            }
         }
         true
     }

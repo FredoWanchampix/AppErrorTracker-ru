@@ -710,7 +710,7 @@ object FrameworkHooker : YukiBaseHooker() {
 
     /** 注册生命周期 */
     private fun registerLifecycle() {
-        registerAppLifecycle {
+        registerAppLifecycle(throwToHostOnFailure = false) {
             registerReceiver(ACTION_COPY_SELF_CRASH, exported = false) { context, _ ->
                 val (userId, stackTrace) = selfCrash ?: return@registerReceiver
                 val userContext = context.forUser(userId)
