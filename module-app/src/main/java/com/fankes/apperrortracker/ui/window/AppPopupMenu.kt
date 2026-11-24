@@ -22,8 +22,10 @@
 package com.fankes.apperrortracker.ui.window
 
 import android.content.Context
+import android.graphics.Point
 import android.graphics.Rect
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
 import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.PopupWindow
@@ -32,6 +34,7 @@ import androidx.recyclerview.widget.RecyclerView
 import com.fankes.apperrortracker.R
 import com.fankes.apperrortracker.databinding.AdapterPopupMenuBinding
 import com.fankes.apperrortracker.databinding.PopupMenuBinding
+import com.highcapable.betterandroid.ui.component.adapter.RecyclerAdapterBuilder
 import com.highcapable.betterandroid.ui.component.adapter.factory.bindAdapter
 import com.highcapable.betterandroid.ui.component.adapter.recycler.cosmetic.RecyclerCosmetic
 import com.highcapable.betterandroid.ui.extension.component.base.getDrawableCompat
@@ -64,8 +67,35 @@ class AppPopupMenu<T>(
     onItemSelected: (T) -> Boolean
 ) : PopupWindow(context, null, AppCompat_R.attr.popupMenuStyle) {
 
-    private companion object {
-        const val ITEM_CLICK_DISMISS_DELAY = 150L
+    companion object {
+
+        private const val ITEM_CLICK_DISMISS_DELAY = 150L
+        private const val SCREEN_MARGIN_DP = 8
+
+        /**
+         * 为列表创建长按菜单，在手指按下的位置显示，无触点时使用条目锚点
+         * @param adapter 当前适配器构建器
+         * @param recyclerView 当前列表
+         * @param menu 根据当前条目创建菜单
+         */
+        fun <E> create(adapter: RecyclerAdapterBuilder<E>, recyclerView: RecyclerView, menu: (E) -> AppPopupMenu<*>) {
+            var touchPoint: Point? = null
+            recyclerView.addOnItemTouchListener(object : RecyclerView.SimpleOnItemTouchListener() {
+                override fun onInterceptTouchEvent(rv: RecyclerView, event: MotionEvent): Boolean {
+                    when (event.actionMasked) {
+                        MotionEvent.ACTION_DOWN -> touchPoint = Point(event.rawX.toInt(), event.rawY.toInt())
+                        MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> touchPoint = null
+                    }
+                    return false
+                }
+            })
+            adapter.onItemViewLongClick { itemView, entity, _ ->
+                val popup = menu(entity)
+                val point = touchPoint
+                if (point != null) popup.showAt(itemView, point.x, point.y) else popup.show(itemView)
+                true
+            }
+        }
     }
 
     init {
@@ -208,5 +238,32 @@ class AppPopupMenu<T>(
         animationStyle = if (horizontalGravity == Gravity.RIGHT) R.style.Animation_AppErrorTracker_PopupMenu_Right
         else R.style.Animation_AppErrorTracker_PopupMenu_Left
         showAsDropDown(anchor, 0, verticalOffsetDp.toPx(anchor.context), gravity)
+    }
+
+    /**
+     * 在屏幕指定位置显示，超出当前窗口可见区域时调整位置
+     * @param anchor 用于获取窗口的视图
+     * @param x 屏幕 X 坐标，单位 px
+     * @param y 屏幕 Y 坐标，单位 px
+     */
+    fun showAt(anchor: View, x: Int, y: Int) {
+        val frame = Rect().also { anchor.getWindowVisibleDisplayFrame(it) }
+        val root = anchor.rootView
+        val screenLocation = IntArray(2).also { root.getLocationOnScreen(it) }
+        val windowLocation = IntArray(2).also { root.getLocationInWindow(it) }
+        if (!frame.intersect(screenLocation[0], screenLocation[1], screenLocation[0] + root.width, screenLocation[1] + root.height)) return
+        val margin = SCREEN_MARGIN_DP.toPx(anchor.context)
+        frame.inset(minOf(margin, frame.width() / 2), minOf(margin, frame.height() / 2))
+        val padding = Rect().also { background?.getPadding(it) }
+        contentView.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
+        width = (contentView.measuredWidth + padding.left + padding.right).coerceAtMost(frame.width())
+        height = (contentView.measuredHeight + padding.top + padding.bottom).coerceAtMost(frame.height())
+        val left = x.coerceIn(frame.left, frame.right - width)
+        val top = (if (y + height > frame.bottom) y - height else y).coerceIn(frame.top, frame.bottom - height)
+        // popupMenuStyle 自带独立的 transition，触点菜单只使用窗口动画
+        enterTransition = null
+        exitTransition = null
+        animationStyle = R.style.Animation_AppErrorTracker_PopupMenu
+        showAtLocation(anchor, Gravity.NO_GRAVITY, left - screenLocation[0] + windowLocation[0], top - screenLocation[1] + windowLocation[1])
     }
 }

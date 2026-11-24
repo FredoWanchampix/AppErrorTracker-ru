@@ -167,12 +167,11 @@ class LoggerActivity : BaseActivity<ActivityLoggerBinding>() {
                     binding.throwableText.isVisible = bean.stackTrace.isNotBlank()
                     binding.throwableText.text = bean.stackTrace
                 }
-                onItemViewLongClick { itemView, bean, _ ->
+                AppPopupMenu.create(this, binding.listView) { bean ->
                     AppPopupMenu(context, listOf(R.string.copy to Unit)) {
                         copyToClipboard(bean.let { e -> e.toString() + (e.stackTrace.takeIf { t -> t.isNotBlank() }?.let { t -> "\n$t" } ?: "") })
                         true
-                    }.show(itemView)
-                    true
+                    }
                 }
             }.apply {
                 onChanged = { isScrollToFirst ->
