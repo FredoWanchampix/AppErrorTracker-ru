@@ -87,6 +87,9 @@
     <string name="year_ago">年前</string>
     <string name="crash_process">處理程序 \"%1$s\"</string>
     <string name="share_error_report">分享錯誤報告</string>
+    <string name="share_as_text">以文字分享</string>
+    <string name="share_as_file">以檔案分享</string>
+    <string name="share_error_report_fail">分享錯誤報告失敗</string>
     <string name="alert_rules">提醒規則</string>
     <string name="error_recording">異常記錄</string>
     <string name="alert_options">提醒選項</string>

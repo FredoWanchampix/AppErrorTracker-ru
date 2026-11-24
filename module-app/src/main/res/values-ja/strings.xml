@@ -87,6 +87,9 @@
     <string name="year_ago">年前</string>
     <string name="crash_process">プロセス「%1$s」</string>
     <string name="share_error_report">エラーレポートを共有</string>
+    <string name="share_as_text">テキストとして共有</string>
+    <string name="share_as_file">ファイルとして共有</string>
+    <string name="share_error_report_fail">エラーレポートの共有に失敗しました</string>
     <string name="alert_rules">通知条件</string>
     <string name="error_recording">エラー記録</string>
     <string name="alert_options">通知設定</string>

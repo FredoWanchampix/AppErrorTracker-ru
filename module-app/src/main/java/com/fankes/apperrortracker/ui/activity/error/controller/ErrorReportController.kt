@@ -39,6 +39,7 @@ import com.fankes.apperrortracker.data.enum.ReportShareField
 import com.fankes.apperrortracker.data.factory.bind
 import com.fankes.apperrortracker.databinding.ActivityErrorReportDetailBinding
 import com.fankes.apperrortracker.ui.activity.base.BaseActivity
+import com.fankes.apperrortracker.ui.window.AppPopupMenu
 import com.fankes.apperrortracker.utils.factory.copyToClipboard
 import com.fankes.apperrortracker.utils.factory.openSelfSetting
 import com.fankes.apperrortracker.utils.factory.toast
@@ -148,19 +149,30 @@ class ErrorReportController(
                 logExport.launch(fileName, content)
             }
         }
-        binding.shareIcon.setOnClickListener {
-            chooseReport(getString(R.string.share_error_report), getString(R.string.share)) { fileName, content ->
-                runCatching {
-                    val file = File(activity.cacheDir, fileName)
-                    file.deleteOnExit()
-                    file.writeText(content)
-                    activity.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
-                        type = "application/octet-stream"
-                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                        putExtra(Intent.EXTRA_STREAM, FileProvider.getUriForFile(activity, "${activity.packageName}.provider", file))
-                    }, getString(R.string.share_error_report)))
-                }.onFailure { activity.toast(msg = "Create temp file failed") }
-            }
+        binding.shareIcon.setOnClickListener { anchor ->
+            AppPopupMenu(activity, listOf(R.string.share_as_text to false, R.string.share_as_file to true), minWidthDp = 0) { asFile ->
+                chooseReport(getString(R.string.share_error_report), getString(R.string.share)) { fileName, content ->
+                    runCatching {
+                        activity.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
+                            if (asFile) {
+                                val file = File(activity.cacheDir, fileName)
+                                file.deleteOnExit()
+                                file.writeText(content)
+                                type = "application/octet-stream"
+                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                putExtra(Intent.EXTRA_STREAM, FileProvider.getUriForFile(activity, "${activity.packageName}.provider", file))
+                            } else {
+                                type = "text/plain"
+                                putExtra(Intent.EXTRA_TEXT, content)
+                            }
+                        }, getString(R.string.share_error_report)))
+                    }.onFailure {
+                        YLog.error("Cannot share error report", it)
+                        activity.toast(getString(R.string.share_error_report_fail))
+                    }
+                }
+                true
+            }.show(anchor, verticalOffsetDp = 16)
         }
         val requestId = reportVersion
         iconLoader.load(binding.appIcon, appErrorReport.packageName, appErrorReport.userId) {

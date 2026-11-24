@@ -88,6 +88,9 @@
     <string name="year_ago">年前</string>
     <string name="crash_process">进程 \"%1$s\"</string>
     <string name="share_error_report">分享错误报告</string>
+    <string name="share_as_text">以文本分享</string>
+    <string name="share_as_file">以文件分享</string>
+    <string name="share_error_report_fail">分享错误报告失败</string>
     <string name="alert_rules">提醒规则</string>
     <string name="error_recording">异常记录</string>
     <string name="alert_options">提醒选项</string>

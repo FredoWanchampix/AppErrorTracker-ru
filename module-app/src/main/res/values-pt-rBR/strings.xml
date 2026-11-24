@@ -87,6 +87,9 @@
     <string name="year_ago">anos atrás</string>
     <string name="crash_process">Processo \"%1$s\"</string>
     <string name="share_error_report">Compartilhar relatório de erro</string>
+    <string name="share_as_text">Compartilhar como texto</string>
+    <string name="share_as_file">Compartilhar como arquivo</string>
+    <string name="share_error_report_fail">Falha ao compartilhar relatório de erro</string>
     <string name="alert_rules">Regras de alerta</string>
     <string name="error_recording">Registro de erros</string>
     <string name="alert_options">Opções de alerta</string>
