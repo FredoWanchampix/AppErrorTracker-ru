@@ -60,7 +60,8 @@ data class ReportHistoryBean(
         val revision: String? = null,
         val anchorFile: String? = null,
         val anchorFingerprint: String? = null,
-        val limit: Int = PAGE_SIZE
+        val limit: Int = PAGE_SIZE,
+        val anchorTimestamp: Long? = null
     ) : Serializable
 
     /**

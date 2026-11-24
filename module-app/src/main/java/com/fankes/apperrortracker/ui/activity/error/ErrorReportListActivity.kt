@@ -142,7 +142,7 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
         val sourceKey get() = if (!isIssue) errors.fileName else "$rowKey:${errors.fileName}"
     }
 
-    private data class ListAnchor(val fileName: String, val fingerprint: String, val offset: Int)
+    private data class ListAnchor(val fileName: String, val fingerprint: String, val timestamp: Long, val offset: Int)
 
     private data class IssuePage(val key: String, val binding: ActivityErrorReportHistoryBinding, val historyAnchor: ListAnchor?)
     private data class IssueRestore(val key: String, val listState: Parcelable?, val reportFile: String?)
@@ -818,7 +818,8 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
         val request = ReportHistoryBean.Request(
             query = query,
             anchorFile = anchor?.fileName,
-            anchorFingerprint = pendingIssueRestore?.key?.removePrefix("issue:") ?: anchor?.fingerprint
+            anchorFingerprint = pendingIssueRestore?.key?.removePrefix("issue:") ?: anchor?.fingerprint,
+            anchorTimestamp = anchor?.timestamp?.takeUnless { displayedGroupMode && !query.grouped }
         )
         FrameworkTool.fetchAppErrorReportsData(this, request) { result ->
             if (isDestroyed || requestId != refreshRequestId) return@fetchAppErrorReportsData
@@ -835,7 +836,7 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
                 showStorageFailure(result.status)
                 return@fetchAppErrorReportsData
             }
-            submitHistoryList(data.rows.map { it.toRecordItem() }, scrollToTop) {
+            submitHistoryList(data.rows.map { it.toRecordItem() }, scrollToTop, data.anchorPosition - data.offset) {
                 totalRows = data.total
                 totalReports = data.allReports
                 pageOffset = data.offset
@@ -1109,18 +1110,17 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
         val view = layout.findViewByPosition(layout.findFirstVisibleItemPosition()) ?: return null
         val item = displayedItems.getOrNull(list.getChildAdapterPosition(view)) ?: return null
         val bounds = Rect().also { layout.getDecoratedBoundsWithMargins(view, it) }
-        return ListAnchor(item.errors.fileName, item.errors.fingerprint, bounds.top - list.paddingTop)
+        return ListAnchor(item.errors.fileName, item.errors.fingerprint, item.errors.timestamp, bounds.top - list.paddingTop)
     }
 
-    private fun List<RecordItem>.anchorPosition(anchor: ListAnchor) = indexOfFirst { it.errors.fileName == anchor.fileName }
-        .takeIf { it >= 0 } ?: indexOfFirst { it.errors.fingerprint == anchor.fingerprint }
-
-    private fun restoreListAnchor(items: List<RecordItem>, anchor: ListAnchor) {
-        val position = items.anchorPosition(anchor)
-        if (position >= 0) history.listView.layoutManager<LinearLayoutManager>()?.scrollToPositionWithOffset(position, anchor.offset)
+    private fun restoreListAnchor(items: List<RecordItem>, anchor: ListAnchor, fallbackPosition: Int) {
+        val position = items.indexOfFirst { it.errors.fileName == anchor.fileName }.takeIf { it >= 0 }
+            ?: items.indexOfFirst { it.isIssue && it.errors.fingerprint == anchor.fingerprint }.takeIf { it >= 0 }
+            ?: fallbackPosition
+        if (position in items.indices) history.listView.layoutManager<LinearLayoutManager>()?.scrollToPositionWithOffset(position, anchor.offset)
     }
 
-    private fun submitHistoryList(items: List<RecordItem>, scrollToTop: Boolean, onCommit: () -> Unit) {
+    private fun submitHistoryList(items: List<RecordItem>, scrollToTop: Boolean, anchorPosition: Int, onCommit: () -> Unit) {
         val updateId = ++listUpdateId
         listUpdateJob?.cancel()
         submittedScrollToTop = scrollToTop
@@ -1146,7 +1146,7 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
             updateSelectionViews()
             val anchor = pendingHistoryAnchor
             pendingHistoryAnchor = null
-            if (anchor != null && !scrollToTop) restoreListAnchor(items, anchor)
+            if (anchor != null && !scrollToTop) restoreListAnchor(items, anchor, anchorPosition)
             restoreIssue(items)
             if (scrollToTop) {
                 if (openedReportFile == null && issuePage == null) listView.smoothScrollToFirstPosition()

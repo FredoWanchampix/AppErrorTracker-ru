@@ -243,14 +243,15 @@ object AppErrorRecordData {
         }
         val anchorReport = if (query.grouped) request.anchorFingerprint?.let { dao.findLatestMatching(name, type, it) }
         else request.anchorFile?.let { dao.findMatching(name, type, fingerprint, it) }
-            ?: request.anchorFingerprint?.let { dao.findLatestMatching(name, type, it) }
-        val anchor = anchorReport?.summary?.let {
-            when {
-                query.grouped -> dao.findGroupPosition(name, type, fingerprint, it.timestamp, it.fileName)
-                fingerprint != null -> dao.findGroupMemberPosition(name, type, fingerprint, it.timestamp, it.fileName)
-                else -> dao.findReportPosition(name, type, it.timestamp, it.fileName)
-            }
-        } ?: -1
+            ?: request.anchorFingerprint?.takeIf { request.anchorTimestamp == null }?.let { dao.findLatestMatching(name, type, it) }
+        // 报告或整个问题被删除后仍按原排序键定位，不能跳到其他位置
+        val anchorTime = anchorReport?.summary?.timestamp ?: request.anchorTimestamp
+        val anchorFile = anchorReport?.summary?.fileName ?: request.anchorFile
+        val anchor = if (total > 0 && anchorTime != null && anchorFile != null) when {
+            query.grouped -> dao.findGroupPosition(name, type, fingerprint, anchorTime, anchorFile)
+            fingerprint != null -> dao.findGroupMemberPosition(name, type, fingerprint, anchorTime, anchorFile)
+            else -> dao.findReportPosition(name, type, anchorTime, anchorFile)
+        }.coerceAtMost(total - 1) else -1
         val offset = if (anchor >= 0) (anchor - ReportHistoryBean.PAGE_SIZE / 4).coerceAtLeast(0) else request.offset.coerceIn(0, total)
         val limit = request.limit.coerceIn(1, ReportHistoryBean.PAGE_SIZE)
         val labels = hashMapOf<Pair<String, Int>, String>()
