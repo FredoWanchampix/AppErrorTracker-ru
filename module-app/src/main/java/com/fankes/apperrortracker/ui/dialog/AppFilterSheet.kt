@@ -75,9 +75,10 @@ class AppFilterSheet(
         fun updateResetIcon() = firstAction.setVisible(
             binding.appSearchEdit.textToString().isNotBlank() || selectedAppType() != AppFiltersType.ALL
         )
+        var confirmedFilters: AppFiltersBean? = null
         val confirm = {
             if (!isCloseRequested) {
-                onConfirm(initialFilters.copy(name = binding.appSearchEdit.textToString().trim(), type = selectedAppType()))
+                confirmedFilters = initialFilters.copy(name = binding.appSearchEdit.textToString().trim(), type = selectedAppType())
                 dismiss()
             }
         }
@@ -109,6 +110,11 @@ class AppFilterSheet(
         input.restore()
         updateResetIcon()
         onClosing(input::release)
-        onDismiss(input::release)
+        onDismiss {
+            input.release()
+            val filters = confirmedFilters
+            confirmedFilters = null
+            filters?.let(onConfirm)
+        }
     }
 }

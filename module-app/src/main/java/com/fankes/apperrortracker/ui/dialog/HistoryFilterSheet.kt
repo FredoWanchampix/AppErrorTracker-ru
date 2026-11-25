@@ -82,6 +82,7 @@ class HistoryFilterSheet(
     private var isClosed = false
     private var dateValidationRequested = false
     private var datePicker: MaterialDatePicker<Long>? = null
+    private var confirmedQuery: ReportHistoryBean? = null
 
     private fun initializeContent() {
         isRendering = true
@@ -316,12 +317,12 @@ class HistoryFilterSheet(
                 }.timeInMillis
             }
         ) else ReportTimeRangeBean(period)
-        onConfirm(initialQuery.copy(
+        confirmedQuery = initialQuery.copy(
             filters = AppFiltersBean(name = binding.appSearchEdit.textToString().trim().takeIf { selectedApp == null }.orEmpty(), type = category),
             conditions = draftConditions(),
             timeRange = range
-        ))
-        sheet.cancel()
+        )
+        sheet.dismiss()
     }
 
     private fun release() {
@@ -355,7 +356,12 @@ class HistoryFilterSheet(
                 onClick(::confirmFilters)
             }
             onClosing { appCandidateInput.release() }
-            onDismiss(::release)
+            onDismiss {
+                release()
+                val query = confirmedQuery
+                confirmedQuery = null
+                query?.let(onConfirm)
+            }
             initializeContent()
         }
     }
