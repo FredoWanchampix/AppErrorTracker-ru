@@ -281,12 +281,16 @@ class ConfigureActivity : BaseActivity<ActivityConfigBinding>() {
                 }
             }.apply {
                 onChanged = { scrollToTop ->
+                    val keepAtTop = !binding.listView.canScrollVertically(-1)
                     val items = listData.map { bean ->
                         val type = AppErrorConfigType.entries.first { AppErrorConfigData.isAppShowingType(it, bean.packageName) }
                         AppConfigItem(bean, type)
                     }
                     submitList(items) {
-                        if (scrollToTop && isDestroyed.not()) binding.listView.smoothScrollToFirstPosition()
+                        if (!isDestroyed) {
+                            if (scrollToTop) binding.listView.smoothScrollToFirstPosition()
+                            else if (keepAtTop) binding.listView.layoutManager<LinearLayoutManager>()?.scrollToPositionWithOffset(0, 0)
+                        }
                     }
                 }
             }

@@ -835,7 +835,9 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
             cancelSelectionOperation()
             notifySelectionChanged()
         }
-        val anchor = if (!scrollToTop) pendingHistoryAnchor ?: findListAnchor() else null
+        // 顶部表示查询结果的起点，不能用首个存活条目作为筛选往返的位置锚点
+        val keepAtTop = pendingHistoryAnchor == null && pageOffset == 0 && !history.listView.canScrollVertically(-1)
+        val anchor = if (!scrollToTop && !keepAtTop) pendingHistoryAnchor ?: findListAnchor() else null
         if (anchor != null) pendingHistoryAnchor = anchor
         val requestId = ++refreshRequestId
         listUpdateId++
@@ -873,7 +875,7 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
                 showStorageFailure(result.status)
                 return@fetchAppErrorReportsData
             }
-            submitHistoryList(data.rows.map { it.toRecordItem() }, scrollToTop, data.anchorPosition - data.offset) {
+            submitHistoryList(data.rows.map { it.toRecordItem() }, scrollToTop, keepAtTop, data.anchorPosition - data.offset) {
                 totalRows = data.total
                 totalReports = data.allReports
                 pageOffset = data.offset
@@ -1168,7 +1170,7 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
         if (position in items.indices) history.listView.layoutManager<LinearLayoutManager>()?.scrollToPositionWithOffset(position, anchor.offset)
     }
 
-    private fun submitHistoryList(items: List<RecordItem>, scrollToTop: Boolean, anchorPosition: Int, onCommit: () -> Unit) {
+    private fun submitHistoryList(items: List<RecordItem>, scrollToTop: Boolean, keepAtTop: Boolean, anchorPosition: Int, onCommit: () -> Unit) {
         val updateId = ++listUpdateId
         listUpdateJob?.cancel()
         submittedScrollToTop = scrollToTop
@@ -1194,7 +1196,10 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
             updateSelectionViews()
             val anchor = pendingHistoryAnchor
             pendingHistoryAnchor = null
-            if (anchor != null && !scrollToTop) restoreListAnchor(items, anchor, anchorPosition)
+            if (!scrollToTop) {
+                if (keepAtTop) listView.layoutManager<LinearLayoutManager>()?.scrollToPositionWithOffset(0, 0)
+                else if (anchor != null) restoreListAnchor(items, anchor, anchorPosition)
+            }
             restoreIssue(items)
             if (scrollToTop) {
                 if (openedReportFile == null && issuePage == null) listView.smoothScrollToFirstPosition()
