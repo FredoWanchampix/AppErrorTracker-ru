@@ -79,6 +79,12 @@ object AppErrorRecordData {
     private val storageWorker = Executors.newSingleThreadExecutor { run ->
         Thread({ synchronized(reportIndexFile.path.intern()) { run.run() } }, "AppErrorTracker-reports").apply { isDaemon = true }
     }
+
+    // Room 关库会等待异步刷新结束，使用独立执行器并在关库后结束线程，避免旧类加载器被保留
+    private val indexWorker = Executors.newFixedThreadPool(4) { run ->
+        Thread(run, "AppErrorTracker-index").apply { isDaemon = true }
+    }
+
     private var isStarted = false
     private var pendingCrashReports = 0
 
@@ -139,7 +145,11 @@ object AppErrorRecordData {
         val exports = synchronized(lifecycleLock) {
             if (isReleased) return
             isReleased = true
-            storageWorker.execute { runCatching(::closeReportIndex).onFailure { YLog.error("Cannot close report index", it) } }
+            storageWorker.execute {
+                runCatching(::closeReportIndex)
+                    .also { indexWorker.shutdown() }
+                    .onFailure { YLog.error("Cannot close report index", it) }
+            }
             storageWorker.shutdown()
             cancelledExportRequests.clear()
             exportCancellationSignals.values.toList().also { exportCancellationSignals.clear() }
@@ -486,6 +496,7 @@ object AppErrorRecordData {
             override fun getDatabasePath(name: String) = if (name == reportIndexFile.name) reportIndexFile else super.getDatabasePath(name)
         }
         return Room.databaseBuilder<ReportIndexDatabase>(hostContext, reportIndexFile.name)
+            .setQueryExecutor(indexWorker)
             .setJournalMode(RoomDatabase.JournalMode.TRUNCATE)
             .fallbackToDestructiveMigration(true)
             .build()
