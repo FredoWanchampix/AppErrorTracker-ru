@@ -1,20 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:orientation="vertical"
-    android:paddingLeft="15dp"
-    android:paddingTop="15dp"
-    android:paddingRight="15dp">
+    android:paddingHorizontal="24dp"
+    tools:ignore="UnusedAttribute">
 
     <com.google.android.material.textfield.TextInputLayout
-        android:id="@+id/app_filters_input_layout"
+        android:id="@+id/app_search_input"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content">
+        android:layout_height="wrap_content"
+        app:endIconMode="clear_text">
 
         <com.fankes.apperrortracker.ui.widget.AppCandidateEditText
-            android:id="@+id/app_filters_edit"
+            android:id="@+id/app_search_edit"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:ellipsize="end"
@@ -23,25 +24,32 @@
             android:singleLine="true" />
     </com.google.android.material.textfield.TextInputLayout>
 
-    <com.google.android.material.chip.ChipGroup
-        android:id="@+id/filters_chip_group"
+    <TextView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="10dp"
-        app:checkedChip="@id/filters_chip_user"
+        android:layout_marginTop="15dp"
+        android:accessibilityHeading="true"
+        android:text="@string/history_filter_category"
+        android:textAppearance="?attr/textAppearanceTitleMedium"
+        android:textColor="@color/colorTextGray" />
+
+    <com.google.android.material.chip.ChipGroup
+        android:id="@+id/category_group"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
         app:chipSpacingHorizontal="10dp"
         app:selectionRequired="false"
-        app:singleLine="true"
         app:singleSelection="true">
 
         <com.fankes.apperrortracker.ui.widget.AppChip
-            android:id="@+id/filters_chip_user"
+            android:id="@+id/category_user"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="@string/user_apps" />
 
         <com.fankes.apperrortracker.ui.widget.AppChip
-            android:id="@+id/filters_chip_system"
+            android:id="@+id/category_system"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="@string/system_apps" />

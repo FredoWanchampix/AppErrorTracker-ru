@@ -116,7 +116,11 @@
     <string name="filter_by_condition">Filtrar por condição</string>
     <string name="no_list_result">Nenhum resultado para exibir</string>
     <string name="enter_app_name_or_package_name">Digite o nome do app ou do pacote</string>
-    <string name="clear_filters">Limpar filtros</string>
+    <string name="time_range">Período</string>
+    <string name="time_range_day">Últimas 24 horas</string>
+    <string name="time_range_week">Últimos 7 dias</string>
+    <string name="time_range_custom">Personalizado</string>
+    <string name="time_range_dates">%1$s – %2$s</string>
     <string name="multi_select">Seleção múltipla</string>
     <string name="select_all">Selecionar tudo</string>
     <string name="deselect_all">Desmarcar tudo</string>
@@ -257,4 +261,25 @@
         <item quantity="one">%1$s, %2$d caso especial</item>
         <item quantity="other">%1$s, %2$d casos especiais</item>
     </plurals>
+    <string name="reset_filters">Redefinir filtros</string>
+    <string name="history_no_match_hint">Você pode ajustar ou redefinir os filtros para ver outros registros</string>
+    <string name="apps_no_match_hint">Você pode ajustar ou redefinir os filtros para ver outros apps</string>
+    <string name="history_filter_category">Categoria do app</string>
+    <string name="history_filter_keyword">Palavra-chave do erro</string>
+    <string name="history_filter_type">Tipo de erro</string>
+    <string name="history_filter_state">Estado do app</string>
+    <string name="history_filter_foreground">Primeiro plano</string>
+    <string name="history_filter_background">Segundo plano</string>
+    <string name="history_filter_version_unknown">Versão desconhecida</string>
+    <string name="history_filter_jvm">JVM</string>
+    <string name="history_filter_native">Native</string>
+    <string name="history_filter_active">Filtrado</string>
+    <string name="history_reset_filters">Redefinir</string>
+    <string name="history_apply_filters">Aplicar</string>
+    <string name="history_start_date">Data inicial</string>
+    <string name="history_end_date">Data final</string>
+    <string name="history_date_order_error">A data final deve ser igual ou posterior à inicial</string>
+    <string name="history_keyword_scope_hint">Filtre rapidamente pela mensagem de erro, nome da classe ou local de origem. Não inclui o relatório de erro completo.</string>
+    <string name="history_start_date_required">Selecione a data inicial</string>
+    <string name="history_end_date_required">Selecione a data final</string>
 </resources>

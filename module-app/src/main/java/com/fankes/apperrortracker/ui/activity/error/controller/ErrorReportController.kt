@@ -37,6 +37,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import com.fankes.apperrortracker.R
 import com.fankes.apperrortracker.bean.AppErrorReportBean
+import com.fankes.apperrortracker.bean.AppInfoBean
 import com.fankes.apperrortracker.bean.MutedAppBean
 import com.fankes.apperrortracker.bean.ReportStorageResult
 import com.fankes.apperrortracker.const.MimeType
@@ -77,7 +78,7 @@ class ErrorReportController(
     private val activity: BaseActivity<*>,
     private val binding: ActivityErrorReportDetailBinding,
     private val logExport: ReportLogExport,
-    private val onFilterApp: ((String) -> Unit)? = null,
+    private val onFilterApp: ((AppInfoBean) -> Unit)? = null,
     onBack: () -> Unit
 ) {
 
@@ -174,7 +175,9 @@ class ErrorReportController(
                     appErrorReport.stackOutputFileContent(includedFields, useMarkdown)
                 )
             }
-        binding.filterAppIcon.setOnClickListener { onFilterApp?.invoke(appErrorReport.packageName) }
+        binding.filterAppIcon.setOnClickListener {
+            onFilterApp?.invoke(AppInfoBean(reportAppName, appErrorReport.packageName, appErrorReport.userId))
+        }
         binding.exportIcon.setOnClickListener {
             chooseReport(getString(R.string.export_to_file), getString(R.string.export)) { fileName, content ->
                 logExport.launch(fileName, content)

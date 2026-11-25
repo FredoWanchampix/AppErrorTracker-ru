@@ -27,6 +27,7 @@ import android.content.res.ColorStateList
 import android.graphics.Rect
 import android.os.Bundle
 import android.os.Parcelable
+import android.text.format.DateFormat
 import android.transition.ChangeBounds
 import android.transition.Fade
 import android.transition.TransitionManager
@@ -44,8 +45,11 @@ import androidx.recyclerview.widget.RecyclerView
 import com.fankes.apperrortracker.R
 import com.fankes.apperrortracker.bean.AppErrorReportBean
 import com.fankes.apperrortracker.bean.AppFiltersBean
+import com.fankes.apperrortracker.bean.AppInfoBean
+import com.fankes.apperrortracker.bean.ReportFiltersBean
 import com.fankes.apperrortracker.bean.ReportHistoryBean
 import com.fankes.apperrortracker.bean.ReportStorageResult
+import com.fankes.apperrortracker.bean.ReportTimeRangeBean
 import com.fankes.apperrortracker.bean.enum.AppFiltersType
 import com.fankes.apperrortracker.data.ConfigData
 import com.fankes.apperrortracker.data.enum.ReportShareField
@@ -57,7 +61,8 @@ import com.fankes.apperrortracker.ui.activity.base.BaseActivity
 import com.fankes.apperrortracker.ui.activity.controller.ListSelection
 import com.fankes.apperrortracker.ui.activity.error.controller.ErrorReportController
 import com.fankes.apperrortracker.ui.activity.error.controller.ReportLogExport
-import com.fankes.apperrortracker.ui.dialog.AppFilterDialog
+import com.fankes.apperrortracker.ui.dialog.HistoryFilterSheet
+import com.fankes.apperrortracker.ui.widget.FilterSummary
 import com.fankes.apperrortracker.ui.widget.VerticalFastScroller
 import com.fankes.apperrortracker.utils.factory.showDialog
 import com.fankes.apperrortracker.utils.factory.showReportStorageNotice
@@ -69,6 +74,7 @@ import com.fankes.apperrortracker.utils.tool.FrameworkTool
 import com.fankes.apperrortracker.utils.tool.StackTraceShareHelper
 import com.fankes.apperrortracker.utils.tool.ZipFileTool
 import com.highcapable.betterandroid.system.extension.component.getParcelableCompat
+import com.highcapable.betterandroid.system.extension.component.getSerializableCompat
 import com.highcapable.betterandroid.ui.component.adapter.RecyclerAdapterBuilder
 import com.highcapable.betterandroid.ui.component.adapter.factory.bindAdapter
 import com.highcapable.betterandroid.ui.component.adapter.recycler.cosmetic.RecyclerCosmetic
@@ -81,6 +87,7 @@ import com.highcapable.betterandroid.ui.extension.component.launch
 import com.highcapable.betterandroid.ui.extension.component.runDelayed
 import com.highcapable.betterandroid.ui.extension.insets.factory.handleOnWindowInsetsChanged
 import com.highcapable.betterandroid.ui.extension.view.layoutManager
+import com.highcapable.betterandroid.ui.extension.view.setIntervalOnClickListener
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -90,6 +97,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.math.RoundingMode
 import java.text.NumberFormat
+import java.util.Date
 
 class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>() {
 
@@ -104,6 +112,10 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
         const val STATE_ISSUE_LIST = "issue_list"
         const val STATE_FILTER_NAME = "issue_filter_name"
         const val STATE_FILTER_TYPE = "issue_filter_type"
+        const val STATE_CONDITIONS = "history_conditions"
+        const val STATE_TIME_PERIOD = "history_time_period"
+        const val STATE_TIME_START = "history_time_start"
+        const val STATE_TIME_END = "history_time_end"
         const val STATE_GROUP_MODE = "history_group_mode"
         const val STATE_FILTER_ENABLED_LAST = "filter_enabled_last"
         const val PAYLOAD_GROUP_MODE = "group_mode"
@@ -263,8 +275,13 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
     /** 过滤条件 - 默认显示全部应用 */
     private var appFilters = AppFiltersBean(type = AppFiltersType.ALL)
 
+    /** 历史时间范围，与应用过滤条件共同作用于完整查询 */
+    private var timeRange = ReportTimeRangeBean()
+    private var conditions = ReportFiltersBean()
+
     /** 当前是否设置了过滤条件 */
-    private val isFiltering get() = appFilters.name.isNotBlank() || appFilters.type != AppFiltersType.ALL
+    private val isFiltering get() = appFilters.name.isNotBlank() || appFilters.type != AppFiltersType.ALL ||
+        timeRange.period != ReportTimeRangeBean.Period.ALL || conditions.isFiltering
 
     /** 先返回子页，再逐步撤销历史列表的显示设置 */
     private val restoreViewCallback = OnBackPressedCallback(false) {
@@ -281,6 +298,8 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
         }
     }
 
+    private lateinit var filterSummary: FilterSummary
+    private var pendingFilterSummaryScroll = false
     private lateinit var reportAdapter: RecyclerAdapterBuilder<RecordItem>.Instance
 
     private var issuePage: IssuePage? = null
@@ -298,6 +317,7 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
     private var reportController: ErrorReportController? = null
 
     private var openedReportFile: String? = null
+    private var closeIssueAfterFilter = false
     private var pendingRefresh = false
     private var pendingScrollToTop = false
     private var activeRefreshScrollToTop: Boolean? = null
@@ -310,7 +330,7 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
     private var totalReports = 0
     private var pageOffset = 0
     private var pageRevision: String? = null
-    private val historyQuery get() = ReportHistoryBean(appFilters, isGroupMode)
+    private val historyQuery get() = ReportHistoryBean(appFilters, isGroupMode, timeRange = timeRange, conditions = conditions)
     private var committedQuery = ReportHistoryBean()
     private var isLoadingPage = false
     private var pendingPageTarget: Int? = null
@@ -334,6 +354,13 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
                 name = savedInstanceState.getString(STATE_FILTER_NAME).orEmpty(),
                 type = AppFiltersType.entries.firstOrNull { it.name == filterType } ?: AppFiltersType.ALL
             )
+            conditions = savedInstanceState.getSerializableCompat(STATE_CONDITIONS) ?: ReportFiltersBean()
+            val period = savedInstanceState.getString(STATE_TIME_PERIOD)
+            timeRange = ReportTimeRangeBean(
+                period = ReportTimeRangeBean.Period.entries.firstOrNull { it.name == period } ?: ReportTimeRangeBean.Period.ALL,
+                start = savedInstanceState.takeIf { it.containsKey(STATE_TIME_START) }?.getLong(STATE_TIME_START),
+                end = savedInstanceState.takeIf { it.containsKey(STATE_TIME_END) }?.getLong(STATE_TIME_END)
+            )
             val groupEnabled = savedInstanceState.getBoolean(STATE_GROUP_MODE, issueKey != null)
             val filterEnabledLast = savedInstanceState.getBoolean(STATE_FILTER_ENABLED_LAST)
             if (isFiltering && !filterEnabledLast) viewModes.add(ViewMode.FILTER)
@@ -355,8 +382,12 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
         super.onSaveInstanceState(outState)
         val pending = pendingIssueRestore
         (openedReportFile ?: pending?.reportFile)?.let { outState.putString(STATE_REPORT_FILE, it) }
+        outState.putSerializable(STATE_CONDITIONS, conditions)
         outState.putString(STATE_FILTER_NAME, appFilters.name)
         outState.putString(STATE_FILTER_TYPE, appFilters.type.name)
+        outState.putString(STATE_TIME_PERIOD, timeRange.period.name)
+        timeRange.start?.let { outState.putLong(STATE_TIME_START, it) }
+        timeRange.end?.let { outState.putLong(STATE_TIME_END, it) }
         outState.putBoolean(STATE_GROUP_MODE, isGroupMode)
         outState.putBoolean(STATE_FILTER_ENABLED_LAST, viewModes.lastOrNull { it != ViewMode.SELECTION } == ViewMode.FILTER)
         val issueKey = issuePage?.key ?: pending?.key ?: return
@@ -391,19 +422,9 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
             if (pendingIssueRestore != null) return@setOnClickListener
             if (selection.isActive) showSelectionMenu(anchor) else setSelecting(true)
         }
-        history.filterIcon.setOnClickListener {
-            if (!it.isEnabled) return@setOnClickListener
-            AppFilterDialog(
-                context = this,
-                initialFilters = appFilters,
-                isFiltering = isFiltering,
-                showCandidatesOnEmptyClick = true,
-                loadCandidates = { request, callback -> FrameworkTool.fetchReportAppCandidates(this, request, callback) },
-                onConfirm = ::applyAppFilters,
-                onClear = ::clearAppFilters,
-                onFailure = ::showStorageFailure
-            ).show()
-        }
+        history.filterIcon.setIntervalOnClickListener { if (it.isEnabled) showHistoryFilters() }
+        history.clearFiltersButton.setOnClickListener { clearAppFilters() }
+        filterSummary = FilterSummary(history.filterSummary, history.activeFiltersList) { history.filterIcon.performClick() }
         history.removeRecordsIcon.setOnClickListener { withSelectedFiles(::showDeleteReportsDialog) }
         history.exportRecordsIcon.setOnClickListener { withSelectedFiles(::showExportReportsDialog) }
         history.listView.apply {
@@ -478,6 +499,7 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
     }
 
     override fun onDestroy() {
+        filterSummary.release()
         exportJob?.cancel()
         reportController?.release()
         issuePage?.binding?.root?.release()
@@ -617,7 +639,7 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
                 if (shouldOpen) {
                     if (row == null) {
                         binding.root.open(null)
-                        if (restoreFile != null && data.anchorPosition >= 0) openReport(restoreFile, null)
+                        if (restoreFile != null && data.anchorPosition >= 0) openReport(restoreFile, null, onFilterApp = ::filterAppReports)
                     } else {
                         // 先完成首批成员布局，再开始卡片展开
                         binding.root.doOnPreDraw {
@@ -651,7 +673,7 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
                     bindRecordHeader(header, record, report.exceptionMessage, showErrorType = false)
                     page.root.onSourceChanged(header.root)
                 }
-                onItemViewClick { view, report, _ -> openReport(report.fileName, view) }
+                onItemViewClick { view, report, _ -> openReport(report.fileName, view, onFilterApp = ::filterAppReports) }
             }
             listView.addOnScrollListener(object : RecyclerView.OnScrollListener() {
                 override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
@@ -682,7 +704,7 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
         openIssue(item, row = null, listState = pending.listState, restoreFile = pending.reportFile)
     }
 
-    private fun openReport(fileName: String, row: View?, sourceKey: String = fileName, onFilterApp: ((String) -> Unit)? = null) {
+    private fun openReport(fileName: String, row: View?, sourceKey: String = fileName, onFilterApp: ((AppInfoBean) -> Unit)? = null) {
         if (openedReportFile != null) return
         openedReportFile = fileName
         reportBackCallback.isEnabled = true
@@ -727,7 +749,10 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
         reportController = null
         openedReportFile = null
         reportBackCallback.isEnabled = false
-        if (issuePage == null) resumeHistoryRefresh()
+        if (closeIssueAfterFilter) {
+            closeIssueAfterFilter = false
+            binding.root.close()
+        } else if (issuePage == null) resumeHistoryRefresh()
     }
 
     private fun deferHistoryRefresh() {
@@ -794,6 +819,12 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
         }
         pendingRefresh = false
         pendingHistoryCommit = null
+        val resolvedRange = timeRange.resolve()
+        if (resolvedRange != timeRange) {
+            timeRange = resolvedRange
+            selection.clear()
+            notifySelectionChanged()
+        }
         val query = historyQuery
         if (isSelectingScope) {
             cancelSelectionOperation()
@@ -832,6 +863,7 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
                     history.titleCountText.text = getString(result.status.storageStatusMessageRes())
                     history.listNoDataView.text = getString(result.status.storageStatusMessageRes())
                     history.listNoDataView.isVisible = true
+                    history.filterEmptyActions.isVisible = false
                 }
                 showStorageFailure(result.status)
                 return@fetchAppErrorReportsData
@@ -899,17 +931,33 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
         }
     }
 
-    private fun applyAppFilters(filters: AppFiltersBean) {
-        appFilters = filters
+    private fun showHistoryFilters() = HistoryFilterSheet(this, historyQuery, ::applyHistoryFilters, ::showStorageFailure).show()
+
+    private fun applyHistoryFilters(query: ReportHistoryBean) {
+        if (appFilters != query.filters || timeRange != query.timeRange || conditions != query.conditions) {
+            pendingFilterSummaryScroll = true
+            cancelSelectionOperation()
+            selection.clear()
+            notifySelectionChanged()
+        }
+        appFilters = query.filters
+        timeRange = query.timeRange
+        conditions = query.conditions
         if (isFiltering) viewModes.add(ViewMode.FILTER) else viewModes.remove(ViewMode.FILTER)
+        updateFilterSummary()
         refreshData(prepareWhileReportOpen = true)
     }
 
-    private fun clearAppFilters() = applyAppFilters(AppFiltersBean(type = AppFiltersType.ALL))
+    private fun clearAppFilters() = applyHistoryFilters(ReportHistoryBean())
 
-    private fun filterAppReports(packageName: String) {
-        applyAppFilters(AppFiltersBean(name = packageName, type = AppFiltersType.ALL))
-        binding.root.close()
+    private fun filterAppReports(app: AppInfoBean) {
+        val sameApp = conditions.app?.let { it.packageName == app.packageName && it.userId == app.userId } == true
+        applyHistoryFilters(historyQuery.copy(
+            filters = appFilters.copy(name = ""),
+            conditions = conditions.copy(app = app, versions = if (sameApp) conditions.versions else emptySet())
+        ))
+        closeIssueAfterFilter = issuePage != null
+        reportContainer.close()
     }
 
     /**
@@ -977,7 +1025,6 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
             pendingScopeInvert != null -> getString(R.string.loading)
             selection.isActive -> getString(R.string.selected_count, selection.count)
             isGroupMode -> resources.getQuantityString(R.plurals.issue_count, totalRows, totalRows)
-            isFiltering -> resources.getQuantityString(R.plurals.result_count, totalRows, totalRows)
             else -> resources.getQuantityString(R.plurals.record_count, totalRows, totalRows)
         }
     }
@@ -1171,7 +1218,9 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
 
     private fun updateHistoryIndicators() {
         restoreViewCallback.isEnabled = viewModes.isNotEmpty()
-        history.filterIcon.isVisible = totalReports > 0
+        history.filterIconContainer.isVisible = totalReports > 0 || isFiltering
+        history.filterActiveBadge.isVisible = isFiltering
+        history.filterIcon.contentDescription = getString(if (isFiltering) R.string.history_filter_active else R.string.filter_by_condition)
         history.filterIcon.imageTintList = ColorStateList.valueOf(
             getColorCompat(if (isFiltering) R.color.colorGroupActive else R.color.colorTextGray)
         )
@@ -1179,8 +1228,54 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
             getColorCompat(if (isGroupMode) R.color.colorGroupActive else R.color.colorTextGray)
         )
         history.groupModeIcon.isVisible = totalRows > 0
-        history.listNoDataView.isVisible = totalRows == 0
+        history.listNoDataView.isVisible = totalRows == 0 && !isFiltering
+        history.filterEmptyActions.isVisible = totalRows == 0 && isFiltering
+        updateFilterSummary()
         history.listNoDataView.text = getString(if (isFiltering) R.string.no_list_result else R.string.no_list_data)
+    }
+
+    private fun updateFilterSummary() {
+        val items = arrayListOf<FilterSummary.Item>()
+        val app = conditions.app
+        if (app != null || appFilters.name.isNotBlank()) items.add(FilterSummary.Item(
+            "app", app?.name ?: appFilters.name
+        ))
+        conditions.versions.forEach { version ->
+            items.add(FilterSummary.Item("version:$version", if (version.isUnknown) getString(R.string.history_filter_version_unknown) else version.label))
+        }
+        if (appFilters.type != AppFiltersType.ALL) items.add(FilterSummary.Item(
+            "category", getString(if (appFilters.type == AppFiltersType.USER) R.string.user_apps else R.string.system_apps)
+        ))
+        if (conditions.keyword.isNotBlank()) items.add(FilterSummary.Item("keyword", conditions.keyword))
+        conditions.types.forEach { type ->
+            val label = getString(when (type) {
+                ReportFiltersBean.Type.JVM -> R.string.history_filter_jvm
+                ReportFiltersBean.Type.NATIVE -> R.string.history_filter_native
+            })
+            items.add(FilterSummary.Item("type:$type", label))
+        }
+        conditions.states.forEach { state ->
+            val label = getString(when (state) {
+                ReportFiltersBean.State.FOREGROUND -> R.string.history_filter_foreground
+                ReportFiltersBean.State.BACKGROUND -> R.string.history_filter_background
+            })
+            items.add(FilterSummary.Item("state:$state", label))
+        }
+        if (timeRange.period != ReportTimeRangeBean.Period.ALL) {
+            val label = when (timeRange.period) {
+                ReportTimeRangeBean.Period.LAST_DAY -> getString(R.string.time_range_day)
+                ReportTimeRangeBean.Period.LAST_WEEK -> getString(R.string.time_range_week)
+                ReportTimeRangeBean.Period.CUSTOM -> {
+                    val format = DateFormat.getDateFormat(this)
+                    getString(R.string.time_range_dates, timeRange.start?.let { format.format(Date(it)) }.orEmpty(),
+                        timeRange.end?.let { format.format(Date(it - 1)) }.orEmpty())
+                }
+                ReportTimeRangeBean.Period.ALL -> ""
+            }
+            items.add(FilterSummary.Item("time", label))
+        }
+        filterSummary.submit(items, scrollToStart = pendingFilterSummaryScroll)
+        pendingFilterSummaryScroll = false
     }
 
     private fun RecordItem.issueSummary(): String {

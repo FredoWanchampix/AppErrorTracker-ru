@@ -17,28 +17,23 @@
  * and eula along with this software.  If not, see
  * <https://www.gnu.org/licenses/>
  *
- * This file is created by fankes on 2026/11/23.
+ * This file is created by fankes on 2026/11/25.
  */
-package com.fankes.apperrortracker.ui.dialog
+package com.fankes.apperrortracker.ui.widget
 
 import android.content.Context
-import android.text.TextWatcher
 import android.view.KeyEvent
+import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import androidx.core.widget.doAfterTextChanged
 import com.fankes.apperrortracker.R
-import com.fankes.apperrortracker.bean.AppFiltersBean
 import com.fankes.apperrortracker.bean.AppInfoBean
 import com.fankes.apperrortracker.bean.ReportHistoryBean
 import com.fankes.apperrortracker.bean.ReportStorageResult
 import com.fankes.apperrortracker.bean.enum.AppFiltersType
 import com.fankes.apperrortracker.databinding.AdapterAppCandidateBinding
-import com.fankes.apperrortracker.databinding.DiaAppsFilterBinding
 import com.fankes.apperrortracker.ui.window.AppCandidatePopup
-import com.fankes.apperrortracker.utils.factory.showDialog
-import com.fankes.apperrortracker.utils.factory.storageStatusMessageRes
-import com.fankes.apperrortracker.utils.factory.toast
 import com.fankes.apperrortracker.utils.tool.AppIconLoader
 import com.highcapable.betterandroid.ui.component.adapter.viewholder.delegate.base.ViewHolderDelegate
 import com.highcapable.betterandroid.ui.extension.component.requireLifecycleOwner
@@ -48,30 +43,25 @@ import com.highcapable.betterandroid.ui.extension.view.textToString
 import kotlinx.coroutines.Job
 
 /**
- * 带应用候选和完整包名标签的过滤对话框，确认时提交包名
- * @param context 当前实例
- * @param initialFilters 当前过滤条件
- * @param isFiltering 是否显示清除过滤按钮
- * @param maxCandidates 候选数量上限，默认为 5
- * @param showCandidatesOnEmptyClick 是否在点击空输入框时展开候选，默认为 false
- * @param loadCandidates 按名称或包名读取候选及完整包名匹配的应用
- * @param onConfirm 提交过滤条件
- * @param onClear 清除过滤条件
- * @param onFailure 候选读取失败时的反馈
+ * 为应用输入框绑定候选弹窗、完整包名标签和键盘操作
+ * @param anchor 输入框外层，用于定位候选窗口
+ * @param loadCandidates 读取一页候选或解析完整包名
+ * @param onAppChanged 已匹配的应用变化时回调，普通文本对应 null
  */
-class AppFilterDialog(
+class AppCandidateInput(
     private val context: Context,
-    private val initialFilters: AppFiltersBean,
-    private val isFiltering: Boolean,
+    private val input: AppCandidateEditText,
+    anchor: View,
     private val maxCandidates: Int = 5,
-    private val showCandidatesOnEmptyClick: Boolean = false,
+    showCandidatesOnEmptyClick: Boolean = false,
+    private val appType: () -> AppFiltersType,
     private val loadCandidates: (
         ReportHistoryBean.AppCandidatesRequest,
         (ReportStorageResult<ReportHistoryBean.AppCandidatesPage>) -> Unit
     ) -> Unit,
-    private val onConfirm: (AppFiltersBean) -> Unit,
-    private val onClear: () -> Unit,
-    private val onFailure: (ReportStorageResult.Status) -> Unit = { context.toast(msg = context.getString(it.storageStatusMessageRes())) }
+    private val onFailure: (ReportStorageResult.Status) -> Unit,
+    onSubmit: () -> Unit,
+    private val onAppChanged: (AppInfoBean?) -> Unit = {}
 ) {
 
     private companion object {
@@ -79,9 +69,8 @@ class AppFilterDialog(
     }
 
     private val iconLoader = AppIconLoader(context)
+    private val originalFocusChangeListener = input.onFocusChangeListener
     private val candidates = arrayListOf<AppInfoBean>()
-    private lateinit var binding: DiaAppsFilterBinding
-    private lateinit var popup: AppCandidatePopup<AppInfoBean, AdapterAppCandidateBinding>
     private var queryJob: Job? = null
     private var queryGeneration = 0
     private var query = ""
@@ -90,39 +79,50 @@ class AppFilterDialog(
     private var isClosed = false
     private var isSuppressed = false
     private var isFillingCandidate = false
-    private var textWatcher: TextWatcher? = null
+    private var matchedApp: AppInfoBean? = null
 
-    private fun initializeCandidates(onSubmit: () -> Unit) {
-        popup = AppCandidatePopup(
-            context, binding.appFiltersInputLayout,
-            delegate = object : ViewHolderDelegate<AdapterAppCandidateBinding>() {
-                override fun create(context: Context, parent: ViewGroup?) =
-                    AdapterAppCandidateBinding.inflate(context.layoutInflater, parent, false)
+    private val popup = AppCandidatePopup(
+        context, anchor,
+        delegate = object : ViewHolderDelegate<AdapterAppCandidateBinding>() {
+            override fun create(context: Context, parent: ViewGroup?) =
+                AdapterAppCandidateBinding.inflate(context.layoutInflater, parent, false)
 
-                override fun getView(instance: AdapterAppCandidateBinding) = instance.root
-            },
-            maxCandidates = maxCandidates,
-            onBindItem = { row, app ->
-                row.appNameText.text = app.name
-                row.packageNameText.text = app.packageName
-                row.root.contentDescription = if (app.userId > 0)
-                    "${app.name}, ${app.packageName}, ${context.getString(R.string.user_id, app.userId.toString())}"
-                else "${app.name}, ${app.packageName}"
-                iconLoader.load(row.appIcon, app.packageName, app.userId)
-            },
-            onSelected = ::fillCandidate,
-            onLoadMore = { loadNextPage() },
-            onDismissed = {
-                isSuppressed = true
-                queryJob?.cancel()
-                queryJob = null
-            }
-        )
-        val input = binding.appFiltersEdit
-        textWatcher = input.doAfterTextChanged {
-            if (!isFillingCandidate && !input.isAppShown) updateQuery(input.textToString())
+            override fun getView(instance: AdapterAppCandidateBinding) = instance.root
+        },
+        maxCandidates = maxCandidates,
+        onBindItem = { row, app ->
+            row.appNameText.text = app.name
+            row.packageNameText.text = app.packageName
+            row.root.contentDescription = if (app.userId > 0)
+                "${app.name}, ${app.packageName}, ${context.getString(R.string.user_id, app.userId.toString())}"
+            else "${app.name}, ${app.packageName}"
+            iconLoader.load(row.appIcon, app.packageName, app.userId)
+        },
+        onSelected = ::fillCandidate,
+        onLoadMore = { loadNextPage() },
+        onDismissed = {
+            isSuppressed = true
+            queryJob?.cancel()
+            queryJob = null
         }
-        input.setOnFocusChangeListener { _, hasFocus ->
+    )
+
+    private val textWatcher = input.doAfterTextChanged {
+        if (!isFillingCandidate) {
+            val text = input.textToString()
+            // 标签外的文字不影响 Span，仅完整包名对应明确应用条件
+            if (input.isAppShown) onAppChanged(matchedApp?.takeIf { it.packageName == text })
+            else {
+                if (matchedApp != null && matchedApp?.packageName != text) clearMatchedApp()
+                updateQuery(text)
+            }
+        }
+    }
+
+    init {
+        input.setOnFocusChangeListener { view, hasFocus ->
+            // 保留 TextInputLayout 的末尾图标焦点显隐
+            originalFocusChangeListener?.onFocusChange(view, hasFocus)
             if (!hasFocus) popup.dismiss()
         }
         input.onAppEditing = ::suppressCandidates
@@ -149,30 +149,34 @@ class AppFilterDialog(
                 true
             }
         }
-        binding.filtersChipGroup.setOnCheckedStateChangeListener { _, _ ->
-            updateQuery(input.appPackageName ?: input.textToString(), allowShow = false,
-                allowEmpty = showCandidatesOnEmptyClick && popup.isShowing, delayMs = 0L)
+    }
+
+    /** 恢复明确选择的应用，或解析输入框里已有的完整包名 */
+    fun restore(app: AppInfoBean? = null) {
+        if (app != null) showMatchedApp(app)
+        else {
+            query = input.textToString()
+            if (query.isNotEmpty()) loadNextPage(resolveOnly = true)
         }
     }
 
-    private fun selectedAppType() = when {
-        binding.filtersChipUser.isChecked -> AppFiltersType.USER
-        binding.filtersChipSystem.isChecked -> AppFiltersType.SYSTEM
-        else -> AppFiltersType.ALL
-    }
+    /** 按新类别更新候选，不主动打开已收起的弹窗 */
+    fun refreshCategory(allowEmpty: Boolean = false) = updateQuery(input.appPackageName ?: input.textToString(), allowShow = false,
+        allowEmpty = allowEmpty && popup.isShowing, delayMs = 0L)
 
-    private fun release() {
+    /** 取消候选请求并解除输入监听 */
+    fun release() {
         if (isClosed) return
         isClosed = true
         queryGeneration++
         queryJob?.cancel()
         queryJob = null
-        textWatcher?.let(binding.appFiltersEdit::removeTextChangedListener)
-        binding.appFiltersEdit.onAppEditing = null
-        binding.appFiltersEdit.onFocusChangeListener = null
-        binding.appFiltersEdit.setOnClickListener(null)
-        binding.appFiltersEdit.setOnKeyListener(null)
-        binding.appFiltersEdit.setOnEditorActionListener(null)
+        input.removeTextChangedListener(textWatcher)
+        input.onAppEditing = null
+        input.onFocusChangeListener = originalFocusChangeListener
+        input.setOnClickListener(null)
+        input.setOnKeyListener(null)
+        input.setOnEditorActionListener(null)
         popup.dismiss()
         iconLoader.release()
     }
@@ -199,11 +203,11 @@ class AppFilterDialog(
     }
 
     private fun loadNextPage(resolveOnly: Boolean = false) {
-        if (isClosed || isLoading || !resolveOnly && (isSuppressed || !hasMore || !binding.appFiltersEdit.hasFocus())) return
+        if (isClosed || isLoading || (!resolveOnly && (isSuppressed || !hasMore || !input.hasFocus()))) return
         val generation = queryGeneration
         val last = candidates.lastOrNull()
         val request = ReportHistoryBean.AppCandidatesRequest(
-            query, last?.packageName.orEmpty(), last?.userId ?: Int.MIN_VALUE, type = selectedAppType(),
+            query, last?.packageName.orEmpty(), last?.userId ?: Int.MIN_VALUE, type = appType(),
             limit = maxCandidates - candidates.size, resolveOnly = resolveOnly
         )
         isLoading = true
@@ -214,7 +218,7 @@ class AppFilterDialog(
             if (isSuppressed && !resolveOnly && page?.exactMatch == null) return@loadCandidates
             if (page == null) {
                 hasMore = false
-                if (resolveOnly) binding.appFiltersEdit.clearApp()
+                if (resolveOnly) clearMatchedApp()
                 popup.dismiss()
                 onFailure(result.status)
                 return@loadCandidates
@@ -224,7 +228,7 @@ class AppFilterDialog(
                 return@loadCandidates
             }
             if (resolveOnly) {
-                binding.appFiltersEdit.clearApp()
+                clearMatchedApp()
                 return@loadCandidates
             }
             val firstPage = candidates.isEmpty()
@@ -244,47 +248,29 @@ class AppFilterDialog(
         popup.dismiss()
     }
 
+    private fun clearMatchedApp() {
+        input.clearApp()
+        if (matchedApp == null) return
+        matchedApp = null
+        onAppChanged(null)
+    }
+
     private fun showMatchedApp(app: AppInfoBean) {
         suppressCandidates()
         val generation = queryGeneration
+        if (input.textToString() != app.packageName) return
+        matchedApp = app
+        onAppChanged(app)
         iconLoader.load(app.packageName, app.userId) { icon ->
-            if (!isClosed && generation == queryGeneration) binding.appFiltersEdit.showApp(app, icon)
+            if (!isClosed && generation == queryGeneration) input.showApp(app, icon)
         }
     }
 
     private fun fillCandidate(app: AppInfoBean) {
         isFillingCandidate = true
-        binding.appFiltersEdit.apply {
-            setText(app.packageName)
-            setSelection(app.packageName.length)
-        }
+        input.setText(app.packageName)
+        input.setSelection(app.packageName.length)
         isFillingCandidate = false
         showMatchedApp(app)
-    }
-
-    /** 显示过滤条件及按输入更新的应用候选 */
-    fun show() = context.showDialog<DiaAppsFilterBinding> {
-        this@AppFilterDialog.binding = binding
-        title = context.getString(R.string.filter_by_condition)
-        binding.filtersChipUser.isChecked = initialFilters.type == AppFiltersType.USER
-        binding.filtersChipSystem.isChecked = initialFilters.type == AppFiltersType.SYSTEM
-        binding.appFiltersEdit.apply {
-            setText(initialFilters.name)
-            setSelection(initialFilters.name.length)
-            requestFocus()
-        }
-        val confirm = {
-            onConfirm(initialFilters.copy(name = binding.appFiltersEdit.textToString().trim(), type = selectedAppType()))
-        }
-        initializeCandidates {
-            confirm()
-            dismiss()
-        }
-        query = binding.appFiltersEdit.textToString()
-        if (query.isNotEmpty()) loadNextPage(resolveOnly = true)
-        confirmButton(callback = confirm)
-        cancelButton()
-        if (isFiltering) neutralButton(context.getString(R.string.clear_filters)) { onClear() }
-        onDismiss(::release)
     }
 }

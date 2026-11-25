@@ -75,16 +75,32 @@
                 android:tooltipText="@string/export"
                 android:visibility="gone" />
 
-            <androidx.constraintlayout.utils.widget.ImageFilterView
-                android:id="@+id/filter_icon"
-                android:layout_width="22dp"
-                android:layout_height="22dp"
+            <FrameLayout
+                android:id="@+id/filter_icon_container"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
                 android:layout_marginStart="15dp"
-                android:background="?android:attr/selectableItemBackgroundBorderless"
-                android:src="@drawable/ic_filter"
-                android:tint="@color/colorTextGray"
-                android:tooltipText="@string/filter_by_condition"
-                android:visibility="gone" />
+                android:visibility="gone">
+
+                <androidx.constraintlayout.utils.widget.ImageFilterView
+                    android:id="@+id/filter_icon"
+                    android:layout_width="22dp"
+                    android:layout_height="22dp"
+                    android:background="?android:attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="@string/filter_by_condition"
+                    android:src="@drawable/ic_filter"
+                    android:tint="@color/colorTextGray"
+                    android:tooltipText="@string/filter_by_condition" />
+
+                <TextView
+                    android:id="@+id/filter_active_badge"
+                    android:layout_width="8dp"
+                    android:layout_height="8dp"
+                    android:layout_gravity="top|end"
+                    android:background="@drawable/history_filter_badge"
+                    android:importantForAccessibility="no"
+                    android:visibility="gone" />
+            </FrameLayout>
         </LinearLayout>
     </LinearLayout>
 

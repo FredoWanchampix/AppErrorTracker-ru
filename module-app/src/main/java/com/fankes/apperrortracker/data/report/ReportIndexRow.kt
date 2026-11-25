@@ -55,20 +55,28 @@ data class ReportIndexRow(
     @ColumnInfo(name = ReportIndexSchema.PROCESS_START_ID) val processStartId: String,
     @ColumnInfo(name = ReportIndexSchema.IS_SYSTEM_REPORTED) val isSystemReported: Boolean,
     @ColumnInfo(name = ReportIndexSchema.CRASH_LOG_TIMESTAMP) val crashLogTimestamp: Long,
-    @ColumnInfo(name = ReportIndexSchema.CRASH_LOG_THREAD_ID) val crashLogThreadId: Int
+    @ColumnInfo(name = ReportIndexSchema.CRASH_LOG_THREAD_ID) val crashLogThreadId: Int,
+    @ColumnInfo(name = ReportIndexSchema.SEARCH_SUMMARY) val searchSummary: String = buildSearchSummary(summary)
 ) {
 
     companion object {
 
         /** 从原始报告提取可重建索引数据 */
-        fun fromReport(report: AppErrorReportBean) = ReportIndexRow(
-            summary = report.toSummary(),
-            pid = report.pid,
-            processUid = report.processUid,
-            processStartId = report.processStartId,
-            isSystemReported = report.isSystemReported,
-            crashLogTimestamp = report.crashLogTimestamp,
-            crashLogThreadId = report.crashLogThreadId
-        )
+        fun fromReport(report: AppErrorReportBean) = report.toSummary().let { summary ->
+            ReportIndexRow(
+                summary = summary,
+                pid = report.pid,
+                processUid = report.processUid,
+                processStartId = report.processStartId,
+                isSystemReported = report.isSystemReported,
+                crashLogTimestamp = report.crashLogTimestamp,
+                crashLogThreadId = report.crashLogThreadId,
+                searchSummary = buildSearchSummary(summary, report.throwFileName)
+            )
+        }
+
+        private fun buildSearchSummary(summary: AppErrorReportBean.SummaryBean, vararg extra: String) =
+            (listOf(summary.exceptionClassName, summary.exceptionMessage, summary.throwLocation) + extra)
+                .joinToString("\n").map { it.uppercaseChar().lowercaseChar() }.joinToString("")
     }
 }

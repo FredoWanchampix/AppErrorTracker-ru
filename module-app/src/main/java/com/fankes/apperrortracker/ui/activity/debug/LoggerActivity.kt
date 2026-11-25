@@ -208,7 +208,8 @@ class LoggerActivity : BaseActivity<ActivityLoggerBinding>() {
         onChanged?.invoke(isScrollToFirst)
         restoreFilterCallback.isEnabled = isFiltering
         binding.filterIcon.imageTintList = ColorStateList.valueOf(getColor(if (isFiltering) R.color.colorGroupActive else R.color.colorTextGray))
-        binding.filterIcon.isVisible = allData.isNotEmpty()
+        binding.filterIconContainer.isVisible = allData.isNotEmpty()
+        binding.filterActiveBadge.isVisible = isFiltering
         binding.clearAllIcon.isVisible = listData.isNotEmpty()
         binding.exportAllIcon.isVisible = listData.isNotEmpty()
         binding.listNoDataView.isVisible = listData.isEmpty()

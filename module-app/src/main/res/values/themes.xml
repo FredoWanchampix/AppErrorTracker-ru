@@ -15,6 +15,7 @@
         <item name="colorOnSurface">@color/colorTextGray</item>
         <item name="colorSurfaceVariant">@color/colorPrimaryTint</item>
         <item name="colorOnSurfaceVariant">@color/colorTextDark</item>
+        <item name="colorOutline">@color/colorPrimaryAccent</item>
         <item name="colorSecondaryContainer">@color/colorPrimaryTintTertiary</item>
         <item name="colorOnSecondaryContainer">@color/colorTextGray</item>
         <item name="chipStyle">@style/Widget.AppErrorTracker.Chip</item>
@@ -24,6 +25,7 @@
         <item name="android:textColorPrimary">@color/colorTextGray</item>
         <item name="android:textColorSecondary">@color/colorTextDark</item>
         <item name="materialAlertDialogTheme">@style/ThemeOverlay.AppErrorTracker.MaterialAlertDialog</item>
+        <item name="bottomSheetDialogTheme">@style/ThemeOverlay.AppErrorTracker.BottomSheetDialog</item>
         <item name="colorSurfaceInverse">@color/colorSnackbarBackground</item>
         <item name="colorOnSurfaceInverse">@color/colorSnackbarText</item>
         <item name="colorPrimaryInverse">@color/colorSnackbarAction</item>

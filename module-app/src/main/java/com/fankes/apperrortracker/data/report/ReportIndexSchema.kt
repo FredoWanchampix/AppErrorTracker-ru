@@ -46,6 +46,7 @@ object ReportIndexSchema {
     const val CRASH_LOG_TIMESTAMP = "crashLogTimestamp"
     const val CRASH_LOG_THREAD_ID = "crashLogThreadId"
 
+    const val SEARCH_SUMMARY = "searchSummary"
     const val SEARCH_PACKAGE = "searchPackage"
     const val SEARCH_LABEL = "searchLabel"
     const val SYSTEM_APP = "systemApp"

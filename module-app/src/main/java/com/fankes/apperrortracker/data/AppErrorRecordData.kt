@@ -36,6 +36,7 @@ import androidx.room.RoomDatabase
 import androidx.sqlite.db.SupportSQLiteQueryBuilder
 import com.fankes.apperrortracker.bean.AppErrorReportBean
 import com.fankes.apperrortracker.bean.AppInfoBean
+import com.fankes.apperrortracker.bean.ReportFiltersBean
 import com.fankes.apperrortracker.bean.ReportHistoryBean
 import com.fankes.apperrortracker.bean.ReportStorageResult
 import com.fankes.apperrortracker.bean.enum.AppFiltersType
@@ -232,25 +233,83 @@ object AppErrorRecordData {
         val query = request.query
         val name = query.filters.name.foldForSearch()
         val type = query.filters.type.appType()
+        val conditions = query.conditions
+        val versionKeys = conditions.versions.filterNot { it.isUnknown }.map { "${it.name}:${it.code}" }
+        val versionUnknown = conditions.versions.any { it.isUnknown }
+        val keyword = conditions.keyword.foldForSearch()
+        val typeMask = conditions.types.fold(0) { mask, type -> mask or type.filterMask() }
+        val stateMask = conditions.states.fold(0) { mask, state -> mask or state.filterMask() }
         if (name.isNotEmpty() || type != -1) refreshAppMetadata(appInfo)
         val fingerprint = query.fingerprint
+        val start = query.timeRange.start
+        val end = query.timeRange.end
         val allReports = dao.count()
         val total = when {
-            query.grouped -> dao.countGroups(name, type, fingerprint)
-            fingerprint != null -> dao.countGroupMembers(name, type, fingerprint)
-            name.isEmpty() && type == -1 -> allReports
-            else -> dao.countMatching(name, type)
+            query.grouped -> dao.countGroups(
+                name, type, fingerprint, start, end,
+                appPackage = conditions.app?.packageName, appUser = conditions.app?.userId ?: -1,
+                versionsActive = conditions.versions.isNotEmpty(), versionUnknown = versionUnknown, versionKeys = versionKeys,
+                keyword = keyword, typeMask = typeMask, stateMask = stateMask
+            )
+            fingerprint != null -> dao.countGroupMembers(
+                name, type, fingerprint, start, end,
+                appPackage = conditions.app?.packageName, appUser = conditions.app?.userId ?: -1,
+                versionsActive = conditions.versions.isNotEmpty(), versionUnknown = versionUnknown, versionKeys = versionKeys,
+                keyword = keyword, typeMask = typeMask, stateMask = stateMask
+            )
+            name.isEmpty() && type == -1 && start == null && end == null && !conditions.isFiltering -> allReports
+            else -> dao.countMatching(
+                name, type, start, end,
+                appPackage = conditions.app?.packageName, appUser = conditions.app?.userId ?: -1,
+                versionsActive = conditions.versions.isNotEmpty(), versionUnknown = versionUnknown, versionKeys = versionKeys,
+                keyword = keyword, typeMask = typeMask, stateMask = stateMask
+            )
         }
-        val anchorReport = if (query.grouped) request.anchorFingerprint?.let { dao.findLatestMatching(name, type, it) }
-        else request.anchorFile?.let { dao.findMatching(name, type, fingerprint, it) }
-            ?: request.anchorFingerprint?.takeIf { request.anchorTimestamp == null }?.let { dao.findLatestMatching(name, type, it) }
+        val anchorReport = if (query.grouped) request.anchorFingerprint?.let {
+            dao.findLatestMatching(
+                name, type, it, start, end,
+                appPackage = conditions.app?.packageName, appUser = conditions.app?.userId ?: -1,
+                versionsActive = conditions.versions.isNotEmpty(), versionUnknown = versionUnknown, versionKeys = versionKeys,
+                keyword = keyword, typeMask = typeMask, stateMask = stateMask
+            )
+        }
+        else request.anchorFile?.let {
+            dao.findMatching(
+                name, type, fingerprint, it, start, end,
+                appPackage = conditions.app?.packageName, appUser = conditions.app?.userId ?: -1,
+                versionsActive = conditions.versions.isNotEmpty(), versionUnknown = versionUnknown, versionKeys = versionKeys,
+                keyword = keyword, typeMask = typeMask, stateMask = stateMask
+            )
+        } ?: request.anchorFingerprint?.takeIf { request.anchorTimestamp == null }?.let {
+            dao.findLatestMatching(
+                name, type, it, start, end,
+                appPackage = conditions.app?.packageName, appUser = conditions.app?.userId ?: -1,
+                versionsActive = conditions.versions.isNotEmpty(), versionUnknown = versionUnknown, versionKeys = versionKeys,
+                keyword = keyword, typeMask = typeMask, stateMask = stateMask
+            )
+        }
         // 报告或整个问题被删除后仍按原排序键定位，不能跳到其他位置
         val anchorTime = anchorReport?.summary?.timestamp ?: request.anchorTimestamp
         val anchorFile = anchorReport?.summary?.fileName ?: request.anchorFile
         val anchor = if (total > 0 && anchorTime != null && anchorFile != null) when {
-            query.grouped -> dao.findGroupPosition(name, type, fingerprint, anchorTime, anchorFile)
-            fingerprint != null -> dao.findGroupMemberPosition(name, type, fingerprint, anchorTime, anchorFile)
-            else -> dao.findReportPosition(name, type, anchorTime, anchorFile)
+            query.grouped -> dao.findGroupPosition(
+                name, type, fingerprint, anchorTime, anchorFile, start, end,
+                appPackage = conditions.app?.packageName, appUser = conditions.app?.userId ?: -1,
+                versionsActive = conditions.versions.isNotEmpty(), versionUnknown = versionUnknown, versionKeys = versionKeys,
+                keyword = keyword, typeMask = typeMask, stateMask = stateMask
+            )
+            fingerprint != null -> dao.findGroupMemberPosition(
+                name, type, fingerprint, anchorTime, anchorFile, start, end,
+                appPackage = conditions.app?.packageName, appUser = conditions.app?.userId ?: -1,
+                versionsActive = conditions.versions.isNotEmpty(), versionUnknown = versionUnknown, versionKeys = versionKeys,
+                keyword = keyword, typeMask = typeMask, stateMask = stateMask
+            )
+            else -> dao.findReportPosition(
+                name, type, anchorTime, anchorFile, start, end,
+                appPackage = conditions.app?.packageName, appUser = conditions.app?.userId ?: -1,
+                versionsActive = conditions.versions.isNotEmpty(), versionUnknown = versionUnknown, versionKeys = versionKeys,
+                keyword = keyword, typeMask = typeMask, stateMask = stateMask
+            )
         }.coerceAtMost(total - 1) else -1
         val offset = if (anchor >= 0) (anchor - ReportHistoryBean.PAGE_SIZE / 4).coerceAtLeast(0) else request.offset.coerceIn(0, total)
         val limit = request.limit.coerceIn(1, ReportHistoryBean.PAGE_SIZE)
@@ -258,7 +317,12 @@ object AppErrorRecordData {
         fun label(report: AppErrorReportBean.SummaryBean) = labels.getOrPut(report.packageName to report.userId) {
             appInfo(report.packageName, report.userId).name
         }
-        val rows = if (query.grouped) dao.readGroupPage(name, type, fingerprint, limit, offset).mapTo(arrayListOf()) {
+        val rows = if (query.grouped) dao.readGroupPage(
+            name, type, fingerprint, limit, offset, start, end,
+            appPackage = conditions.app?.packageName, appUser = conditions.app?.userId ?: -1,
+            versionsActive = conditions.versions.isNotEmpty(), versionUnknown = versionUnknown, versionKeys = versionKeys,
+            keyword = keyword, typeMask = typeMask, stateMask = stateMask
+        ).mapTo(arrayListOf()) {
             ReportHistoryBean.Row(
                 report = it.report,
                 memberCount = it.memberCount,
@@ -267,8 +331,18 @@ object AppErrorRecordData {
                 appName = label(it.report)
             )
         } else {
-            val reports = if (fingerprint != null) dao.readGroupMemberPage(name, type, fingerprint, limit, offset)
-            else dao.readReportPage(name, type, limit, offset)
+            val reports = if (fingerprint != null) dao.readGroupMemberPage(
+                name, type, fingerprint, limit, offset, start, end,
+                appPackage = conditions.app?.packageName, appUser = conditions.app?.userId ?: -1,
+                versionsActive = conditions.versions.isNotEmpty(), versionUnknown = versionUnknown, versionKeys = versionKeys,
+                keyword = keyword, typeMask = typeMask, stateMask = stateMask
+            )
+            else dao.readReportPage(
+                name, type, limit, offset, start, end,
+                appPackage = conditions.app?.packageName, appUser = conditions.app?.userId ?: -1,
+                versionsActive = conditions.versions.isNotEmpty(), versionUnknown = versionUnknown, versionKeys = versionKeys,
+                keyword = keyword, typeMask = typeMask, stateMask = stateMask
+            )
             reports.mapTo(arrayListOf()) { ReportHistoryBean.Row(it.summary, appName = label(it.summary)) }
         }
         return ReportHistoryBean.Page(rows, total, allReports, offset, revision, anchorPosition = anchor)
@@ -290,14 +364,30 @@ object AppErrorRecordData {
         return ReportHistoryBean.AppCandidatesPage(apps, hasMore = keys.size > size)
     }
 
+    /** 读取指定应用和用户的完整历史版本候选，不叠加其他条件 */
+    fun readReportVersions(request: ReportHistoryBean.VersionsRequest) =
+        ReportHistoryBean.VersionsPage(ArrayList(dao.readVersions(request.packageName, request.userId)))
+
     /** 读取选择范围，分页只返回文件名和所需指纹 */
     fun readSelectionScope(request: ReportHistoryBean.ScopeRequest, appInfo: (String, Int) -> AppInfoBean): ReportHistoryBean.Scope? {
         if (request.revision != null && request.revision != revision) return null
         val query = request.query
         val name = query.filters.name.foldForSearch()
         val type = query.filters.type.appType()
+        val conditions = query.conditions
+        val versionKeys = conditions.versions.filterNot { it.isUnknown }.map { "${it.name}:${it.code}" }
+        val versionUnknown = conditions.versions.any { it.isUnknown }
+        val keyword = conditions.keyword.foldForSearch()
+        val typeMask = conditions.types.fold(0) { mask, type -> mask or type.filterMask() }
+        val stateMask = conditions.states.fold(0) { mask, state -> mask or state.filterMask() }
         if (name.isNotEmpty() || type != -1) refreshAppMetadata(appInfo)
-        val keys = dao.readSelectionKeys(name, type, query.fingerprint, query.grouped, ReportHistoryBean.SELECTION_PAGE_SIZE + 1, request.after)
+        val keys = dao.readSelectionKeys(
+            name, type, query.fingerprint, query.grouped, ReportHistoryBean.SELECTION_PAGE_SIZE + 1, request.after,
+            query.timeRange.start, query.timeRange.end,
+            appPackage = conditions.app?.packageName, appUser = conditions.app?.userId ?: -1,
+            versionsActive = conditions.versions.isNotEmpty(), versionUnknown = versionUnknown, versionKeys = versionKeys,
+            keyword = keyword, typeMask = typeMask, stateMask = stateMask
+        )
         val page = keys.take(ReportHistoryBean.SELECTION_PAGE_SIZE)
         return ReportHistoryBean.Scope(page, revision, if (keys.size > ReportHistoryBean.SELECTION_PAGE_SIZE) page.last().fileName else null)
     }
@@ -579,6 +669,16 @@ object AppErrorRecordData {
             lastUserId = last.userId
         }
         isAppMetadataDirty = false
+    }
+
+    private fun ReportFiltersBean.Type.filterMask() = when (this) {
+        ReportFiltersBean.Type.JVM -> 1
+        ReportFiltersBean.Type.NATIVE -> 2
+    }
+
+    private fun ReportFiltersBean.State.filterMask() = when (this) {
+        ReportFiltersBean.State.FOREGROUND -> 1
+        ReportFiltersBean.State.BACKGROUND -> 2
     }
 
     private fun String.foldForSearch() = map { it.uppercaseChar().lowercaseChar() }.joinToString("")

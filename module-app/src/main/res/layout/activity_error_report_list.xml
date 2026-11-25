@@ -120,16 +120,32 @@
             android:tooltipText="@string/export"
             android:visibility="gone" />
 
-        <androidx.constraintlayout.utils.widget.ImageFilterView
-            android:id="@+id/filter_icon"
-            android:layout_width="22dp"
-            android:layout_height="22dp"
+        <FrameLayout
+            android:id="@+id/filter_icon_container"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
             android:layout_marginStart="15dp"
-            android:background="?android:attr/selectableItemBackgroundBorderless"
-            android:src="@drawable/ic_filter"
-            android:tint="@color/colorTextGray"
-            android:tooltipText="@string/filter_by_condition"
-            android:visibility="gone" />
+            android:visibility="gone">
+
+            <androidx.constraintlayout.utils.widget.ImageFilterView
+                android:id="@+id/filter_icon"
+                android:layout_width="22dp"
+                android:layout_height="22dp"
+                android:background="?android:attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/filter_by_condition"
+                android:src="@drawable/ic_filter"
+                android:tint="@color/colorTextGray"
+                android:tooltipText="@string/filter_by_condition" />
+
+            <TextView
+                android:id="@+id/filter_active_badge"
+                android:layout_width="8dp"
+                android:layout_height="8dp"
+                android:layout_gravity="top|end"
+                android:background="@drawable/history_filter_badge"
+                android:importantForAccessibility="no"
+                android:visibility="gone" />
+        </FrameLayout>
 
         <androidx.constraintlayout.utils.widget.ImageFilterView
             android:id="@+id/multi_select_icon"
@@ -143,6 +159,21 @@
             android:tooltipText="@string/multi_select"
             android:visibility="gone" />
     </LinearLayout>
+
+    <FrameLayout
+        android:id="@+id/filter_summary"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:paddingTop="8dp"
+        android:visibility="gone">
+
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/active_filters_list"
+            android:layout_width="match_parent"
+            android:layout_height="32dp"
+            android:clipToPadding="false"
+            android:paddingHorizontal="15dp" />
+    </FrameLayout>
 
     <FrameLayout
         android:layout_width="match_parent"
@@ -177,5 +208,40 @@
                 android:requiresFadingEdge="vertical"
                 android:scrollbars="none" />
         </com.fankes.apperrortracker.ui.widget.AppSwipeRefreshLayout>
+
+        <LinearLayout
+            android:id="@+id/filter_empty_actions"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:gravity="center"
+            android:orientation="vertical"
+            android:visibility="gone">
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center"
+                android:text="@string/no_list_result"
+                android:textColor="@color/colorTextGray"
+                android:textSize="20sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginVertical="12dp"
+                android:gravity="center"
+                android:text="@string/history_no_match_hint"
+                android:textColor="@color/colorTextDark"
+                android:textSize="14sp" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/clear_filters_button"
+                style="@style/Widget.Material3.Button.OutlinedButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/reset_filters" />
+        </LinearLayout>
     </FrameLayout>
 </LinearLayout>

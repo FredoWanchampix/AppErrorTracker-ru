@@ -115,7 +115,11 @@
     <string name="filter_by_condition">Filter by Condition</string>
     <string name="no_list_result">No matching results found</string>
     <string name="enter_app_name_or_package_name">Enter app name or package name</string>
-    <string name="clear_filters">Clear Filters</string>
+    <string name="time_range">Time range</string>
+    <string name="time_range_day">Last 24 hours</string>
+    <string name="time_range_week">Last 7 days</string>
+    <string name="time_range_custom">Custom</string>
+    <string name="time_range_dates">%1$s – %2$s</string>
     <string name="multi_select">Multi-select</string>
     <string name="select_all">Select All</string>
     <string name="deselect_all">Deselect All</string>
@@ -263,4 +267,25 @@
         <item quantity="one">%1$s, %2$d special case</item>
         <item quantity="other">%1$s, %2$d special cases</item>
     </plurals>
+    <string name="reset_filters">Reset filters</string>
+    <string name="history_no_match_hint">You can adjust or reset filters to view other records</string>
+    <string name="apps_no_match_hint">You can adjust or reset filters to view other apps</string>
+    <string name="history_filter_category">App category</string>
+    <string name="history_filter_keyword">Error keyword</string>
+    <string name="history_filter_type">Error type</string>
+    <string name="history_filter_state">App state</string>
+    <string name="history_filter_foreground">Foreground</string>
+    <string name="history_filter_background">Background</string>
+    <string name="history_filter_version_unknown">Unknown version</string>
+    <string name="history_filter_jvm">JVM</string>
+    <string name="history_filter_native">Native</string>
+    <string name="history_filter_active">Filtered</string>
+    <string name="history_reset_filters">Reset</string>
+    <string name="history_apply_filters">Apply</string>
+    <string name="history_start_date">Start date</string>
+    <string name="history_end_date">End date</string>
+    <string name="history_date_order_error">End date must be on or after start date</string>
+    <string name="history_keyword_scope_hint">Quickly filter by error message, class name or throw location. Does not include the full error report.</string>
+    <string name="history_start_date_required">Select a start date</string>
+    <string name="history_end_date_required">Select an end date</string>
 </resources>

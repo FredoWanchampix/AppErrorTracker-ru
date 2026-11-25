@@ -39,8 +39,9 @@ import com.fankes.apperrortracker.databinding.AdapterAppConfigContentBinding
 import com.fankes.apperrortracker.databinding.AdapterAppInfoBinding
 import com.fankes.apperrortracker.ui.activity.base.BaseActivity
 import com.fankes.apperrortracker.ui.activity.controller.ListSelection
-import com.fankes.apperrortracker.ui.dialog.AppFilterDialog
+import com.fankes.apperrortracker.ui.dialog.AppFilterSheet
 import com.fankes.apperrortracker.ui.widget.ExpandableListPanel
+import com.fankes.apperrortracker.ui.widget.FilterSummary
 import com.fankes.apperrortracker.ui.widget.VerticalFastScroller
 import com.fankes.apperrortracker.ui.window.AppPopupMenu
 import com.fankes.apperrortracker.utils.factory.showDialog
@@ -114,6 +115,7 @@ class ConfigureActivity : BaseActivity<ActivityConfigBinding>() {
     }
 
     private lateinit var configAdapter: RecyclerAdapterBuilder<AppConfigItem>.Instance
+    private lateinit var filterSummary: FilterSummary
 
     /** 回调适配器改变 */
     private var onChanged: ((scrollToTop: Boolean) -> Unit)? = null
@@ -183,12 +185,13 @@ class ConfigureActivity : BaseActivity<ActivityConfigBinding>() {
                 configAdapter.wrapper.notifyItemRangeChanged(0, configAdapter.itemCount, selection)
             } else setSelecting(true)
         }
+        filterSummary = FilterSummary(binding.filterSummary, binding.activeFiltersList) { binding.filterIcon.performClick() }
+        binding.clearFiltersButton.setOnClickListener { applyAppFilters(AppFiltersBean(type = AppFiltersType.ALL)) }
         binding.filterIcon.setOnClickListener {
             val apps = allApps.toList()
-            AppFilterDialog(
+            AppFilterSheet(
                 context = this,
                 initialFilters = appFilters,
-                isFiltering = isFiltering,
                 loadCandidates = { request, callback ->
                     fun matchesType(app: AppInfoBean) = when (request.type) {
                         AppFiltersType.USER -> !app.isSystemApp
@@ -210,8 +213,7 @@ class ConfigureActivity : BaseActivity<ActivityConfigBinding>() {
                     }
                     callback(ReportStorageResult(ReportStorageResult.Status.READY, page))
                 },
-                onConfirm = ::applyAppFilters,
-                onClear = { applyAppFilters(AppFiltersBean(type = AppFiltersType.ALL)) }
+                onConfirm = ::applyAppFilters
             ).show()
         }
         binding.listView.apply {
@@ -304,8 +306,10 @@ class ConfigureActivity : BaseActivity<ActivityConfigBinding>() {
 
     private fun applyAppFilters(filters: AppFiltersBean) {
         val wasFiltering = isFiltering
+        val filtersChanged = appFilters != filters
         appFilters = filters
         if (!wasFiltering && isFiltering) filterEnabledLast = true
+        updateFilterSummary(scrollToStart = filtersChanged)
         updateList()
     }
 
@@ -393,7 +397,7 @@ class ConfigureActivity : BaseActivity<ActivityConfigBinding>() {
                 if (selection.count > 0) selection.retainKeys(it.mapTo(HashSet()) { app -> app.packageName to app.userId })
             }
             hasFetchedApps = true
-            binding.filterIcon.isVisible = true
+            binding.filterIconContainer.isVisible = true
             updateList(scrollToTop = scrollToTop && it != null)
         }
     }
@@ -401,10 +405,22 @@ class ConfigureActivity : BaseActivity<ActivityConfigBinding>() {
     override fun onDestroy() {
         super.onDestroy()
         iconLoader.release()
+        filterSummary.release()
+    }
+
+    private fun updateFilterSummary(scrollToStart: Boolean = false) {
+        val items = arrayListOf<FilterSummary.Item>()
+        if (appFilters.name.isNotBlank()) items.add(FilterSummary.Item("app", appFilters.name))
+        if (appFilters.type != AppFiltersType.ALL) items.add(FilterSummary.Item(
+            "category", getString(if (appFilters.type == AppFiltersType.USER) R.string.user_apps else R.string.system_apps)
+        ))
+        filterSummary.submit(items, scrollToStart)
     }
 
     /** 按过滤条件从快照更新列表 */
     private fun updateList(scrollToTop: Boolean = false) {
+        binding.filterActiveBadge.isVisible = isFiltering
+        binding.filterIcon.contentDescription = getString(if (isFiltering) R.string.history_filter_active else R.string.filter_by_condition)
         binding.filterIcon.imageTintList = ColorStateList.valueOf(
             getColorCompat(if (isFiltering) R.color.colorGroupActive else R.color.colorTextGray)
         )
@@ -419,7 +435,8 @@ class ConfigureActivity : BaseActivity<ActivityConfigBinding>() {
             }
         })
         onChanged?.invoke(scrollToTop)
-        binding.listNoDataView.isVisible = listData.isEmpty()
+        binding.listNoDataView.isVisible = listData.isEmpty() && !isFiltering
+        binding.filterEmptyActions.isVisible = listData.isEmpty() && isFiltering
         updateSelectionViews()
     }
 }

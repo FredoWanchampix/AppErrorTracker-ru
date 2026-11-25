@@ -31,6 +31,7 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.RewriteQueriesToDropUnusedColumns
 import com.fankes.apperrortracker.bean.AppErrorReportBean
+import com.fankes.apperrortracker.bean.ReportFiltersBean
 import com.fankes.apperrortracker.bean.ReportHistoryBean
 
 /**
@@ -47,10 +48,28 @@ interface ReportIndexDao {
             (:name = '' OR instr(a.${ReportIndexSchema.SEARCH_PACKAGE}, :name) > 0 OR instr(a.${ReportIndexSchema.SEARCH_LABEL}, :name) > 0)
               AND (:type = -1 OR a.${ReportIndexSchema.SYSTEM_APP} = :type)
         """
-        const val REPORT_FILTER = "$APP_FILTER AND (:fingerprint IS NULL OR r.${ReportIndexSchema.FINGERPRINT} = :fingerprint)"
+        const val UNKNOWN_VERSION = """
+            (r.${ReportIndexSchema.VERSION_NAME} = '' OR LOWER(r.${ReportIndexSchema.VERSION_NAME}) = 'unknown'
+                OR r.${ReportIndexSchema.VERSION_CODE} < 0)
+        """
+        const val HISTORY_FILTER = """
+            $APP_FILTER
+              AND (:start IS NULL OR r.${ReportIndexSchema.TIMESTAMP} >= :start)
+              AND (:end IS NULL OR r.${ReportIndexSchema.TIMESTAMP} < :end)
+              AND (:appPackage IS NULL OR (r.${ReportIndexSchema.PACKAGE_NAME} = :appPackage AND r.${ReportIndexSchema.USER_ID} = :appUser))
+              AND (NOT :versionsActive
+                OR (:versionUnknown AND $UNKNOWN_VERSION)
+                OR (NOT $UNKNOWN_VERSION AND r.${ReportIndexSchema.VERSION_NAME} || ':' || r.${ReportIndexSchema.VERSION_CODE} IN (:versionKeys)))
+              AND (:keyword = '' OR instr(r.${ReportIndexSchema.SEARCH_SUMMARY}, :keyword) > 0)
+              AND (:typeMask = 0 OR (:typeMask & CASE WHEN r.${ReportIndexSchema.IS_NATIVE_CRASH} THEN 2 ELSE 1 END) != 0)
+              AND (:stateMask = 0
+                OR ((:stateMask & 1) != 0 AND r.${ReportIndexSchema.IS_FOREGROUND} = 1)
+                OR ((:stateMask & 2) != 0 AND r.${ReportIndexSchema.IS_FOREGROUND} = 0))
+        """
+        const val REPORT_FILTER = "$HISTORY_FILTER AND (:fingerprint IS NULL OR r.${ReportIndexSchema.FINGERPRINT} = :fingerprint)"
         const val MATCHING_REPORTS = "$REPORTS_WITH_APP_METADATA WHERE $REPORT_FILTER"
         const val MATCHING_GROUP_MEMBERS = """
-            $REPORTS_WITH_APP_METADATA WHERE r.${ReportIndexSchema.FINGERPRINT} = :fingerprint AND $APP_FILTER
+            $REPORTS_WITH_APP_METADATA WHERE r.${ReportIndexSchema.FINGERPRINT} = :fingerprint AND $HISTORY_FILTER
         """
         const val REPORTS_BEFORE_ANCHOR = """
             (r.${ReportIndexSchema.TIMESTAMP} > :time
@@ -209,6 +228,17 @@ interface ReportIndexDao {
     """)
     fun readAppCandidates(name: String, type: Int, pkg: String, user: Int, limit: Int): List<AppKey>
 
+    /** 仅按包名和用户读取完整历史版本，未知版本合并为一个候选 */
+    @Query("""
+        SELECT DISTINCT
+            CASE WHEN $UNKNOWN_VERSION THEN '' ELSE r.${ReportIndexSchema.VERSION_NAME} END AS name,
+            CASE WHEN $UNKNOWN_VERSION THEN -1 ELSE r.${ReportIndexSchema.VERSION_CODE} END AS code
+        FROM ${ReportIndexSchema.REPORTS_TABLE} r
+        WHERE r.${ReportIndexSchema.PACKAGE_NAME} = :pkg AND r.${ReportIndexSchema.USER_ID} = :user
+        ORDER BY code DESC, name
+    """)
+    fun readVersions(pkg: String, user: Int): List<ReportFiltersBean.Version>
+
     /** 清理不再使用的应用元数据 */
     @Query("DELETE FROM ${ReportIndexSchema.APP_METADATA_TABLE}")
     fun clearAppMetadata()
@@ -217,41 +247,86 @@ interface ReportIndexDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     fun putAppMetadata(apps: List<ReportIndexDatabase.AppMetadata>)
 
-    /** 获取匹配的报告数 */
-    @Query("SELECT COUNT(*) $REPORTS_WITH_APP_METADATA WHERE $APP_FILTER")
-    fun countMatching(name: String, type: Int): Int
+    /** 获取匹配的报告数，versionKeys 使用版本名称加冒号和十进制版本号的完整键 */
+    @Query("SELECT COUNT(*) $REPORTS_WITH_APP_METADATA WHERE $HISTORY_FILTER")
+    fun countMatching(
+        name: String, type: Int, start: Long? = null, end: Long? = null,
+        appPackage: String? = null, appUser: Int = -1,
+        versionsActive: Boolean = false, versionUnknown: Boolean = false, versionKeys: List<String> = emptyList(),
+        keyword: String = "", typeMask: Int = 0, stateMask: Int = 0
+    ): Int
 
     /** 读取普通报告的一页 */
-    @Query("SELECT r.* $REPORTS_WITH_APP_METADATA WHERE $APP_FILTER ORDER BY $NEWEST_MATCHING_REPORT_FIRST LIMIT :limit OFFSET :offset")
-    fun readReportPage(name: String, type: Int, limit: Int, offset: Int): List<ReportIndexRow>
+    @Query("SELECT r.* $REPORTS_WITH_APP_METADATA WHERE $HISTORY_FILTER ORDER BY $NEWEST_MATCHING_REPORT_FIRST LIMIT :limit OFFSET :offset")
+    fun readReportPage(
+        name: String, type: Int, limit: Int, offset: Int, start: Long? = null, end: Long? = null,
+        appPackage: String? = null, appUser: Int = -1,
+        versionsActive: Boolean = false, versionUnknown: Boolean = false, versionKeys: List<String> = emptyList(),
+        keyword: String = "", typeMask: Int = 0, stateMask: Int = 0
+    ): List<ReportIndexRow>
 
     /** 获取匹配的问题成员数 */
     @Query("SELECT COUNT(*) $MATCHING_GROUP_MEMBERS")
-    fun countGroupMembers(name: String, type: Int, fingerprint: String): Int
+    fun countGroupMembers(
+        name: String, type: Int, fingerprint: String, start: Long? = null, end: Long? = null,
+        appPackage: String? = null, appUser: Int = -1,
+        versionsActive: Boolean = false, versionUnknown: Boolean = false, versionKeys: List<String> = emptyList(),
+        keyword: String = "", typeMask: Int = 0, stateMask: Int = 0
+    ): Int
 
     /** 通过指纹索引读取问题成员的一页 */
     @Query("SELECT r.* $MATCHING_GROUP_MEMBERS ORDER BY $NEWEST_MATCHING_REPORT_FIRST LIMIT :limit OFFSET :offset")
-    fun readGroupMemberPage(name: String, type: Int, fingerprint: String, limit: Int, offset: Int): List<ReportIndexRow>
+    fun readGroupMemberPage(
+        name: String, type: Int, fingerprint: String, limit: Int, offset: Int, start: Long? = null, end: Long? = null,
+        appPackage: String? = null, appUser: Int = -1,
+        versionsActive: Boolean = false, versionUnknown: Boolean = false, versionKeys: List<String> = emptyList(),
+        keyword: String = "", typeMask: Int = 0, stateMask: Int = 0
+    ): List<ReportIndexRow>
 
     /** 在当前范围内按文件名定位普通报告 */
     @Query("SELECT r.* $MATCHING_REPORTS AND r.${ReportIndexSchema.FILE_NAME} = :fileName LIMIT 1")
-    fun findMatching(name: String, type: Int, fingerprint: String?, fileName: String): ReportIndexRow?
+    fun findMatching(
+        name: String, type: Int, fingerprint: String?, fileName: String, start: Long? = null, end: Long? = null,
+        appPackage: String? = null, appUser: Int = -1,
+        versionsActive: Boolean = false, versionUnknown: Boolean = false, versionKeys: List<String> = emptyList(),
+        keyword: String = "", typeMask: Int = 0, stateMask: Int = 0
+    ): ReportIndexRow?
 
     /** 在当前范围内定位指纹对应的最新报告 */
     @Query("SELECT r.* $MATCHING_REPORTS ORDER BY $NEWEST_MATCHING_REPORT_FIRST LIMIT 1")
-    fun findLatestMatching(name: String, type: Int, fingerprint: String): ReportIndexRow?
+    fun findLatestMatching(
+        name: String, type: Int, fingerprint: String, start: Long? = null, end: Long? = null,
+        appPackage: String? = null, appUser: Int = -1,
+        versionsActive: Boolean = false, versionUnknown: Boolean = false, versionKeys: List<String> = emptyList(),
+        keyword: String = "", typeMask: Int = 0, stateMask: Int = 0
+    ): ReportIndexRow?
 
     /** 计算锚点在完整查询范围内的位置 */
-    @Query("SELECT COUNT(*) $REPORTS_WITH_APP_METADATA WHERE $APP_FILTER AND $REPORTS_BEFORE_ANCHOR")
-    fun findReportPosition(name: String, type: Int, time: Long, file: String): Int
+    @Query("SELECT COUNT(*) $REPORTS_WITH_APP_METADATA WHERE $HISTORY_FILTER AND $REPORTS_BEFORE_ANCHOR")
+    fun findReportPosition(
+        name: String, type: Int, time: Long, file: String, start: Long? = null, end: Long? = null,
+        appPackage: String? = null, appUser: Int = -1,
+        versionsActive: Boolean = false, versionUnknown: Boolean = false, versionKeys: List<String> = emptyList(),
+        keyword: String = "", typeMask: Int = 0, stateMask: Int = 0
+    ): Int
 
     /** 计算锚点在问题成员中的位置 */
     @Query("SELECT COUNT(*) $MATCHING_GROUP_MEMBERS AND $REPORTS_BEFORE_ANCHOR")
-    fun findGroupMemberPosition(name: String, type: Int, fingerprint: String, time: Long, file: String): Int
+    fun findGroupMemberPosition(
+        name: String, type: Int, fingerprint: String, time: Long, file: String, start: Long? = null, end: Long? = null,
+        appPackage: String? = null, appUser: Int = -1,
+        versionsActive: Boolean = false, versionUnknown: Boolean = false, versionKeys: List<String> = emptyList(),
+        keyword: String = "", typeMask: Int = 0, stateMask: Int = 0
+    ): Int
 
     /** 获取匹配的问题数 */
     @Query("SELECT COUNT(DISTINCT r.${ReportIndexSchema.FINGERPRINT}) $MATCHING_REPORTS")
-    fun countGroups(name: String, type: Int, fingerprint: String?): Int
+    fun countGroups(
+        name: String, type: Int, fingerprint: String?, start: Long? = null, end: Long? = null,
+        appPackage: String? = null, appUser: Int = -1,
+        versionsActive: Boolean = false, versionUnknown: Boolean = false, versionKeys: List<String> = emptyList(),
+        keyword: String = "", typeMask: Int = 0, stateMask: Int = 0
+    ): Int
 
     /** 先筛选再取每组的最新报告、成员数和版本范围 */
     @RewriteQueriesToDropUnusedColumns
@@ -289,7 +364,12 @@ interface ReportIndexDao {
             ) AS lastVersionCode
         FROM page p ORDER BY p.${ReportIndexSchema.TIMESTAMP} DESC, p.${ReportIndexSchema.FILE_NAME} DESC
     """)
-    fun readGroupPage(name: String, type: Int, fingerprint: String?, limit: Int, offset: Int): List<Group>
+    fun readGroupPage(
+        name: String, type: Int, fingerprint: String?, limit: Int, offset: Int, start: Long? = null, end: Long? = null,
+        appPackage: String? = null, appUser: Int = -1,
+        versionsActive: Boolean = false, versionUnknown: Boolean = false, versionKeys: List<String> = emptyList(),
+        keyword: String = "", typeMask: Int = 0, stateMask: Int = 0
+    ): List<Group>
 
     /** 计算分组锚点在完整查询范围内的位置 */
     @Query("""
@@ -298,7 +378,12 @@ interface ReportIndexDao {
         FROM heads h JOIN ${ReportIndexSchema.REPORTS_TABLE} r ON r.${ReportIndexSchema.FILE_NAME} = h.${ReportIndexSchema.FILE_NAME}
         WHERE $REPORTS_BEFORE_ANCHOR
     """)
-    fun findGroupPosition(name: String, type: Int, fingerprint: String?, time: Long, file: String): Int
+    fun findGroupPosition(
+        name: String, type: Int, fingerprint: String?, time: Long, file: String, start: Long? = null, end: Long? = null,
+        appPackage: String? = null, appUser: Int = -1,
+        versionsActive: Boolean = false, versionUnknown: Boolean = false, versionKeys: List<String> = emptyList(),
+        keyword: String = "", typeMask: Int = 0, stateMask: Int = 0
+    ): Int
 
     /** 分批读取选择标识，不查询摘要正文或应用名称 */
     @Query("""
@@ -313,6 +398,11 @@ interface ReportIndexDao {
         fingerprint: String?,
         grouped: Boolean,
         limit: Int,
-        after: String
+        after: String,
+        start: Long? = null,
+        end: Long? = null,
+        appPackage: String? = null, appUser: Int = -1,
+        versionsActive: Boolean = false, versionUnknown: Boolean = false, versionKeys: List<String> = emptyList(),
+        keyword: String = "", typeMask: Int = 0, stateMask: Int = 0
     ): List<ReportHistoryBean.Key>
 }

@@ -116,7 +116,11 @@
     <string name="filter_by_condition">条件で絞り込む</string>
     <string name="no_list_result">一致する結果が見つかりません</string>
     <string name="enter_app_name_or_package_name">アプリ名またはパッケージ名を入力</string>
-    <string name="clear_filters">絞り込みをクリア</string>
+    <string name="time_range">期間</string>
+    <string name="time_range_day">過去 24 時間</string>
+    <string name="time_range_week">過去 7 日間</string>
+    <string name="time_range_custom">カスタム</string>
+    <string name="time_range_dates">%1$s – %2$s</string>
     <string name="multi_select">複数選択</string>
     <string name="select_all">すべて選択</string>
     <string name="deselect_all">すべて選択解除</string>
@@ -247,4 +251,25 @@
     <plurals name="main_entry_template_summary">
         <item quantity="other">%1$s、%2$d 件の個別設定</item>
     </plurals>
+    <string name="reset_filters">絞り込み条件をリセット</string>
+    <string name="history_no_match_hint">絞り込み条件を調整またはリセットすると、ほかの記録を表示できます</string>
+    <string name="apps_no_match_hint">絞り込み条件を調整またはリセットすると、ほかのアプリを表示できます</string>
+    <string name="history_filter_category">アプリの種類</string>
+    <string name="history_filter_keyword">エラーのキーワード</string>
+    <string name="history_filter_type">エラーの種類</string>
+    <string name="history_filter_state">アプリの状態</string>
+    <string name="history_filter_foreground">フォアグラウンド</string>
+    <string name="history_filter_background">バックグラウンド</string>
+    <string name="history_filter_version_unknown">バージョン不明</string>
+    <string name="history_filter_jvm">JVM</string>
+    <string name="history_filter_native">Native</string>
+    <string name="history_filter_active">絞り込み中</string>
+    <string name="history_reset_filters">リセット</string>
+    <string name="history_apply_filters">適用</string>
+    <string name="history_start_date">開始日</string>
+    <string name="history_end_date">終了日</string>
+    <string name="history_date_order_error">終了日は開始日以降にしてください</string>
+    <string name="history_keyword_scope_hint">エラーメッセージ、クラス名、または発生位置で素早く絞り込みます。エラーレポート全体は対象に含まれません。</string>
+    <string name="history_start_date_required">開始日を選択してください</string>
+    <string name="history_end_date_required">終了日を選択してください</string>
 </resources>

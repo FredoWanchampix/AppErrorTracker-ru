@@ -28,6 +28,7 @@ import com.fankes.apperrortracker.bean.AppFiltersBean
 import com.fankes.apperrortracker.bean.AppInfoBean
 import com.fankes.apperrortracker.bean.DebugLogBean
 import com.fankes.apperrortracker.bean.MutedAppBean
+import com.fankes.apperrortracker.bean.ReportFiltersBean
 import com.fankes.apperrortracker.bean.ReportHistoryBean
 import com.fankes.apperrortracker.bean.ReportStorageResult
 import com.fankes.apperrortracker.data.AppErrorRecordData
@@ -311,6 +312,7 @@ object FrameworkTool {
                 listOf(it.copy(rows = arrayListOf())) + it.rows
             }
             is ReportHistoryBean.AppCandidatesRequest -> listOf(AppErrorRecordData.readAppCandidates(payload, appInfo))
+            is ReportHistoryBean.VersionsRequest -> AppErrorRecordData.readReportVersions(payload).versions
             is ReportHistoryBean.ScopeRequest -> AppErrorRecordData.readSelectionScope(payload, appInfo)?.let {
                 listOf(ReportHistoryBean.ScopeHeader(it.revision, it.nextKey), encodeScope(it.keys))
             }
@@ -426,6 +428,11 @@ object FrameworkTool {
     fun fetchReportAppCandidates(context: Context, request: ReportHistoryBean.AppCandidatesRequest,
         callback: (ReportStorageResult<ReportHistoryBean.AppCandidatesPage>) -> Unit) =
         requestHistory(context, request, { it.single() as ReportHistoryBean.AppCandidatesPage }, callback)
+
+    /** 获取明确包名和用户的完整历史版本候选，不受其他筛选条件影响 */
+    fun fetchReportVersions(context: Context, request: ReportHistoryBean.VersionsRequest,
+        callback: (ReportStorageResult<ReportHistoryBean.VersionsPage>) -> Unit) =
+        requestHistory(context, request, { ReportHistoryBean.VersionsPage(ArrayList(it.filterIsInstance<ReportFiltersBean.Version>())) }, callback)
 
     /** 分批获取完整范围的选择标识 */
     fun fetchReportSelectionScope(context: Context, scope: ReportHistoryBean.ScopeRequest,

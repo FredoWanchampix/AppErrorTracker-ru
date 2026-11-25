@@ -30,7 +30,9 @@ import java.io.Serializable
 data class ReportHistoryBean(
     val filters: AppFiltersBean = AppFiltersBean(type = AppFiltersType.ALL),
     val grouped: Boolean = false,
-    val fingerprint: String? = null
+    val fingerprint: String? = null,
+    val timeRange: ReportTimeRangeBean = ReportTimeRangeBean(),
+    val conditions: ReportFiltersBean = ReportFiltersBean()
 ) : Serializable {
 
     companion object {
@@ -98,6 +100,12 @@ data class ReportHistoryBean(
         val hasMore: Boolean,
         val exactMatch: AppInfoBean? = null
     ) : Serializable
+
+    /** 按明确的包名和用户读取完整历史中的版本候选 */
+    data class VersionsRequest(val packageName: String, val userId: Int) : Serializable
+
+    /** 完整历史中去重后的版本候选，不受其他筛选条件影响 */
+    data class VersionsPage(val versions: ArrayList<ReportFiltersBean.Version>) : Serializable
 
     /**
      * 普通报告或问题代表，用成员数量代替完整成员列表

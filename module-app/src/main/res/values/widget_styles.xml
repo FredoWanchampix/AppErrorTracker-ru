@@ -27,6 +27,14 @@
         <item name="android:textColorSecondary">@color/colorDialogBody</item>
     </style>
 
+    <style name="ThemeOverlay.AppErrorTracker.BottomSheetDialog" parent="ThemeOverlay.Material3.BottomSheetDialog">
+        <item name="colorSurfaceContainerLow">?attr/colorSurfaceContainerHigh</item>
+        <item name="colorOnSurface">@color/colorTextGray</item>
+        <item name="colorOnSurfaceVariant">@color/colorDialogBody</item>
+        <item name="android:textColorPrimary">@color/colorTextGray</item>
+        <item name="android:textColorSecondary">@color/colorDialogBody</item>
+    </style>
+
     <style name="Widget.AppErrorTracker.CheckBox" parent="Widget.Material3.CompoundButton.CheckBox">
         <item name="android:textColor">@color/colorTextGray</item>
     </style>

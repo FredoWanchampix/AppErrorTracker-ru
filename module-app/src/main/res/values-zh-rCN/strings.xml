@@ -117,7 +117,11 @@
     <string name="filter_by_condition">按条件过滤</string>
     <string name="no_list_result">没有匹配到任何结果</string>
     <string name="enter_app_name_or_package_name">可输入应用名称、包名</string>
-    <string name="clear_filters">清除条件</string>
+    <string name="time_range">时间范围</string>
+    <string name="time_range_day">最近 24 小时</string>
+    <string name="time_range_week">最近 7 天</string>
+    <string name="time_range_custom">自定义</string>
+    <string name="time_range_dates">%1$s – %2$s</string>
     <string name="multi_select">多选</string>
     <string name="select_all">全选</string>
     <string name="deselect_all">全不选</string>
@@ -247,4 +251,25 @@
     <plurals name="main_entry_template_summary">
         <item quantity="other">%1$s，%2$d 个特例</item>
     </plurals>
+    <string name="reset_filters">重置过滤条件</string>
+    <string name="history_no_match_hint">你可以调整或重置过滤条件以查看其他记录</string>
+    <string name="apps_no_match_hint">你可以调整或重置过滤条件以查看其他应用</string>
+    <string name="history_filter_category">应用类别</string>
+    <string name="history_filter_keyword">异常关键词</string>
+    <string name="history_filter_type">异常类型</string>
+    <string name="history_filter_state">应用状态</string>
+    <string name="history_filter_foreground">前台</string>
+    <string name="history_filter_background">后台</string>
+    <string name="history_filter_version_unknown">版本未知</string>
+    <string name="history_filter_jvm">JVM</string>
+    <string name="history_filter_native">Native</string>
+    <string name="history_filter_active">已筛选</string>
+    <string name="history_reset_filters">重置</string>
+    <string name="history_apply_filters">应用</string>
+    <string name="history_start_date">开始日期</string>
+    <string name="history_end_date">结束日期</string>
+    <string name="history_date_order_error">结束日期不能早于开始日期</string>
+    <string name="history_keyword_scope_hint">快速过滤异常的信息、类名或抛出位置，不包含完整的错误报告。</string>
+    <string name="history_start_date_required">请选择开始日期</string>
+    <string name="history_end_date_required">请选择结束日期</string>
 </resources>
