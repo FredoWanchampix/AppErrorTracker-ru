@@ -70,7 +70,7 @@ inline fun <reified VB : ViewBinding> Context.showBottomSheet(initiate: BottomSh
 class BottomSheetBuilder<VB : ViewBinding>(val context: Context, bindingClass: Class<VB>) {
 
     private companion object {
-        const val CLOSE_DURATION_MS = 350L
+        const val ANIMATION_DURATION_MS = 250L
     }
 
     private val sheet = object : BottomSheetDialog(context) {
@@ -115,7 +115,9 @@ class BottomSheetBuilder<VB : ViewBinding>(val context: Context, bindingClass: C
         }
 
         override fun onSlide(bottomSheet: View, slideOffset: Float) {
-            sheet.window?.setDimAmount(dimAmount * (1f + slideOffset).coerceIn(0f, 1f))
+            // 首次定位期间面板不可见，不能提前把遮罩更新到停靠位置的亮度
+            if (bottomSheet.alpha > 0f && !isClosing)
+                sheet.window?.setDimAmount(dimAmount * (1f + slideOffset).coerceIn(0f, 1f))
             notifyHeightChanged()
         }
     }
@@ -227,10 +229,22 @@ class BottomSheetBuilder<VB : ViewBinding>(val context: Context, bindingClass: C
                         bottomSheet.updateLayoutParams { height = ViewGroup.LayoutParams.MATCH_PARENT }
                         bottomSheet.doOnPreDraw {
                             if (!isClosed && !isCloseRequested) {
-                                // HIDDEN 会触发 Dialog 关闭，入场先移出屏幕，再滑到已保存的停靠位置
-                                bottomSheet.offsetTopAndBottom(bottomSheet.parent().height - bottomSheet.top)
+                                // 保留 Behavior 的停靠位置，用位移动画控制首次滑入时长
+                                bottomSheet.translationY = (bottomSheet.parent().height - bottomSheet.top).toFloat()
+                                sheet.window?.setDimAmount(0f)
                                 bottomSheet.alpha = 1f
-                                sheet.behavior.state = BottomSheetBehavior.STATE_COLLAPSED
+                                val wasDraggable = sheet.behavior.isDraggable
+                                sheet.behavior.isDraggable = false
+                                bottomSheet.animate {
+                                    duration = ANIMATION_DURATION_MS
+                                    interpolator = AccelerateDecelerateInterpolator()
+                                    translationY(0f)
+                                    setUpdateListener {
+                                        sheet.window?.setDimAmount(dimAmount * it.animatedFraction)
+                                        notifyHeightChanged()
+                                    }
+                                    withEndAction { sheet.behavior.isDraggable = wasDraggable }
+                                }
                                 notifyHeightChanged()
                             }
                         }
@@ -269,7 +283,7 @@ class BottomSheetBuilder<VB : ViewBinding>(val context: Context, bindingClass: C
         behavior.isDraggable = false
         val initialDimAmount = sheet.window?.attributes?.dimAmount ?: 0f
         bottomSheet.animate {
-            duration = CLOSE_DURATION_MS
+            duration = ANIMATION_DURATION_MS
             interpolator = AccelerateDecelerateInterpolator()
             translationY((parent.height - bottomSheet.top).toFloat())
             setUpdateListener {
