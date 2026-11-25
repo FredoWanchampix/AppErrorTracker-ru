@@ -317,7 +317,7 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
     private var reportController: ErrorReportController? = null
 
     private var openedReportFile: String? = null
-    private var closeIssueAfterFilter = false
+    private var pendingReportAppFilter: AppInfoBean? = null
     private var pendingRefresh = false
     private var pendingScrollToTop = false
     private var activeRefreshScrollToTop: Boolean? = null
@@ -639,7 +639,7 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
                 if (shouldOpen) {
                     if (row == null) {
                         binding.root.open(null)
-                        if (restoreFile != null && data.anchorPosition >= 0) openReport(restoreFile, null, onFilterApp = ::filterAppReports)
+                        if (restoreFile != null && data.anchorPosition >= 0) openReport(restoreFile, null)
                     } else {
                         // 先完成首批成员布局，再开始卡片展开
                         binding.root.doOnPreDraw {
@@ -673,7 +673,7 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
                     bindRecordHeader(header, record, report.exceptionMessage, showErrorType = false)
                     page.root.onSourceChanged(header.root)
                 }
-                onItemViewClick { view, report, _ -> openReport(report.fileName, view, onFilterApp = ::filterAppReports) }
+                onItemViewClick { view, report, _ -> openReport(report.fileName, view) }
             }
             listView.addOnScrollListener(object : RecyclerView.OnScrollListener() {
                 override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
@@ -749,9 +749,14 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
         reportController = null
         openedReportFile = null
         reportBackCallback.isEnabled = false
-        if (closeIssueAfterFilter) {
-            closeIssueAfterFilter = false
-            binding.root.close()
+        val app = pendingReportAppFilter
+        pendingReportAppFilter = null
+        if (app != null) {
+            val sameApp = conditions.app?.let { it.packageName == app.packageName && it.userId == app.userId } == true
+            applyHistoryFilters(historyQuery.copy(
+                filters = appFilters.copy(name = ""),
+                conditions = conditions.copy(app = app, versions = if (sameApp) conditions.versions else emptySet())
+            ))
         } else if (issuePage == null) resumeHistoryRefresh()
     }
 
@@ -951,13 +956,9 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
     private fun clearAppFilters() = applyHistoryFilters(ReportHistoryBean())
 
     private fun filterAppReports(app: AppInfoBean) {
-        val sameApp = conditions.app?.let { it.packageName == app.packageName && it.userId == app.userId } == true
-        applyHistoryFilters(historyQuery.copy(
-            filters = appFilters.copy(name = ""),
-            conditions = conditions.copy(app = app, versions = if (sameApp) conditions.versions else emptySet())
-        ))
-        closeIssueAfterFilter = issuePage != null
-        reportContainer.close()
+        // 筛选会更新摘要并查询历史，等报告关闭动画结束后再执行
+        pendingReportAppFilter = app
+        binding.root.close()
     }
 
     /**

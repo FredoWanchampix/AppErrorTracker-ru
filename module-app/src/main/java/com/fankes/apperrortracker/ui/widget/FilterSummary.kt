@@ -120,6 +120,17 @@ class FilterSummary(private val summary: View, private val listView: RecyclerVie
         }
         val startHeight = if (summary.isVisible) summary.height else 0
         val startAlpha = if (summary.isVisible) summary.alpha else 0f
+        // 外层高度动画不能压缩列表，否则 RecyclerView 会缓存被压扁的 Chip 尺寸
+        if (visible) {
+            listView.measure(
+                View.MeasureSpec.makeMeasureSpec(
+                    parent.width - parent.paddingLeft - parent.paddingRight - summary.paddingLeft - summary.paddingRight,
+                    View.MeasureSpec.EXACTLY
+                ),
+                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+            )
+            listView.updateLayoutParams { height = listView.measuredHeight }
+        } else listView.updateLayoutParams { height = listView.height }
         val endHeight = if (visible) {
             summary.measure(
                 View.MeasureSpec.makeMeasureSpec(parent.width - parent.paddingLeft - parent.paddingRight, View.MeasureSpec.EXACTLY),
@@ -140,6 +151,7 @@ class FilterSummary(private val summary: View, private val listView: RecyclerVie
             doOnEnd {
                 summary.isVisible = visible
                 summary.updateLayoutParams { height = LayoutParamsWrapContent }
+                listView.updateLayoutParams { height = LayoutParamsWrapContent }
                 summary.alpha = 1f
                 animator = null
             }
