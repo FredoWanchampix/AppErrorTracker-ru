@@ -264,6 +264,11 @@
     <string name="reset_filters">Redefinir filtros</string>
     <string name="history_no_match_hint">Você pode ajustar ou redefinir os filtros para ver outros registros</string>
     <string name="apps_no_match_hint">Você pode ajustar ou redefinir os filtros para ver outros apps</string>
+    <string name="filter_summary_app">Filtro: %1$s</string>
+    <string name="filter_summary_category">Categoria: %1$s</string>
+    <string name="filter_summary_keyword">Palavra-chave: %1$s</string>
+    <string name="filter_summary_type">Tipo: %1$s</string>
+    <string name="filter_summary_state">Estado: %1$s</string>
     <string name="history_filter_category">Categoria do app</string>
     <string name="history_filter_keyword">Palavra-chave do erro</string>
     <string name="history_filter_type">Tipo de erro</string>
@@ -278,6 +283,8 @@
     <string name="history_apply_filters">Aplicar</string>
     <string name="history_start_date">Data inicial</string>
     <string name="history_end_date">Data final</string>
+    <string name="history_start_date_title">Data inicial</string>
+    <string name="history_end_date_title">Data final</string>
     <string name="history_date_order_error">A data final deve ser igual ou posterior à inicial</string>
     <string name="history_keyword_scope_hint">Filtre rapidamente pela mensagem de erro, nome da classe ou local de origem. Não inclui o relatório de erro completo.</string>
     <string name="history_start_date_required">Selecione a data inicial</string>

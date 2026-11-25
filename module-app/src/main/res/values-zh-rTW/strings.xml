@@ -253,11 +253,16 @@
     </plurals>
     <string name="reset_filters">重設過濾條件</string>
     <string name="history_no_match_hint">你可以調整或重設過濾條件以查看其他紀錄</string>
-    <string name="apps_no_match_hint">你可以調整或重設過濾條件以查看其他應用程式</string>
-    <string name="history_filter_category">應用程式類別</string>
+    <string name="apps_no_match_hint">你可以調整或重設過濾條件以查看其他應用</string>
+    <string name="filter_summary_app">過濾：%1$s</string>
+    <string name="filter_summary_category">類別：%1$s</string>
+    <string name="filter_summary_keyword">關鍵字：%1$s</string>
+    <string name="filter_summary_type">類型：%1$s</string>
+    <string name="filter_summary_state">狀態：%1$s</string>
+    <string name="history_filter_category">應用類別</string>
     <string name="history_filter_keyword">異常關鍵字</string>
     <string name="history_filter_type">異常類型</string>
-    <string name="history_filter_state">應用程式狀態</string>
+    <string name="history_filter_state">應用狀態</string>
     <string name="history_filter_foreground">前景</string>
     <string name="history_filter_background">背景</string>
     <string name="history_filter_version_unknown">版本未知</string>
@@ -268,6 +273,8 @@
     <string name="history_apply_filters">套用</string>
     <string name="history_start_date">開始日期</string>
     <string name="history_end_date">結束日期</string>
+    <string name="history_start_date_title">開始日期</string>
+    <string name="history_end_date_title">結束日期</string>
     <string name="history_date_order_error">結束日期不能早於開始日期</string>
     <string name="history_keyword_scope_hint">快速篩選異常的訊息、類別名稱或拋出位置，不包含完整的錯誤報告。</string>
     <string name="history_start_date_required">請選擇開始日期</string>

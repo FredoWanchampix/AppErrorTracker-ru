@@ -254,6 +254,11 @@
     <string name="reset_filters">絞り込み条件をリセット</string>
     <string name="history_no_match_hint">絞り込み条件を調整またはリセットすると、ほかの記録を表示できます</string>
     <string name="apps_no_match_hint">絞り込み条件を調整またはリセットすると、ほかのアプリを表示できます</string>
+    <string name="filter_summary_app">フィルター: %1$s</string>
+    <string name="filter_summary_category">カテゴリ: %1$s</string>
+    <string name="filter_summary_keyword">キーワード: %1$s</string>
+    <string name="filter_summary_type">種類: %1$s</string>
+    <string name="filter_summary_state">状態: %1$s</string>
     <string name="history_filter_category">アプリの種類</string>
     <string name="history_filter_keyword">エラーのキーワード</string>
     <string name="history_filter_type">エラーの種類</string>
@@ -268,6 +273,8 @@
     <string name="history_apply_filters">適用</string>
     <string name="history_start_date">開始日</string>
     <string name="history_end_date">終了日</string>
+    <string name="history_start_date_title">開始日</string>
+    <string name="history_end_date_title">終了日</string>
     <string name="history_date_order_error">終了日は開始日以降にしてください</string>
     <string name="history_keyword_scope_hint">エラーメッセージ、クラス名、または発生位置で素早く絞り込みます。エラーレポート全体は対象に含まれません。</string>
     <string name="history_start_date_required">開始日を選択してください</string>

@@ -64,7 +64,7 @@
         android:layout_height="0dp"
         android:layout_marginTop="8dp"
         android:layout_weight="1"
-        android:clipToPadding="false"
+        android:clipToPadding="true"
         android:fadingEdgeLength="10dp"
         android:fillViewport="false"
         android:requiresFadingEdge="vertical" />

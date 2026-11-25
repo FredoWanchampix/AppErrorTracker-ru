@@ -410,9 +410,10 @@ class ConfigureActivity : BaseActivity<ActivityConfigBinding>() {
 
     private fun updateFilterSummary(scrollToStart: Boolean = false) {
         val items = arrayListOf<FilterSummary.Item>()
-        if (appFilters.name.isNotBlank()) items.add(FilterSummary.Item("app", appFilters.name))
+        if (appFilters.name.isNotBlank()) items.add(FilterSummary.Item("app", getString(R.string.filter_summary_app, appFilters.name)))
         if (appFilters.type != AppFiltersType.ALL) items.add(FilterSummary.Item(
-            "category", getString(if (appFilters.type == AppFiltersType.USER) R.string.user_apps else R.string.system_apps)
+            "category", getString(R.string.filter_summary_category,
+                getString(if (appFilters.type == AppFiltersType.USER) R.string.user_apps else R.string.system_apps))
         ))
         filterSummary.submit(items, scrollToStart)
     }

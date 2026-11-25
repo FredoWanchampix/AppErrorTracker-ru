@@ -1238,28 +1238,29 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
         val items = arrayListOf<FilterSummary.Item>()
         val app = conditions.app
         if (app != null || appFilters.name.isNotBlank()) items.add(FilterSummary.Item(
-            "app", app?.name ?: appFilters.name
+            "app", getString(R.string.filter_summary_app, app?.packageName ?: appFilters.name)
         ))
         conditions.versions.forEach { version ->
             items.add(FilterSummary.Item("version:$version", if (version.isUnknown) getString(R.string.history_filter_version_unknown) else version.label))
         }
         if (appFilters.type != AppFiltersType.ALL) items.add(FilterSummary.Item(
-            "category", getString(if (appFilters.type == AppFiltersType.USER) R.string.user_apps else R.string.system_apps)
+            "category", getString(R.string.filter_summary_category,
+                getString(if (appFilters.type == AppFiltersType.USER) R.string.user_apps else R.string.system_apps))
         ))
-        if (conditions.keyword.isNotBlank()) items.add(FilterSummary.Item("keyword", conditions.keyword))
+        if (conditions.keyword.isNotBlank()) items.add(FilterSummary.Item("keyword", getString(R.string.filter_summary_keyword, conditions.keyword)))
         conditions.types.forEach { type ->
             val label = getString(when (type) {
                 ReportFiltersBean.Type.JVM -> R.string.history_filter_jvm
                 ReportFiltersBean.Type.NATIVE -> R.string.history_filter_native
             })
-            items.add(FilterSummary.Item("type:$type", label))
+            items.add(FilterSummary.Item("type:$type", getString(R.string.filter_summary_type, label)))
         }
         conditions.states.forEach { state ->
             val label = getString(when (state) {
                 ReportFiltersBean.State.FOREGROUND -> R.string.history_filter_foreground
                 ReportFiltersBean.State.BACKGROUND -> R.string.history_filter_background
             })
-            items.add(FilterSummary.Item("state:$state", label))
+            items.add(FilterSummary.Item("state:$state", getString(R.string.filter_summary_state, label)))
         }
         if (timeRange.period != ReportTimeRangeBean.Period.ALL) {
             val label = when (timeRange.period) {

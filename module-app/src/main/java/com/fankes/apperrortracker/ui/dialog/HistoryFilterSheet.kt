@@ -221,7 +221,7 @@ class HistoryFilterSheet(
         val utc = TimeZone.getTimeZone("UTC")
         val selectedDate = if (isStart) startDate else endDate
         val picker = MaterialDatePicker.Builder.datePicker()
-            .setTitleText(if (isStart) R.string.history_start_date else R.string.history_end_date)
+            .setTitleText(if (isStart) R.string.history_start_date_title else R.string.history_end_date_title)
             .setSelection(selectedDate?.let { dateInZone(it, local, utc).timeInMillis } ?: MaterialDatePicker.todayInUtcMilliseconds())
             .build()
         datePicker = picker

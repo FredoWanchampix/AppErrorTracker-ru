@@ -254,6 +254,11 @@
     <string name="reset_filters">重置过滤条件</string>
     <string name="history_no_match_hint">你可以调整或重置过滤条件以查看其他记录</string>
     <string name="apps_no_match_hint">你可以调整或重置过滤条件以查看其他应用</string>
+    <string name="filter_summary_app">过滤：%1$s</string>
+    <string name="filter_summary_category">类别：%1$s</string>
+    <string name="filter_summary_keyword">关键词：%1$s</string>
+    <string name="filter_summary_type">类型：%1$s</string>
+    <string name="filter_summary_state">状态：%1$s</string>
     <string name="history_filter_category">应用类别</string>
     <string name="history_filter_keyword">异常关键词</string>
     <string name="history_filter_type">异常类型</string>
@@ -268,6 +273,8 @@
     <string name="history_apply_filters">应用</string>
     <string name="history_start_date">开始日期</string>
     <string name="history_end_date">结束日期</string>
+    <string name="history_start_date_title">开始日期</string>
+    <string name="history_end_date_title">结束日期</string>
     <string name="history_date_order_error">结束日期不能早于开始日期</string>
     <string name="history_keyword_scope_hint">快速过滤异常的信息、类名或抛出位置，不包含完整的错误报告。</string>
     <string name="history_start_date_required">请选择开始日期</string>
