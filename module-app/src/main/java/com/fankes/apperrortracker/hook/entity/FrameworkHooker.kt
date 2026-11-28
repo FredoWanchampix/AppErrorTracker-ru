@@ -112,8 +112,9 @@ object FrameworkHooker : YukiBaseHooker() {
     /**
      * APP 进程异常数据定义类
      * @param proc [ProcessRecordClass] 实例
+     * @param activityManager 系统 ActivityManagerService 实例，用于旧系统的活动锁
      */
-    private class AppErrorProcessData(proc: Any) {
+    private class AppErrorProcessData(proc: Any, activityManager: Any?) {
 
         /**
          * 获取当前包列表数组大小
@@ -241,14 +242,14 @@ object FrameworkHooker : YukiBaseHooker() {
             }?.get()?.asResolver()?.optional(silent = true)?.firstFieldOrNull {
                 name = "mGlobalLock"
                 superclass()
-            }?.get() ?: proc.takeIf { windowController == null }
+            }?.get() ?: activityManager.takeIf { windowController == null }
             val activities = runCatching {
                 val lock = checkNotNull(activityLock) { "Cannot find ActivityTaskManagerService window lock." }
                 synchronized(lock) {
                     (windowController ?: proc).asResolver().optional(silent = true).firstFieldOrNull {
                         name = if (windowController != null) "mActivities" else "activities"
                         superclass()
-                    }?.get<List<*>>()?.filterNotNull().also {
+                    }?.get<List<*>>()?.map { checkNotNull(it) { "Crash process Activity list contains a null entry" } }.also {
                         checkNotNull(it) { "Cannot find crash process Activity list." }
                     }
                 }
@@ -301,16 +302,36 @@ object FrameworkHooker : YukiBaseHooker() {
                 userId != 0 || uid !in 10000 until 100000 -> null
                 isForeground == false -> Display.DEFAULT_DISPLAY
                 isForeground == true -> runCatching {
-                    windowController?.asResolver()?.optional(silent = true)?.firstMethodOrNull {
-                        name = "getTopActivityDisplayArea"
-                        emptyParameters()
-                        superclass()
-                    }?.invoke()?.asResolver()?.optional(silent = true)?.firstMethodOrNull {
-                        name = "getDisplayId"
-                        emptyParameters()
-                        superclass()
-                    }?.invoke<Int>()
-                }.onFailure { YLog.warn("Cannot resolve crash dialog display", it) }.getOrNull()
+                    val lock = checkNotNull(activityLock) { "Cannot find crash Activity lock" }
+                    synchronized(lock) {
+                        val displayAreaMethod = windowController?.asResolver()?.optional(silent = true)?.firstMethodOrNull {
+                            name = "getTopActivityDisplayArea"
+                            emptyParameters()
+                            superclass()
+                        }
+                        val id = if (displayAreaMethod != null) {
+                            val area = checkNotNull(displayAreaMethod.invoke()) { "Crash process has no Activity display area" }
+                            checkNotNull(area.asResolver().firstMethod {
+                                name = "getDisplayId"
+                                emptyParameters()
+                                superclass()
+                            }.invoke<Int>()) { "Crash Activity display area has no display ID" }
+                        } else {
+                            // Android 7–11 没有进程顶层活动屏幕接口，只有所有活动均属于同一已知屏幕时才能确定
+                            val associated = checkNotNull((windowController ?: proc).asResolver().firstField {
+                                name = if (windowController != null) "mActivities" else "activities"
+                                superclass()
+                            }.get<List<*>>()) { "Crash process Activity list is unavailable" }
+                            check(associated.isNotEmpty()) { "Crash process has no associated Activity" }
+                            associated.map { activity ->
+                                activityDisplayId(checkNotNull(activity) { "Crash process Activity list contains a null entry" })
+                            }.distinct().singleOrNull()
+                                ?: error("Crash process Activities belong to different displays")
+                        }
+                        check(id >= 0) { "Crash Activity is not attached to a display: $id" }
+                        id
+                    }
+                }.onFailure { YLog.warn("Cannot resolve crash dialog display for $processName", it) }.getOrNull()
                 else -> null
             }
         }
@@ -344,9 +365,28 @@ object FrameworkHooker : YukiBaseHooker() {
                 emptyParameters()
                 superclass()
             }?.invoke<Boolean>() ?: resolver.firstFieldOrNull {
-                name = "visible"
+                name { it == "mVisibleRequested" || it == "visible" }
                 superclass()
             }?.get<Boolean>()
+        }
+
+        private fun activityDisplayId(activity: Any): Int {
+            val resolver = activity.asResolver()
+            val method = resolver.optional(silent = true).firstMethodOrNull {
+                name = "getDisplayId"
+                emptyParameters()
+                superclass()
+            }
+            val id = if (method != null)
+                checkNotNull(method.invoke<Int>()) { "Crash Activity has no display ID" }
+            else {
+                // Android 7 的 ActivityRecord 还没有 getDisplayId，屏幕保存在任务所属的 ActivityStack
+                val task = checkNotNull(resolver.firstField { name = "task" }.get()) { "Crash Activity has no task" }
+                val stack = checkNotNull(task.asResolver().firstField { name = "stack" }.get()) { "Crash Activity task has no stack" }
+                checkNotNull(stack.asResolver().firstField { name = "mDisplayId" }.get<Int>()) { "Crash Activity stack has no display ID" }
+            }
+            check(id >= 0) { "Crash Activity is not attached to a display: $id" }
+            return id
         }
 
         private fun topActivity(candidates: List<Any>, hasWindowController: Boolean): Any? {
@@ -560,7 +600,8 @@ object FrameworkHooker : YukiBaseHooker() {
                 val context = hostApplication ?: firstFieldOrNull { name = "mContext" }?.of(instance)?.get<Context>() ?: return@before
                 val proc = firstArg().get() ?: return@before YLog.warn("Received but got null ProcessRecord")
                 // controller 可能同步结束 Activity 和清理 pid，必须在调用前保存
-                val snapshot = AppErrorProcessData(proc)
+                val activityManager = firstFieldOrNull { name = "mService" }?.of(instance)?.get()
+                val snapshot = AppErrorProcessData(proc, activityManager)
                 if (snapshot.handleAppErrorReport(context, arg(1).get<ApplicationErrorReport.CrashInfo?>()))
                     crashingProcesses[proc] = snapshot
             }
@@ -1049,7 +1090,13 @@ object FrameworkHooker : YukiBaseHooker() {
         fun showFailure() {
             if (isAllowed()) context.toast(resources.getString(R.string.system_dialog_creation_failed))
         }
-        if (displayId != Display.DEFAULT_DISPLAY || fileName.isBlank()) return showFailure()
+        if (displayId != Display.DEFAULT_DISPLAY || fileName.isBlank()) {
+            YLog.warn(
+                "Cannot create system crash dialog: " +
+                    "package=$packageName, user=$userId, display=$displayId, reportAvailable=${fileName.isNotBlank()}"
+            )
+            return showFailure()
+        }
         val renderer = runCatching {
             val dialog = ErrorDisplayDialog(
                 hostClassLoader = requireNotNull(hostClassLoader),

@@ -125,8 +125,14 @@ abstract class BaseSystemDialog<VB : ViewBinding>(
             name = "getCurrentUser"
             emptyParameters()
         }.invoke<Int>()
-        return currentUser == userId && systemUiContext.getSystemService<PowerManager>()?.isInteractive == true &&
-            systemUiContext.getSystemService<KeyguardManager>()?.isKeyguardLocked != true
+        val reason = when {
+            currentUser != userId -> "user $userId is not the current user $currentUser"
+            systemUiContext.getSystemService<PowerManager>()?.isInteractive != true -> "screen is not interactive"
+            systemUiContext.getSystemService<KeyguardManager>()?.isKeyguardLocked == true -> "keyguard is locked"
+            else -> return true
+        }
+        YLog.warn("Cannot show system dialog: $reason")
+        return false
     }
 
     /** 直接构造子类布局中的自定义控件 */
