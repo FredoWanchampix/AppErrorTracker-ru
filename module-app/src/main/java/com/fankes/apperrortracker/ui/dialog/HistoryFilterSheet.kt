@@ -138,6 +138,12 @@ class HistoryFilterSheet(
                 if (event.action == MotionEvent.ACTION_DOWN) view.requestFocus()
                 false
             }
+            edit.setOnLongClickListener {
+                if (edit == binding.startDateEdit) startDate = null else endDate = null
+                renderDates()
+                updateResetIcon()
+                true
+            }
         }
         binding.startDateEdit.setOnClickListener { showDatePicker(isStart = true) }
         binding.endDateEdit.setOnClickListener { showDatePicker(isStart = false) }
