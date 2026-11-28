@@ -32,6 +32,8 @@ import android.widget.ImageView
 import androidx.core.view.doOnPreDraw
 import androidx.core.view.isVisible
 import androidx.core.view.marginBottom
+import androidx.core.view.marginLeft
+import androidx.core.view.marginRight
 import androidx.core.view.marginTop
 import androidx.core.view.updateLayoutParams
 import androidx.core.view.updateMarginsRelative
@@ -71,6 +73,7 @@ class BottomSheetBuilder<VB : ViewBinding>(val context: Context, bindingClass: C
 
     private companion object {
         const val ANIMATION_DURATION_MS = 250L
+        const val HORIZONTAL_MARGIN_RATIO = 0.04f
     }
 
     private val sheet = object : BottomSheetDialog(context) {
@@ -98,7 +101,10 @@ class BottomSheetBuilder<VB : ViewBinding>(val context: Context, bindingClass: C
     private var lastHeight = -1
 
     private val backCallback = OnBackPressedCallback { if (isCancelable) cancel() }
-    private val heightListener = View.OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> notifyHeightChanged() }
+    private val heightListener = View.OnLayoutChangeListener { bottomSheet, _, _, _, _, _, _, _, _ ->
+        bottomSheet.doOnPreDraw { updateWidth(sheet.behavior.calculateSlideOffset()) }
+        notifyHeightChanged()
+    }
     private val contentListener = View.OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> updatePeekHeight() }
     private val lifecycleObserver = DefaultLifecycleObserver(
         onDestroy = {
@@ -115,6 +121,7 @@ class BottomSheetBuilder<VB : ViewBinding>(val context: Context, bindingClass: C
         }
 
         override fun onSlide(bottomSheet: View, slideOffset: Float) {
+            updateWidth(slideOffset)
             // 首次定位期间面板不可见，不能提前把遮罩更新到停靠位置的亮度
             if (bottomSheet.alpha > 0f && !isClosing)
                 sheet.window?.setDimAmount(dimAmount * (1f + slideOffset).coerceIn(0f, 1f))
@@ -210,6 +217,8 @@ class BottomSheetBuilder<VB : ViewBinding>(val context: Context, bindingClass: C
         }
         sheet.behavior.apply {
             addBottomSheetCallback(dragCallback)
+            // 宽度随窗口比例变化，不受主题的固定最大宽度限制
+            maxWidth = -1
             skipCollapsed = false
             state = BottomSheetBehavior.STATE_COLLAPSED
         }
@@ -219,6 +228,7 @@ class BottomSheetBuilder<VB : ViewBinding>(val context: Context, bindingClass: C
             sheet.onBackPressedDispatcher.addCallback(sheet, backCallback)
             baseBinding.root.parent().let { bottomSheet ->
                 bottomSheet.addOnLayoutChangeListener(heightListener)
+                updateWidth(sheet.behavior.calculateSlideOffset())
                 // 先让 Behavior 按内容计算停靠高度，再恢复满高容器以允许向上展开
                 bottomSheet.updateLayoutParams { height = ViewGroup.LayoutParams.WRAP_CONTENT }
                 bottomSheet.doOnPreDraw {
@@ -303,12 +313,24 @@ class BottomSheetBuilder<VB : ViewBinding>(val context: Context, bindingClass: C
         val scroll = baseBinding.contentScroll
         val content = scroll.firstChild
         val parent = baseBinding.root.parent().parent()
-        // 满高外壳用于展开，停靠高度由内容与滚动区留白决定，并受原生默认高度上限约束
+        // 满高外壳用于展开，停靠高度由内容与滚动区留白决定
+        // 按窗口短边限制停靠高度，避免横屏时原生宽高比公式把内容区压到标题以下
         val contentHeight = scroll.top + scroll.paddingTop + content.measuredHeight + content.marginTop + content.marginBottom + scroll.paddingBottom
 
         @Suppress("PrivateResource")
-        val maxPeekHeight = maxOf(context.resources.getDimensionPixelSize(R.dimen.design_bottom_sheet_peek_height_min), parent.height - parent.width * 9 / 16)
+        val maxPeekHeight = maxOf(context.resources.getDimensionPixelSize(R.dimen.design_bottom_sheet_peek_height_min), parent.height - minOf(parent.width, parent.height) * 9 / 16)
         sheet.behavior.peekHeight = minOf(contentHeight, maxPeekHeight)
+    }
+
+    private fun updateWidth(slideOffset: Float) {
+        if (isClosed || isCloseRequested) return
+        val bottomSheet = baseBinding.root.parent()
+        // 只使用 Behavior 定位完成后的进度，布局中的临时 top=0 不代表已展开
+        // Material 用左右 margin 避让系统栏，比例留白通过实际宽度控制，避免被 Insets 覆盖
+        val parentWidth = bottomSheet.parent().width
+        val margin = (parentWidth * HORIZONTAL_MARGIN_RATIO * (1f - slideOffset.coerceIn(0f, 1f))).toInt()
+        val width = (parentWidth - bottomSheet.marginLeft - bottomSheet.marginRight - margin * 2).coerceAtLeast(0)
+        if (bottomSheet.layoutParams.width != width) bottomSheet.updateLayoutParams { this.width = width }
     }
 
     private fun notifyHeightChanged() {
