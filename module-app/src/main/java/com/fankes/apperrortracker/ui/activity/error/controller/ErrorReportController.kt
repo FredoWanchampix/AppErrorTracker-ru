@@ -219,7 +219,7 @@ class ErrorReportController(
         binding.appVersionText.text = appErrorReport.versionBrand
         binding.errorBackgroundText.isVisible = appErrorReport.isForeground == false
         binding.appUserIdText.isVisible = appErrorReport.userId > 0
-        binding.appUserIdText.text = getString(R.string.user_id, appErrorReport.userId.toString())
+        refreshUserName()
         binding.appCpuAbiText.text = appErrorReport.cpuAbi.ifBlank { getString(R.string.no_cpu_abi) }
         binding.appTargetSdkText.text = getString(R.string.app_target_sdk, appErrorReport.targetSdk.toString())
         binding.appMinSdkText.text = getString(R.string.app_min_sdk, appErrorReport.minSdk.toString())
@@ -242,6 +242,17 @@ class ErrorReportController(
             binding.detailTitleText.text = if (y >= titleScrollThreshold)
                 reportAppName
             else getString(R.string.error_report)
+        }
+    }
+
+    private fun refreshUserName() {
+        val userId = reportApp?.second ?: return
+        binding.appUserIdText.text = FrameworkTool.appUserName(activity, userId)
+        if (userId <= 0) return
+        val requestId = reportVersion
+        FrameworkTool.fetchAppUsers(activity) {
+            if (requestId == reportVersion && !activity.isDestroyed)
+                binding.appUserIdText.text = FrameworkTool.appUserName(activity, userId)
         }
     }
 
@@ -310,6 +321,7 @@ class ErrorReportController(
         binding.errorStackTraceMovableText.textColor = textColor
         binding.errorStackTraceFixedText.textColor = textColor
         updateAppInfoItem()
+        refreshUserName()
         refreshMuteAction()
     }
 

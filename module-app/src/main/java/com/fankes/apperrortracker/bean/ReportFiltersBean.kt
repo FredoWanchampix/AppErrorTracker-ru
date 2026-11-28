@@ -24,14 +24,16 @@ package com.fankes.apperrortracker.bean
 import java.io.Serializable
 
 /**
- * 历史报告的应用、版本、摘要关键词、异常类型和前后台筛选条件
+ * 历史报告的应用、用户、版本、摘要关键词、异常类型和前后台筛选条件
+ * @param userId 限定应用所属用户，null 表示不限定用户
  */
 data class ReportFiltersBean(
     val app: AppInfoBean? = null,
     val versions: Set<Version> = emptySet(),
     val keyword: String = "",
     val types: Set<Type> = emptySet(),
-    val states: Set<State> = emptySet()
+    val states: Set<State> = emptySet(),
+    val userId: Int? = null
 ) : Serializable {
 
     /**

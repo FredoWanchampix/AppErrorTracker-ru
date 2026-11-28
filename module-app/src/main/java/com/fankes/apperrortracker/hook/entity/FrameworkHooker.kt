@@ -91,6 +91,7 @@ import com.highcapable.yukihookapi.hook.log.YLog
 import java.io.ByteArrayOutputStream
 import java.util.Collections
 import java.util.WeakHashMap
+import android.R as Android_R
 
 object FrameworkHooker : YukiBaseHooker() {
 
@@ -777,7 +778,7 @@ object FrameworkHooker : YukiBaseHooker() {
         runCatching {
             val userContext = context.forUser(app.userId)
             val appName = userContext.appNameOf(app.packageName).ifBlank { app.packageName }
-            val titleName = if (app.userId == 0) appName else "$appName (${module.resources.getString(R.string.user_id, app.userId.toString())})"
+            val titleName = context.appNameWithUser(appName, app.userId)
             val content = module.resources.getString(R.string.crash_flood_muted_tip)
             context.notificationManager.cancel("${app.userId}:${app.packageName}", 0)
             context.pushNotify(
@@ -973,6 +974,13 @@ object FrameworkHooker : YukiBaseHooker() {
         })
     }
 
+    private fun Context.appNameWithUser(appName: String, userId: Int): String {
+        if (userId == 0) return appName
+        val userName = queryAppUsers().firstOrNull { it.id == userId }?.name?.takeIf { it.isNotBlank() }
+            ?: getString(Android_R.string.unknownName)
+        return "$appName ($userName)"
+    }
+
     /** 查询应用当前状态 */
     private fun Context.queryAppInfo(packageName: String, userId: Int): AppInfoBean {
         val info = packageManager.getPackageInfoOrNull(packageName)?.applicationInfo
@@ -997,18 +1005,18 @@ object FrameworkHooker : YukiBaseHooker() {
         /** 当前 APP 名称 */
         val appName = appInfo?.let { context.appNameOf(it.packageName).ifBlank { it.packageName } } ?: packageName
 
-        /** 当前 APP 名称 (包含用户 ID) */
-        val appNameWithUserId = if (userId != 0) "$appName (${module.resources.getString(R.string.user_id, userId.toString())})" else appName
+        /** 当前 APP 名称 (包含用户名称) */
+        val appNameWithUser = context.appNameWithUser(appName, userId)
 
         /** 崩溃标题 - 用于对话框 */
         val errorTitle = if (isRepeatingCrash)
-            module.resources.getString(R.string.aerr_repeated_title, appNameWithUserId)
-        else module.resources.getString(R.string.aerr_title, appNameWithUserId)
+            module.resources.getString(R.string.aerr_repeated_title, appNameWithUser)
+        else module.resources.getString(R.string.aerr_title, appNameWithUser)
 
         /** 崩溃标题 (应用名称带引号) - 用于通知和 Toast */
         val errorNotifyTitle = if (isRepeatingCrash)
-            module.resources.getString(R.string.aerr_notify_repeated_title, appNameWithUserId)
-        else module.resources.getString(R.string.aerr_notify_title, appNameWithUserId)
+            module.resources.getString(R.string.aerr_notify_repeated_title, appNameWithUser)
+        else module.resources.getString(R.string.aerr_notify_title, appNameWithUser)
 
         /** 重新打开选项的显示条件 - 对话框与通知保持一致 */
         val isShowReopenButton by lazy {

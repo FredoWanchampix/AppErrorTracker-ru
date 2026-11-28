@@ -257,20 +257,20 @@ object AppErrorRecordData {
         val total = when {
             query.grouped -> dao.countGroups(
                 name, type, fingerprint, start, end,
-                appPackage = conditions.app?.packageName, appUser = conditions.app?.userId ?: -1,
+                appPackage = conditions.app?.packageName, appUser = conditions.userId,
                 versionsActive = conditions.versions.isNotEmpty(), versionUnknown = versionUnknown, versionKeys = versionKeys,
                 keyword = keyword, typeMask = typeMask, stateMask = stateMask
             )
             fingerprint != null -> dao.countGroupMembers(
                 name, type, fingerprint, start, end,
-                appPackage = conditions.app?.packageName, appUser = conditions.app?.userId ?: -1,
+                appPackage = conditions.app?.packageName, appUser = conditions.userId,
                 versionsActive = conditions.versions.isNotEmpty(), versionUnknown = versionUnknown, versionKeys = versionKeys,
                 keyword = keyword, typeMask = typeMask, stateMask = stateMask
             )
             name.isEmpty() && type == -1 && start == null && end == null && !conditions.isFiltering -> allReports
             else -> dao.countMatching(
                 name, type, start, end,
-                appPackage = conditions.app?.packageName, appUser = conditions.app?.userId ?: -1,
+                appPackage = conditions.app?.packageName, appUser = conditions.userId,
                 versionsActive = conditions.versions.isNotEmpty(), versionUnknown = versionUnknown, versionKeys = versionKeys,
                 keyword = keyword, typeMask = typeMask, stateMask = stateMask
             )
@@ -278,7 +278,7 @@ object AppErrorRecordData {
         val anchorReport = if (query.grouped) request.anchorFingerprint?.let {
             dao.findLatestMatching(
                 name, type, it, start, end,
-                appPackage = conditions.app?.packageName, appUser = conditions.app?.userId ?: -1,
+                appPackage = conditions.app?.packageName, appUser = conditions.userId,
                 versionsActive = conditions.versions.isNotEmpty(), versionUnknown = versionUnknown, versionKeys = versionKeys,
                 keyword = keyword, typeMask = typeMask, stateMask = stateMask
             )
@@ -286,14 +286,14 @@ object AppErrorRecordData {
         else request.anchorFile?.let {
             dao.findMatching(
                 name, type, fingerprint, it, start, end,
-                appPackage = conditions.app?.packageName, appUser = conditions.app?.userId ?: -1,
+                appPackage = conditions.app?.packageName, appUser = conditions.userId,
                 versionsActive = conditions.versions.isNotEmpty(), versionUnknown = versionUnknown, versionKeys = versionKeys,
                 keyword = keyword, typeMask = typeMask, stateMask = stateMask
             )
         } ?: request.anchorFingerprint?.takeIf { request.anchorTimestamp == null }?.let {
             dao.findLatestMatching(
                 name, type, it, start, end,
-                appPackage = conditions.app?.packageName, appUser = conditions.app?.userId ?: -1,
+                appPackage = conditions.app?.packageName, appUser = conditions.userId,
                 versionsActive = conditions.versions.isNotEmpty(), versionUnknown = versionUnknown, versionKeys = versionKeys,
                 keyword = keyword, typeMask = typeMask, stateMask = stateMask
             )
@@ -304,19 +304,19 @@ object AppErrorRecordData {
         val anchor = if (total > 0 && anchorTime != null && anchorFile != null) when {
             query.grouped -> dao.findGroupPosition(
                 name, type, fingerprint, anchorTime, anchorFile, start, end,
-                appPackage = conditions.app?.packageName, appUser = conditions.app?.userId ?: -1,
+                appPackage = conditions.app?.packageName, appUser = conditions.userId,
                 versionsActive = conditions.versions.isNotEmpty(), versionUnknown = versionUnknown, versionKeys = versionKeys,
                 keyword = keyword, typeMask = typeMask, stateMask = stateMask
             )
             fingerprint != null -> dao.findGroupMemberPosition(
                 name, type, fingerprint, anchorTime, anchorFile, start, end,
-                appPackage = conditions.app?.packageName, appUser = conditions.app?.userId ?: -1,
+                appPackage = conditions.app?.packageName, appUser = conditions.userId,
                 versionsActive = conditions.versions.isNotEmpty(), versionUnknown = versionUnknown, versionKeys = versionKeys,
                 keyword = keyword, typeMask = typeMask, stateMask = stateMask
             )
             else -> dao.findReportPosition(
                 name, type, anchorTime, anchorFile, start, end,
-                appPackage = conditions.app?.packageName, appUser = conditions.app?.userId ?: -1,
+                appPackage = conditions.app?.packageName, appUser = conditions.userId,
                 versionsActive = conditions.versions.isNotEmpty(), versionUnknown = versionUnknown, versionKeys = versionKeys,
                 keyword = keyword, typeMask = typeMask, stateMask = stateMask
             )
@@ -329,7 +329,7 @@ object AppErrorRecordData {
         }
         val rows = if (query.grouped) dao.readGroupPage(
             name, type, fingerprint, limit, offset, start, end,
-            appPackage = conditions.app?.packageName, appUser = conditions.app?.userId ?: -1,
+            appPackage = conditions.app?.packageName, appUser = conditions.userId,
             versionsActive = conditions.versions.isNotEmpty(), versionUnknown = versionUnknown, versionKeys = versionKeys,
             keyword = keyword, typeMask = typeMask, stateMask = stateMask
         ).mapTo(arrayListOf()) {
@@ -343,13 +343,13 @@ object AppErrorRecordData {
         } else {
             val reports = if (fingerprint != null) dao.readGroupMemberPage(
                 name, type, fingerprint, limit, offset, start, end,
-                appPackage = conditions.app?.packageName, appUser = conditions.app?.userId ?: -1,
+                appPackage = conditions.app?.packageName, appUser = conditions.userId,
                 versionsActive = conditions.versions.isNotEmpty(), versionUnknown = versionUnknown, versionKeys = versionKeys,
                 keyword = keyword, typeMask = typeMask, stateMask = stateMask
             )
             else dao.readReportPage(
                 name, type, limit, offset, start, end,
-                appPackage = conditions.app?.packageName, appUser = conditions.app?.userId ?: -1,
+                appPackage = conditions.app?.packageName, appUser = conditions.userId,
                 versionsActive = conditions.versions.isNotEmpty(), versionUnknown = versionUnknown, versionKeys = versionKeys,
                 keyword = keyword, typeMask = typeMask, stateMask = stateMask
             )
@@ -374,7 +374,11 @@ object AppErrorRecordData {
         return ReportHistoryBean.AppCandidatesPage(apps, hasMore = keys.size > size)
     }
 
-    /** 读取指定应用和用户的完整历史版本候选，不叠加其他条件 */
+    /** 读取指定包名在完整历史中涉及的用户对应的应用 */
+    fun readReportAppUsers(request: ReportHistoryBean.AppUsersRequest, appInfo: (String, Int) -> AppInfoBean) =
+        dao.readAppUsers(request.packageName).map { appInfo(request.packageName, it) }
+
+    /** 读取指定应用及可选用户的完整历史版本候选，不叠加其他条件 */
     fun readReportVersions(request: ReportHistoryBean.VersionsRequest) =
         ReportHistoryBean.VersionsPage(ArrayList(dao.readVersions(request.packageName, request.userId)))
 
@@ -394,7 +398,7 @@ object AppErrorRecordData {
         val keys = dao.readSelectionKeys(
             name, type, query.fingerprint, query.grouped, ReportHistoryBean.SELECTION_PAGE_SIZE + 1, request.after,
             query.timeRange.start, query.timeRange.end,
-            appPackage = conditions.app?.packageName, appUser = conditions.app?.userId ?: -1,
+            appPackage = conditions.app?.packageName, appUser = conditions.userId,
             versionsActive = conditions.versions.isNotEmpty(), versionUnknown = versionUnknown, versionKeys = versionKeys,
             keyword = keyword, typeMask = typeMask, stateMask = stateMask
         )

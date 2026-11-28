@@ -27,7 +27,6 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import androidx.core.widget.doAfterTextChanged
-import com.fankes.apperrortracker.R
 import com.fankes.apperrortracker.bean.AppInfoBean
 import com.fankes.apperrortracker.bean.ReportHistoryBean
 import com.fankes.apperrortracker.bean.ReportStorageResult
@@ -35,6 +34,7 @@ import com.fankes.apperrortracker.bean.enum.AppFiltersType
 import com.fankes.apperrortracker.databinding.AdapterAppCandidateBinding
 import com.fankes.apperrortracker.ui.window.AppCandidatePopup
 import com.fankes.apperrortracker.utils.tool.AppIconLoader
+import com.fankes.apperrortracker.utils.tool.FrameworkTool
 import com.highcapable.betterandroid.ui.component.adapter.viewholder.delegate.base.ViewHolderDelegate
 import com.highcapable.betterandroid.ui.extension.component.requireLifecycleOwner
 import com.highcapable.betterandroid.ui.extension.component.runDelayed
@@ -47,6 +47,7 @@ import kotlinx.coroutines.Job
  * @param anchor 输入框外层，用于定位候选窗口
  * @param loadCandidates 读取一页候选或解析完整包名
  * @param onAppChanged 已匹配的应用变化时回调，普通文本对应 null
+ * @param onCandidateSelected 从候选列表明确选中应用时回调，不包含恢复或自动匹配
  */
 class AppCandidateInput(
     private val context: Context,
@@ -61,7 +62,8 @@ class AppCandidateInput(
     ) -> Unit,
     private val onFailure: (ReportStorageResult.Status) -> Unit,
     onSubmit: () -> Unit,
-    private val onAppChanged: (AppInfoBean?) -> Unit = {}
+    private val onAppChanged: (AppInfoBean?) -> Unit = {},
+    private val onCandidateSelected: (AppInfoBean) -> Unit = {}
 ) {
 
     private companion object {
@@ -94,7 +96,7 @@ class AppCandidateInput(
             row.appNameText.text = app.name
             row.packageNameText.text = app.packageName
             row.root.contentDescription = if (app.userId > 0)
-                "${app.name}, ${app.packageName}, ${context.getString(R.string.user_id, app.userId.toString())}"
+                "${app.name}, ${app.packageName}, ${FrameworkTool.appUserName(context, app.userId)}"
             else "${app.name}, ${app.packageName}"
             iconLoader.load(row.appIcon, app.packageName, app.userId)
         },
@@ -272,5 +274,6 @@ class AppCandidateInput(
         input.setSelection(app.packageName.length)
         isFillingCandidate = false
         showMatchedApp(app)
+        onCandidateSelected(app)
     }
 }

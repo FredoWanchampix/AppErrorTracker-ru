@@ -101,8 +101,15 @@ data class ReportHistoryBean(
         val exactMatch: AppInfoBean? = null
     ) : Serializable
 
-    /** 按明确的包名和用户读取完整历史中的版本候选 */
-    data class VersionsRequest(val packageName: String, val userId: Int) : Serializable
+    /**
+     * 按完整包名读取历史中存在的用户对应的应用
+     */
+    data class AppUsersRequest(val packageName: String) : Serializable
+
+    /**
+     * 按明确包名读取完整历史中的版本候选，userId 为 null 时不限定用户
+     */
+    data class VersionsRequest(val packageName: String, val userId: Int? = null) : Serializable
 
     /** 完整历史中去重后的版本候选，不受其他筛选条件影响 */
     data class VersionsPage(val versions: ArrayList<ReportFiltersBean.Version>) : Serializable

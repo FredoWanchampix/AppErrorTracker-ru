@@ -56,7 +56,8 @@ interface ReportIndexDao {
             $APP_FILTER
               AND (:start IS NULL OR r.${ReportIndexSchema.TIMESTAMP} >= :start)
               AND (:end IS NULL OR r.${ReportIndexSchema.TIMESTAMP} < :end)
-              AND (:appPackage IS NULL OR (r.${ReportIndexSchema.PACKAGE_NAME} = :appPackage AND r.${ReportIndexSchema.USER_ID} = :appUser))
+              AND (:appPackage IS NULL OR (r.${ReportIndexSchema.PACKAGE_NAME} = :appPackage
+                AND (:appUser IS NULL OR r.${ReportIndexSchema.USER_ID} = :appUser)))
               AND (NOT :versionsActive
                 OR (:versionUnknown AND $UNKNOWN_VERSION)
                 OR (NOT $UNKNOWN_VERSION AND r.${ReportIndexSchema.VERSION_NAME} || ':' || r.${ReportIndexSchema.VERSION_CODE} IN (:versionKeys)))
@@ -228,16 +229,23 @@ interface ReportIndexDao {
     """)
     fun readAppCandidates(name: String, type: Int, pkg: String, user: Int, limit: Int): List<AppKey>
 
-    /** 仅按包名和用户读取完整历史版本，未知版本合并为一个候选 */
+    /** 读取指定包名在完整历史中涉及的用户，不叠加其他筛选条件 */
+    @Query("""
+        SELECT DISTINCT ${ReportIndexSchema.USER_ID} FROM ${ReportIndexSchema.REPORTS_TABLE}
+        WHERE ${ReportIndexSchema.PACKAGE_NAME} = :pkg ORDER BY ${ReportIndexSchema.USER_ID}
+    """)
+    fun readAppUsers(pkg: String): List<Int>
+
+    /** 按包名和可选用户读取完整历史版本，未知版本合并为一个候选 */
     @Query("""
         SELECT DISTINCT
             CASE WHEN $UNKNOWN_VERSION THEN '' ELSE r.${ReportIndexSchema.VERSION_NAME} END AS name,
             CASE WHEN $UNKNOWN_VERSION THEN -1 ELSE r.${ReportIndexSchema.VERSION_CODE} END AS code
         FROM ${ReportIndexSchema.REPORTS_TABLE} r
-        WHERE r.${ReportIndexSchema.PACKAGE_NAME} = :pkg AND r.${ReportIndexSchema.USER_ID} = :user
+        WHERE r.${ReportIndexSchema.PACKAGE_NAME} = :pkg AND (:user IS NULL OR r.${ReportIndexSchema.USER_ID} = :user)
         ORDER BY code DESC, name
     """)
-    fun readVersions(pkg: String, user: Int): List<ReportFiltersBean.Version>
+    fun readVersions(pkg: String, user: Int?): List<ReportFiltersBean.Version>
 
     /** 清理不再使用的应用元数据 */
     @Query("DELETE FROM ${ReportIndexSchema.APP_METADATA_TABLE}")
@@ -251,7 +259,7 @@ interface ReportIndexDao {
     @Query("SELECT COUNT(*) $REPORTS_WITH_APP_METADATA WHERE $HISTORY_FILTER")
     fun countMatching(
         name: String, type: Int, start: Long? = null, end: Long? = null,
-        appPackage: String? = null, appUser: Int = -1,
+        appPackage: String? = null, appUser: Int? = null,
         versionsActive: Boolean = false, versionUnknown: Boolean = false, versionKeys: List<String> = emptyList(),
         keyword: String = "", typeMask: Int = 0, stateMask: Int = 0
     ): Int
@@ -260,7 +268,7 @@ interface ReportIndexDao {
     @Query("SELECT r.* $REPORTS_WITH_APP_METADATA WHERE $HISTORY_FILTER ORDER BY $NEWEST_MATCHING_REPORT_FIRST LIMIT :limit OFFSET :offset")
     fun readReportPage(
         name: String, type: Int, limit: Int, offset: Int, start: Long? = null, end: Long? = null,
-        appPackage: String? = null, appUser: Int = -1,
+        appPackage: String? = null, appUser: Int? = null,
         versionsActive: Boolean = false, versionUnknown: Boolean = false, versionKeys: List<String> = emptyList(),
         keyword: String = "", typeMask: Int = 0, stateMask: Int = 0
     ): List<ReportIndexRow>
@@ -269,7 +277,7 @@ interface ReportIndexDao {
     @Query("SELECT COUNT(*) $MATCHING_GROUP_MEMBERS")
     fun countGroupMembers(
         name: String, type: Int, fingerprint: String, start: Long? = null, end: Long? = null,
-        appPackage: String? = null, appUser: Int = -1,
+        appPackage: String? = null, appUser: Int? = null,
         versionsActive: Boolean = false, versionUnknown: Boolean = false, versionKeys: List<String> = emptyList(),
         keyword: String = "", typeMask: Int = 0, stateMask: Int = 0
     ): Int
@@ -278,7 +286,7 @@ interface ReportIndexDao {
     @Query("SELECT r.* $MATCHING_GROUP_MEMBERS ORDER BY $NEWEST_MATCHING_REPORT_FIRST LIMIT :limit OFFSET :offset")
     fun readGroupMemberPage(
         name: String, type: Int, fingerprint: String, limit: Int, offset: Int, start: Long? = null, end: Long? = null,
-        appPackage: String? = null, appUser: Int = -1,
+        appPackage: String? = null, appUser: Int? = null,
         versionsActive: Boolean = false, versionUnknown: Boolean = false, versionKeys: List<String> = emptyList(),
         keyword: String = "", typeMask: Int = 0, stateMask: Int = 0
     ): List<ReportIndexRow>
@@ -287,7 +295,7 @@ interface ReportIndexDao {
     @Query("SELECT r.* $MATCHING_REPORTS AND r.${ReportIndexSchema.FILE_NAME} = :fileName LIMIT 1")
     fun findMatching(
         name: String, type: Int, fingerprint: String?, fileName: String, start: Long? = null, end: Long? = null,
-        appPackage: String? = null, appUser: Int = -1,
+        appPackage: String? = null, appUser: Int? = null,
         versionsActive: Boolean = false, versionUnknown: Boolean = false, versionKeys: List<String> = emptyList(),
         keyword: String = "", typeMask: Int = 0, stateMask: Int = 0
     ): ReportIndexRow?
@@ -296,7 +304,7 @@ interface ReportIndexDao {
     @Query("SELECT r.* $MATCHING_REPORTS ORDER BY $NEWEST_MATCHING_REPORT_FIRST LIMIT 1")
     fun findLatestMatching(
         name: String, type: Int, fingerprint: String, start: Long? = null, end: Long? = null,
-        appPackage: String? = null, appUser: Int = -1,
+        appPackage: String? = null, appUser: Int? = null,
         versionsActive: Boolean = false, versionUnknown: Boolean = false, versionKeys: List<String> = emptyList(),
         keyword: String = "", typeMask: Int = 0, stateMask: Int = 0
     ): ReportIndexRow?
@@ -305,7 +313,7 @@ interface ReportIndexDao {
     @Query("SELECT COUNT(*) $REPORTS_WITH_APP_METADATA WHERE $HISTORY_FILTER AND $REPORTS_BEFORE_ANCHOR")
     fun findReportPosition(
         name: String, type: Int, time: Long, file: String, start: Long? = null, end: Long? = null,
-        appPackage: String? = null, appUser: Int = -1,
+        appPackage: String? = null, appUser: Int? = null,
         versionsActive: Boolean = false, versionUnknown: Boolean = false, versionKeys: List<String> = emptyList(),
         keyword: String = "", typeMask: Int = 0, stateMask: Int = 0
     ): Int
@@ -314,7 +322,7 @@ interface ReportIndexDao {
     @Query("SELECT COUNT(*) $MATCHING_GROUP_MEMBERS AND $REPORTS_BEFORE_ANCHOR")
     fun findGroupMemberPosition(
         name: String, type: Int, fingerprint: String, time: Long, file: String, start: Long? = null, end: Long? = null,
-        appPackage: String? = null, appUser: Int = -1,
+        appPackage: String? = null, appUser: Int? = null,
         versionsActive: Boolean = false, versionUnknown: Boolean = false, versionKeys: List<String> = emptyList(),
         keyword: String = "", typeMask: Int = 0, stateMask: Int = 0
     ): Int
@@ -323,7 +331,7 @@ interface ReportIndexDao {
     @Query("SELECT COUNT(DISTINCT r.${ReportIndexSchema.FINGERPRINT}) $MATCHING_REPORTS")
     fun countGroups(
         name: String, type: Int, fingerprint: String?, start: Long? = null, end: Long? = null,
-        appPackage: String? = null, appUser: Int = -1,
+        appPackage: String? = null, appUser: Int? = null,
         versionsActive: Boolean = false, versionUnknown: Boolean = false, versionKeys: List<String> = emptyList(),
         keyword: String = "", typeMask: Int = 0, stateMask: Int = 0
     ): Int
@@ -366,7 +374,7 @@ interface ReportIndexDao {
     """)
     fun readGroupPage(
         name: String, type: Int, fingerprint: String?, limit: Int, offset: Int, start: Long? = null, end: Long? = null,
-        appPackage: String? = null, appUser: Int = -1,
+        appPackage: String? = null, appUser: Int? = null,
         versionsActive: Boolean = false, versionUnknown: Boolean = false, versionKeys: List<String> = emptyList(),
         keyword: String = "", typeMask: Int = 0, stateMask: Int = 0
     ): List<Group>
@@ -380,7 +388,7 @@ interface ReportIndexDao {
     """)
     fun findGroupPosition(
         name: String, type: Int, fingerprint: String?, time: Long, file: String, start: Long? = null, end: Long? = null,
-        appPackage: String? = null, appUser: Int = -1,
+        appPackage: String? = null, appUser: Int? = null,
         versionsActive: Boolean = false, versionUnknown: Boolean = false, versionKeys: List<String> = emptyList(),
         keyword: String = "", typeMask: Int = 0, stateMask: Int = 0
     ): Int
@@ -401,7 +409,7 @@ interface ReportIndexDao {
         after: String,
         start: Long? = null,
         end: Long? = null,
-        appPackage: String? = null, appUser: Int = -1,
+        appPackage: String? = null, appUser: Int? = null,
         versionsActive: Boolean = false, versionUnknown: Boolean = false, versionKeys: List<String> = emptyList(),
         keyword: String = "", typeMask: Int = 0, stateMask: Int = 0
     ): List<ReportHistoryBean.Key>

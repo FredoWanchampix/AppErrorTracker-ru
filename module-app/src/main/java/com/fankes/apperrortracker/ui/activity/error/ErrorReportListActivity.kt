@@ -79,6 +79,7 @@ import com.highcapable.betterandroid.ui.component.adapter.RecyclerAdapterBuilder
 import com.highcapable.betterandroid.ui.component.adapter.factory.bindAdapter
 import com.highcapable.betterandroid.ui.component.adapter.recycler.cosmetic.RecyclerCosmetic
 import com.highcapable.betterandroid.ui.component.adapter.recycler.factory.DiffUtilCallback
+import com.highcapable.betterandroid.ui.component.adapter.recycler.factory.notifyAllItemsChanged
 import com.highcapable.betterandroid.ui.component.adapter.recycler.factory.smoothScrollToFirstPosition
 import com.highcapable.betterandroid.ui.component.adapter.recycler.layoutmanager.LinearLayoutManager
 import com.highcapable.betterandroid.ui.extension.component.OnBackPressedCallback
@@ -496,6 +497,14 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
     override fun onResume() {
         super.onResume()
         reportController?.onResume()
+        FrameworkTool.fetchAppUsers(this) {
+            if (it == null || isDestroyed) return@fetchAppUsers
+            if (displayedItems.isNotEmpty()) reportAdapter.wrapper.notifyItemRangeChanged(0, displayedItems.size)
+            issuePage?.binding?.history?.listView?.adapter?.let { adapter ->
+                if (adapter.itemCount > 0) adapter.notifyAllItemsChanged()
+            }
+            updateFilterSummary()
+        }
     }
 
     override fun onDestroy() {
@@ -518,7 +527,7 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
         header.appNameText.text = item.rowTitle
         header.errorBackgroundText.isVisible = !item.isIssue && bean.isForeground == false
         header.appUserIdText.isVisible = bean.userId > 0
-        header.appUserIdText.text = getString(R.string.user_id, bean.userId.toString())
+        header.appUserIdText.text = FrameworkTool.appUserName(this, bean.userId)
         header.errorsTimeText.text = item.timeText
         header.errorTypeIcon.isVisible = showErrorType
         header.errorTypeText.isVisible = showErrorType
@@ -752,11 +761,22 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
         val app = pendingReportAppFilter
         pendingReportAppFilter = null
         if (app != null) {
-            val sameApp = conditions.app?.let { it.packageName == app.packageName && it.userId == app.userId } == true
-            applyHistoryFilters(historyQuery.copy(
-                filters = appFilters.copy(name = ""),
-                conditions = conditions.copy(app = app, versions = if (sameApp) conditions.versions else emptySet())
-            ))
+            val query = historyQuery
+            FrameworkTool.fetchReportAppUsers(this, ReportHistoryBean.AppUsersRequest(app.packageName)) { result ->
+                if (isDestroyed || historyQuery != query || openedReportFile != null) return@fetchReportAppUsers
+                val users = result.value
+                if (users == null) {
+                    showStorageFailure(result.status)
+                    if (issuePage == null) resumeHistoryRefresh()
+                    return@fetchReportAppUsers
+                }
+                val userId = app.userId.takeIf { users.size > 1 }
+                val sameApp = conditions.app?.packageName == app.packageName && conditions.userId == userId
+                applyHistoryFilters(query.copy(
+                    filters = appFilters.copy(name = ""),
+                    conditions = conditions.copy(app = app, userId = userId, versions = if (sameApp) conditions.versions else emptySet())
+                ))
+            }
         } else if (issuePage == null) resumeHistoryRefresh()
     }
 
@@ -1246,6 +1266,9 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
         if (app != null || appFilters.name.isNotBlank()) items.add(FilterSummary.Item(
             "app", getString(R.string.filter_summary_app, app?.packageName ?: appFilters.name)
         ))
+        if (app != null) conditions.userId?.let { userId ->
+            items.add(FilterSummary.Item("user", FrameworkTool.appUserName(this, userId)))
+        }
         conditions.versions.forEach { version ->
             items.add(FilterSummary.Item("version:$version", if (version.isUnknown) getString(R.string.history_filter_version_unknown) else version.label))
         }

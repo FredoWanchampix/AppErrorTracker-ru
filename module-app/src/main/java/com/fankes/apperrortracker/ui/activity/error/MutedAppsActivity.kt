@@ -60,8 +60,14 @@ class MutedAppsActivity : BaseActivity<ActivityMutedAppsBinding>() {
         }
     }
 
-    /** 保存忽略配置和 APP 名称快照，供差分比较 */
-    private data class MutedAppItem(val app: MutedAppBean, val name: String)
+    /**
+     * 保存忽略配置和 APP 名称快照，供差分比较
+     */
+    private data class MutedAppItem(
+        val app: MutedAppBean,
+        val name: String,
+        val userName: String
+    )
 
     /** 宿主返回的 APP 信息快照 */
     private val appInfos = HashMap<Pair<String, Int>, AppInfoBean>()
@@ -119,7 +125,7 @@ class MutedAppsActivity : BaseActivity<ActivityMutedAppsBinding>() {
                 iconLoader.load(binding.appIcon, bean.packageName, bean.userId)
                 binding.appNameText.text = item.name
                 binding.appUserIdText.isVisible = bean.userId > 0
-                binding.appUserIdText.text = getString(R.string.user_id, bean.userId.toString())
+                binding.appUserIdText.text = item.userName
                 binding.muteTypeText.text = when (bean.type) {
                     MutedAppBean.MuteType.UNTIL_UNLOCKS -> getString(R.string.mute_if_unlock)
                     MutedAppBean.MuteType.UNTIL_REBOOTS -> getString(R.string.mute_if_restart)
@@ -131,7 +137,7 @@ class MutedAppsActivity : BaseActivity<ActivityMutedAppsBinding>() {
             onChanged = { scrollToTop ->
                 submitList(listData.map { bean ->
                     val name = appInfos[bean.packageName to bean.userId]?.name?.ifBlank { bean.packageName } ?: bean.packageName
-                    MutedAppItem(bean, name)
+                    MutedAppItem(bean, name, FrameworkTool.appUserName(this@MutedAppsActivity, bean.userId))
                 }) {
                     if (scrollToTop && isDestroyed.not()) binding.listView.smoothScrollToFirstPosition()
                 }
@@ -155,6 +161,9 @@ class MutedAppsActivity : BaseActivity<ActivityMutedAppsBinding>() {
         super.onResume()
         // 执行更新
         refreshData()
+        FrameworkTool.fetchAppUsers(this) {
+            if (it != null && !isDestroyed) onChanged?.invoke(false)
+        }
     }
 
     /** 更新列表数据，可在提交后平滑回顶 */

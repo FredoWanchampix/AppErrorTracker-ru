@@ -63,6 +63,7 @@ import java.util.zip.GZIPOutputStream
 import kotlin.concurrent.thread
 import kotlin.coroutines.resume
 import kotlin.time.Duration.Companion.milliseconds
+import android.R as Android_R
 
 /**
  * 系统框架控制工具
@@ -325,6 +326,7 @@ object FrameworkTool {
                 listOf(it.copy(rows = arrayListOf())) + it.rows
             }
             is ReportHistoryBean.AppCandidatesRequest -> listOf(AppErrorRecordData.readAppCandidates(payload, appInfo))
+            is ReportHistoryBean.AppUsersRequest -> AppErrorRecordData.readReportAppUsers(payload, appInfo)
             is ReportHistoryBean.VersionsRequest -> AppErrorRecordData.readReportVersions(payload).versions
             is ReportHistoryBean.ScopeRequest -> AppErrorRecordData.readSelectionScope(payload, appInfo)?.let {
                 listOf(ReportHistoryBean.ScopeHeader(it.revision, it.nextKey), encodeScope(it.keys))
@@ -351,6 +353,7 @@ object FrameworkTool {
     private val appIconCallbacks = mutableMapOf<String, (ByteArray?) -> Unit>()
     private val historyCallbacks = mutableMapOf<String, (ArrayList<Any>) -> Unit>()
     private val requestLocks = mutableMapOf<String, Mutex>()
+    private var appUserNames = emptyMap<Int, String?>()
 
     private val reportsVersion = MutableStateFlow(0L)
     private val mutedAppsVersion = MutableStateFlow(0L)
@@ -442,7 +445,12 @@ object FrameworkTool {
         callback: (ReportStorageResult<ReportHistoryBean.AppCandidatesPage>) -> Unit) =
         requestHistory(context, request, { it.single() as ReportHistoryBean.AppCandidatesPage }, callback)
 
-    /** 获取明确包名和用户的完整历史版本候选，不受其他筛选条件影响 */
+    /** 获取指定包名在完整历史中涉及的用户对应的应用 */
+    fun fetchReportAppUsers(context: Context, request: ReportHistoryBean.AppUsersRequest,
+        callback: (ReportStorageResult<List<AppInfoBean>>) -> Unit) =
+        requestHistory(context, request, { it.filterIsInstance<AppInfoBean>() }, callback)
+
+    /** 获取明确包名及可选用户的完整历史版本候选，不受其他筛选条件影响 */
     fun fetchReportVersions(context: Context, request: ReportHistoryBean.VersionsRequest,
         callback: (ReportStorageResult<ReportHistoryBean.VersionsPage>) -> Unit) =
         requestHistory(context, request, { ReportHistoryBean.VersionsPage(ArrayList(it.filterIsInstance<ReportFiltersBean.Version>())) }, callback)
@@ -548,12 +556,19 @@ object FrameworkTool {
      * @param result 回调数据，失败时为空
      */
     fun fetchAppUsers(context: Context, result: (ArrayList<AppUserBean>?) -> Unit) =
-        request(context, CALL_APP_USERS_RESULT.key, result) { receive ->
+        request(context, CALL_APP_USERS_RESULT.key, { users ->
+            if (users != null) appUserNames = users.associate { it.id to it.name }
+            result(users)
+        }) { receive ->
             context.systemDataChannel().with {
                 wait(CALL_APP_USERS_RESULT, result = receive)
                 put(CALL_APP_USERS_GET)
             }
         }
+
+    /** 获取最近一次系统查询中的用户名称，名称缺失或用户已删除时显示本地化的未知名称 */
+    fun appUserName(context: Context, userId: Int) =
+        appUserNames[userId]?.takeIf { it.isNotBlank() } ?: context.getString(Android_R.string.unknownName)
 
     /**
      * 从系统框架查询当前应用信息，按批发送且不包含图标

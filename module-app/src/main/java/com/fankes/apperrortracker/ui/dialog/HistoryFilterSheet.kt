@@ -51,7 +51,7 @@ import java.util.Date
 import java.util.TimeZone
 
 /**
- * 七维异常历史筛选面板，仅在确认时提交草稿
+ * 异常历史筛选面板，仅在确认时提交草稿
  * @param context 当前实例
  * @param initialQuery 当前历史查询条件
  * @param onConfirm 提交新的历史查询条件
@@ -70,6 +70,7 @@ class HistoryFilterSheet(
     private lateinit var appCandidateInput: AppCandidateInput
 
     private var selectedApp = initialQuery.conditions.app?.copy()
+    private var selectedUserId = initialQuery.conditions.userId
     private val selectedVersions = initialQuery.conditions.versions.filterNot { it.isUnknown }.toMutableSet()
     private var category = initialQuery.filters.type
     private var period = initialQuery.timeRange.period
@@ -78,6 +79,10 @@ class HistoryFilterSheet(
         ?.let { dateInZone(it - 1, TimeZone.getDefault(), TimeZone.getDefault()).timeInMillis }
         .takeIf { period == ReportTimeRangeBean.Period.CUSTOM }
     private var versionsGeneration = 0
+    private var usersGeneration = 0
+    private var appUsers: List<AppInfoBean>? = null
+    private var pendingCandidateUserId: Int? = null
+    private val hasMultipleUsers get() = (appUsers?.size ?: 0) > 1
     private var isRendering = false
     private var isClosed = false
     private var dateValidationRequested = false
@@ -102,7 +107,7 @@ class HistoryFilterSheet(
                 R.id.category_system -> AppFiltersType.SYSTEM
                 else -> AppFiltersType.ALL
             }
-            // 类别与明确应用按条件组合，不用同包名的其他用户替换已选应用
+            // 类别与明确应用按条件组合，不替换已选应用
             if (selectedApp == null) appCandidateInput.refreshCategory(allowEmpty = true)
             updateResetIcon()
         }
@@ -127,7 +132,11 @@ class HistoryFilterSheet(
             loadCandidates = { request, callback -> FrameworkTool.fetchReportAppCandidates(context, request, callback) },
             onFailure = onCandidateFailure,
             onSubmit = ::confirmFilters,
-            onAppChanged = ::selectApp
+            onAppChanged = ::selectApp,
+            onCandidateSelected = { app ->
+                if (appUsers == null) pendingCandidateUserId = app.userId
+                else selectUser(app.userId)
+            }
         )
         listOf(binding.startDateEdit, binding.endDateEdit).forEach { edit ->
             edit.keyListener = null
@@ -148,24 +157,81 @@ class HistoryFilterSheet(
         binding.startDateEdit.setOnClickListener { showDatePicker(isStart = true) }
         binding.endDateEdit.setOnClickListener { showDatePicker(isStart = false) }
         appCandidateInput.restore(selectedApp)
+        loadUsers()
         loadVersions()
+        FrameworkTool.fetchAppUsers(context) {
+            if (!isClosed && !sheet.isCloseRequested) renderUsers()
+        }
     }
 
     private fun selectApp(app: AppInfoBean?) {
-        val sameApp = selectedApp?.packageName == app?.packageName && selectedApp?.userId == app?.userId
+        val samePackage = selectedApp?.packageName == app?.packageName
         selectedApp = app?.copy()
-        if (sameApp) return
+        if (samePackage) return
+        selectedUserId = null
+        pendingCandidateUserId = null
+        loadUsers()
         selectedVersions.clear()
         loadVersions()
         updateResetIcon()
+    }
+
+    private fun loadUsers() {
+        val generation = ++usersGeneration
+        appUsers = null
+        renderUsers()
+        val app = selectedApp ?: return
+        FrameworkTool.fetchReportAppUsers(context, ReportHistoryBean.AppUsersRequest(app.packageName)) { result ->
+            if (isClosed || sheet.isCloseRequested || generation != usersGeneration) return@fetchReportAppUsers
+            val users = result.value
+            if (users == null) onCandidateFailure(result.status)
+            else {
+                appUsers = users
+                val userId = (pendingCandidateUserId ?: selectedUserId).takeIf { hasMultipleUsers }
+                val changed = selectedUserId != userId
+                selectUser(userId)
+                if (!changed) loadVersions()
+                pendingCandidateUserId = null
+            }
+        }
+    }
+
+    private fun selectUser(userId: Int?) {
+        val user = userId.takeIf { hasMultipleUsers }
+        val changed = selectedUserId != user
+        selectedUserId = user
+        renderUsers()
+        if (changed) {
+            selectedVersions.clear()
+            loadVersions()
+            updateResetIcon()
+        }
+    }
+
+    private fun renderUsers() {
+        binding.userGroup.apply {
+            removeAllViews()
+            isVisible = selectedApp != null && hasMultipleUsers
+            if (!isVisible) return
+            appUsers.orEmpty().forEach { app ->
+                val chip = AdapterHistoryFilterOptionBinding.inflate(context.layoutInflater, this, false).root
+                chip.id = View.generateViewId()
+                chip.text = FrameworkTool.appUserName(context, app.userId)
+                chip.isChecked = selectedUserId == app.userId
+                chip.setOnClickListener {
+                    selectUser(app.userId.takeIf { chip.isChecked })
+                }
+                addView(chip)
+            }
+        }
     }
 
     private fun loadVersions() {
         val generation = ++versionsGeneration
         val app = selectedApp
         renderVersions()
-        if (app == null) return
-        FrameworkTool.fetchReportVersions(context, ReportHistoryBean.VersionsRequest(app.packageName, app.userId)) { result ->
+        if (app == null || appUsers == null) return
+        FrameworkTool.fetchReportVersions(context, ReportHistoryBean.VersionsRequest(app.packageName, selectedUserId.takeIf { hasMultipleUsers })) { result ->
             if (isClosed || sheet.isCloseRequested || generation != versionsGeneration) return@fetchReportVersions
             val page = result.value
             if (page == null) onCandidateFailure(result.status)
@@ -267,6 +333,7 @@ class HistoryFilterSheet(
 
     private fun draftConditions() = ReportFiltersBean(
         app = selectedApp?.copy(),
+        userId = selectedUserId.takeIf { hasMultipleUsers },
         versions = selectedVersions.toSet(),
         keyword = binding.keywordEdit.textToString().trim(),
         types = buildSet {
@@ -288,6 +355,8 @@ class HistoryFilterSheet(
     private fun resetDraft() {
         isRendering = true
         selectedApp = null
+        selectedUserId = null
+        pendingCandidateUserId = null
         selectedVersions.clear()
         category = AppFiltersType.ALL
         period = ReportTimeRangeBean.Period.ALL
@@ -300,6 +369,7 @@ class HistoryFilterSheet(
         binding.stateGroup.clearCheck()
         renderCategoryAndTime()
         isRendering = false
+        loadUsers()
         loadVersions()
         binding.appSearchEdit.clearFocus()
         updateResetIcon()
@@ -336,6 +406,7 @@ class HistoryFilterSheet(
         isClosed = true
         appCandidateInput.release()
         versionsGeneration++
+        usersGeneration++
         datePicker?.apply {
             clearOnPositiveButtonClickListeners()
             clearOnDismissListeners()

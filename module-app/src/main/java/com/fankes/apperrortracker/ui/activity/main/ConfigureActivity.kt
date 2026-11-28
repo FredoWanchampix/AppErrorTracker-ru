@@ -471,7 +471,7 @@ class ConfigureActivity : BaseActivity<ActivityConfigBinding>() {
         users.forEach { user ->
             AdapterAppUserBinding.inflate(layoutInflater, binding.userPills, true).root.apply {
                 userPills[user.id] = this
-                text = user.name ?: getString(R.string.user_id, user.id.toString())
+                text = FrameworkTool.appUserName(this@ConfigureActivity, user.id)
                 isSelected = user.id == selectedUserId
                 setOnClickListener {
                     if (selectedUserId == user.id) return@setOnClickListener binding.listView.smoothScrollToFirstPosition()
