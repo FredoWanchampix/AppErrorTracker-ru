@@ -277,6 +277,7 @@
     <string name="filter_summary_state">State: %1$s</string>
     <string name="history_filter_category">App Category</string>
     <string name="history_filter_keyword">Error keyword</string>
+    <string name="config_filter_type">Config Type</string>
     <string name="history_filter_type">Error Type</string>
     <string name="history_filter_state">App State</string>
     <string name="history_filter_foreground">Foreground</string>

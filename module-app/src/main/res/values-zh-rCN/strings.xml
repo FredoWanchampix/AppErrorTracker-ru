@@ -261,6 +261,7 @@
     <string name="filter_summary_state">状态：%1$s</string>
     <string name="history_filter_category">应用类别</string>
     <string name="history_filter_keyword">异常关键词</string>
+    <string name="config_filter_type">配置类型</string>
     <string name="history_filter_type">异常类型</string>
     <string name="history_filter_state">应用状态</string>
     <string name="history_filter_foreground">前台</string>

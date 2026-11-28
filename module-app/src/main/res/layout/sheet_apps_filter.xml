@@ -54,4 +54,53 @@
             android:layout_height="wrap_content"
             android:text="@string/system_apps" />
     </com.google.android.material.chip.ChipGroup>
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="15dp"
+        android:accessibilityHeading="true"
+        android:text="@string/config_filter_type"
+        android:textAppearance="?attr/textAppearanceTitleMedium"
+        android:textColor="@color/colorTextGray" />
+
+    <com.google.android.material.chip.ChipGroup
+        android:id="@+id/config_group"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        app:chipSpacingHorizontal="10dp"
+        app:selectionRequired="false"
+        app:singleSelection="true">
+
+        <com.fankes.apperrortracker.ui.widget.AppChip
+            android:id="@+id/config_global"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/follow_global_config" />
+
+        <com.fankes.apperrortracker.ui.widget.AppChip
+            android:id="@+id/config_dialog"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/show_errors_dialog" />
+
+        <com.fankes.apperrortracker.ui.widget.AppChip
+            android:id="@+id/config_notify"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/show_errors_notify" />
+
+        <com.fankes.apperrortracker.ui.widget.AppChip
+            android:id="@+id/config_toast"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/show_errors_toast" />
+
+        <com.fankes.apperrortracker.ui.widget.AppChip
+            android:id="@+id/config_nothing"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/show_nothing" />
+    </com.google.android.material.chip.ChipGroup>
 </LinearLayout>

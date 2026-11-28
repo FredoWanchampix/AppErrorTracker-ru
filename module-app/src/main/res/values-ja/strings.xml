@@ -261,6 +261,7 @@
     <string name="filter_summary_state">状態: %1$s</string>
     <string name="history_filter_category">アプリの種類</string>
     <string name="history_filter_keyword">エラーのキーワード</string>
+    <string name="config_filter_type">構成の種類</string>
     <string name="history_filter_type">エラーの種類</string>
     <string name="history_filter_state">アプリの状態</string>
     <string name="history_filter_foreground">フォアグラウンド</string>

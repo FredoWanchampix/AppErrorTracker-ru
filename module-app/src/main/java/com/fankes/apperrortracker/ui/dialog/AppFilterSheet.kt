@@ -24,10 +24,11 @@ package com.fankes.apperrortracker.ui.dialog
 import android.content.Context
 import androidx.core.widget.doAfterTextChanged
 import com.fankes.apperrortracker.R
-import com.fankes.apperrortracker.bean.AppFiltersBean
+import com.fankes.apperrortracker.bean.AppConfigFiltersBean
 import com.fankes.apperrortracker.bean.ReportHistoryBean
 import com.fankes.apperrortracker.bean.ReportStorageResult
 import com.fankes.apperrortracker.bean.enum.AppFiltersType
+import com.fankes.apperrortracker.data.enum.AppErrorConfigType
 import com.fankes.apperrortracker.databinding.SheetAppsFilterBinding
 import com.fankes.apperrortracker.ui.widget.AppCandidateInput
 import com.fankes.apperrortracker.utils.factory.showBottomSheet
@@ -48,14 +49,14 @@ import com.highcapable.betterandroid.ui.extension.view.updateText
  */
 class AppFilterSheet(
     private val context: Context,
-    private val initialFilters: AppFiltersBean,
+    private val initialFilters: AppConfigFiltersBean,
     private val maxCandidates: Int = 5,
     private val showCandidatesOnEmptyClick: Boolean = false,
     private val loadCandidates: (
         ReportHistoryBean.AppCandidatesRequest,
         (ReportStorageResult<ReportHistoryBean.AppCandidatesPage>) -> Unit
     ) -> Unit,
-    private val onConfirm: (AppFiltersBean) -> Unit,
+    private val onConfirm: (AppConfigFiltersBean) -> Unit,
     private val onFailure: (ReportStorageResult.Status) -> Unit = { context.toast(msg = context.getString(it.storageStatusMessageRes())) }
 ) {
 
@@ -64,7 +65,17 @@ class AppFilterSheet(
         title = context.getString(R.string.filter_by_condition)
         binding.categoryUser.isChecked = initialFilters.type == AppFiltersType.USER
         binding.categorySystem.isChecked = initialFilters.type == AppFiltersType.SYSTEM
-        binding.appSearchEdit.updateText(initialFilters.name)
+        var selectedApp = initialFilters.app?.copy()
+        val configOptions = listOf(
+            binding.configGlobal to AppErrorConfigType.GLOBAL,
+            binding.configDialog to AppErrorConfigType.DIALOG,
+            binding.configNotify to AppErrorConfigType.NOTIFY,
+            binding.configToast to AppErrorConfigType.TOAST,
+            binding.configNothing to AppErrorConfigType.NOTHING
+        )
+        configOptions.forEach { (chip, type) -> chip.isChecked = initialFilters.configType == type }
+        binding.appSearchEdit.updateText(selectedApp?.packageName ?: initialFilters.name)
+        val selectedConfigType = { configOptions.firstOrNull { it.first.isChecked }?.second }
         val selectedAppType = {
             when {
                 binding.categoryUser.isChecked -> AppFiltersType.USER
@@ -73,25 +84,30 @@ class AppFilterSheet(
             }
         }
         fun updateResetIcon() = firstAction.setVisible(
-            binding.appSearchEdit.textToString().isNotBlank() || selectedAppType() != AppFiltersType.ALL
+            binding.appSearchEdit.textToString().isNotBlank() || selectedAppType() != AppFiltersType.ALL || selectedConfigType() != null
         )
-        var confirmedFilters: AppFiltersBean? = null
+        var confirmedFilters: AppConfigFiltersBean? = null
         val confirm = {
             if (!isCloseRequested) {
-                confirmedFilters = initialFilters.copy(name = binding.appSearchEdit.textToString().trim(), type = selectedAppType())
+                confirmedFilters = AppConfigFiltersBean(
+                    name = if (selectedApp == null) binding.appSearchEdit.textToString().trim() else "",
+                    type = selectedAppType(), app = selectedApp?.copy(), configType = selectedConfigType()
+                )
                 dismiss()
             }
         }
         val input = AppCandidateInput(context, binding.appSearchEdit, binding.appSearchInput,
             maxCandidates, showCandidatesOnEmptyClick, selectedAppType, loadCandidates, onFailure,
-            onSubmit = confirm)
+            onSubmit = confirm, onAppChanged = { selectedApp = it?.copy() })
         firstAction.apply {
             icon = R.drawable.ic_sheet_reset
             description = context.getString(R.string.history_reset_filters)
             setMargins(end = -3)
             onClick {
                 binding.appSearchEdit.text?.clear()
+                selectedApp = null
                 binding.categoryGroup.clearCheck()
+                binding.configGroup.clearCheck()
                 binding.appSearchEdit.clearFocus()
                 updateResetIcon()
             }
@@ -103,11 +119,12 @@ class AppFilterSheet(
             onClick(confirm)
         }
         binding.categoryGroup.setOnCheckedStateChangeListener { _, _ ->
-            input.refreshCategory(showCandidatesOnEmptyClick)
+            if (selectedApp == null) input.refreshCategory(showCandidatesOnEmptyClick)
             updateResetIcon()
         }
+        binding.configGroup.setOnCheckedStateChangeListener { _, _ -> updateResetIcon() }
         binding.appSearchEdit.doAfterTextChanged { updateResetIcon() }
-        input.restore()
+        input.restore(selectedApp)
         updateResetIcon()
         onClosing(input::release)
         onDismiss {

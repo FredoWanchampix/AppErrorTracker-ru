@@ -261,6 +261,7 @@
     <string name="filter_summary_state">狀態：%1$s</string>
     <string name="history_filter_category">應用類別</string>
     <string name="history_filter_keyword">異常關鍵字</string>
+    <string name="config_filter_type">設定類型</string>
     <string name="history_filter_type">異常類型</string>
     <string name="history_filter_state">應用狀態</string>
     <string name="history_filter_foreground">前景</string>

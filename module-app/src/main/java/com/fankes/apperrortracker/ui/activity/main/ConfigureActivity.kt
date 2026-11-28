@@ -27,6 +27,7 @@ import android.view.View
 import android.view.ViewGroup
 import androidx.core.view.isVisible
 import com.fankes.apperrortracker.R
+import com.fankes.apperrortracker.bean.AppConfigFiltersBean
 import com.fankes.apperrortracker.bean.AppFiltersBean
 import com.fankes.apperrortracker.bean.AppInfoBean
 import com.fankes.apperrortracker.bean.ReportHistoryBean
@@ -88,10 +89,10 @@ class ConfigureActivity : BaseActivity<ActivityConfigBinding>() {
     )
 
     /** 过滤条件 */
-    private var appFilters = AppFiltersBean(type = AppFiltersType.ALL)
+    private var appFilters = AppConfigFiltersBean()
 
     /** 当前是否设置了过滤条件 */
-    private val isFiltering get() = appFilters.name.isNotBlank() || appFilters.type != AppFiltersType.ALL
+    private val isFiltering get() = appFilters.isActive
 
     private val selection = ListSelection(AppConfigItem::key)
 
@@ -101,7 +102,7 @@ class ConfigureActivity : BaseActivity<ActivityConfigBinding>() {
     /** 按启用顺序逐步退出多选或清除筛选 */
     private val restoreViewCallback = OnBackPressedCallback(false) {
         if (selection.isActive && (!isFiltering || !filterEnabledLast)) setSelecting(false)
-        else applyAppFilters(AppFiltersBean(type = AppFiltersType.ALL))
+        else applyAppFilters(AppConfigFiltersBean())
     }
 
     /** 返回时收起屏幕内的展开条目，条目不可见时直接继续返回 */
@@ -117,7 +118,7 @@ class ConfigureActivity : BaseActivity<ActivityConfigBinding>() {
     private lateinit var configAdapter: RecyclerAdapterBuilder<AppConfigItem>.Instance
     private lateinit var filterSummary: FilterSummary
 
-    /** 回调适配器改变 */
+    /** 更新当前结果的配置显示，不重新筛选；条目保留到下次应用筛选或刷新列表 */
     private var onChanged: ((scrollToTop: Boolean) -> Unit)? = null
 
     /** 已安装的 APP 信息快照 - 进入页面或下拉刷新时获取，过滤都在快照上进行 */
@@ -186,7 +187,7 @@ class ConfigureActivity : BaseActivity<ActivityConfigBinding>() {
             } else setSelecting(true)
         }
         filterSummary = FilterSummary(binding.filterSummary, binding.activeFiltersList) { binding.filterIcon.performClick() }
-        binding.clearFiltersButton.setOnClickListener { applyAppFilters(AppFiltersBean(type = AppFiltersType.ALL)) }
+        binding.clearFiltersButton.setOnClickListener { applyAppFilters(AppConfigFiltersBean()) }
         binding.filterIcon.setOnClickListener {
             val apps = allApps.toList()
             AppFilterSheet(
@@ -308,7 +309,7 @@ class ConfigureActivity : BaseActivity<ActivityConfigBinding>() {
         fetchData()
     }
 
-    private fun applyAppFilters(filters: AppFiltersBean) {
+    private fun applyAppFilters(filters: AppConfigFiltersBean) {
         val wasFiltering = isFiltering
         val filtersChanged = appFilters != filters
         appFilters = filters
@@ -414,11 +415,16 @@ class ConfigureActivity : BaseActivity<ActivityConfigBinding>() {
 
     private fun updateFilterSummary(scrollToStart: Boolean = false) {
         val items = arrayListOf<FilterSummary.Item>()
-        if (appFilters.name.isNotBlank()) items.add(FilterSummary.Item("app", getString(R.string.filter_summary_app, appFilters.name)))
+        val appName = appFilters.app?.packageName ?: appFilters.name
+        if (appName.isNotBlank()) items.add(FilterSummary.Item("app", getString(R.string.filter_summary_app, appName)))
         if (appFilters.type != AppFiltersType.ALL) items.add(FilterSummary.Item(
             "category", getString(R.string.filter_summary_category,
                 getString(if (appFilters.type == AppFiltersType.USER) R.string.user_apps else R.string.system_apps))
         ))
+        appFilters.configType?.let { type ->
+            items.add(FilterSummary.Item("configType", getString(R.string.filter_summary_type,
+                getString(configOptions.first { it.second == type }.first))))
+        }
         filterSummary.submit(items, scrollToStart)
     }
 
@@ -431,14 +437,10 @@ class ConfigureActivity : BaseActivity<ActivityConfigBinding>() {
         )
         listData.clear()
         listData.addAll(allApps.filter { app ->
-            val isNameMatched = appFilters.name.isBlank() || app.packageName.contains(appFilters.name, ignoreCase = true) ||
-                app.name.contains(appFilters.name, ignoreCase = true)
-            isNameMatched && when (appFilters.type) {
-                AppFiltersType.USER -> app.isSystemApp.not()
-                AppFiltersType.SYSTEM -> app.isSystemApp
-                AppFiltersType.ALL -> true
-            }
+            val type = AppErrorConfigType.entries.first { AppErrorConfigData.isAppShowingType(it, app.packageName) }
+            appFilters.matches(app, type)
         })
+        if (expandedApp != null && listData.none { it.packageName to it.userId == expandedApp }) updateExpandedPanel(null)
         onChanged?.invoke(scrollToTop)
         binding.listNoDataView.isVisible = listData.isEmpty() && !isFiltering
         binding.filterEmptyActions.isVisible = listData.isEmpty() && isFiltering

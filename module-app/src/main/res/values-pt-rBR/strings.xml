@@ -271,6 +271,7 @@
     <string name="filter_summary_state">Estado: %1$s</string>
     <string name="history_filter_category">Categoria do app</string>
     <string name="history_filter_keyword">Palavra-chave do erro</string>
+    <string name="config_filter_type">Tipo de configuração</string>
     <string name="history_filter_type">Tipo de erro</string>
     <string name="history_filter_state">Estado do app</string>
     <string name="history_filter_foreground">Primeiro plano</string>
