@@ -36,6 +36,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.Message
 import android.os.SystemClock
+import android.os.UserManager
 import android.util.ArrayMap
 import android.util.Log
 import android.view.Display
@@ -45,6 +46,7 @@ import androidx.core.net.toUri
 import com.fankes.apperrortracker.R
 import com.fankes.apperrortracker.bean.AppErrorReportBean
 import com.fankes.apperrortracker.bean.AppInfoBean
+import com.fankes.apperrortracker.bean.AppUserBean
 import com.fankes.apperrortracker.bean.ErrorDisplayBean
 import com.fankes.apperrortracker.bean.MutedAppBean
 import com.fankes.apperrortracker.bean.enum.AppFiltersType
@@ -80,6 +82,7 @@ import com.highcapable.betterandroid.ui.extension.component.base.getDrawableComp
 import com.highcapable.kavaref.KavaRef.Companion.asResolver
 import com.highcapable.kavaref.KavaRef.Companion.resolve
 import com.highcapable.kavaref.extension.VariousClass
+import com.highcapable.kavaref.extension.classOf
 import com.highcapable.yukihookapi.extension.kavaref.hook
 import com.highcapable.yukihookapi.extension.kavaref.lazyClass
 import com.highcapable.yukihookapi.extension.kavaref.lazyClassOrNull
@@ -524,12 +527,12 @@ object FrameworkHooker : YukiBaseHooker() {
             return true
         }
         report.processName = processName
-        val target = if (AppErrorConfigData.isAppShowingType(AppErrorConfigType.GLOBAL, packageName)) "" else packageName
+        val target = if (AppErrorConfigData.isAppShowingType(AppErrorConfigType.GLOBAL, packageName, userId)) "" else packageName
         val type = when {
             forceSilent -> AppErrorConfigType.NOTHING
-            AppErrorConfigData.isAppShowingType(AppErrorConfigType.DIALOG, target) -> AppErrorConfigType.DIALOG
-            AppErrorConfigData.isAppShowingType(AppErrorConfigType.NOTIFY, target) -> AppErrorConfigType.NOTIFY
-            AppErrorConfigData.isAppShowingType(AppErrorConfigType.TOAST, target) -> AppErrorConfigType.TOAST
+            AppErrorConfigData.isAppShowingType(AppErrorConfigType.DIALOG, target, userId) -> AppErrorConfigType.DIALOG
+            AppErrorConfigData.isAppShowingType(AppErrorConfigType.NOTIFY, target, userId) -> AppErrorConfigType.NOTIFY
+            AppErrorConfigData.isAppShowingType(AppErrorConfigType.TOAST, target, userId) -> AppErrorConfigType.TOAST
             else -> AppErrorConfigType.NOTHING
         }
         return AppErrorRecordData.record(report) { recorded ->
@@ -909,8 +912,12 @@ object FrameworkHooker : YukiBaseHooker() {
                     it.toByteArray()
                 }
             }
+            onPushAppUsers { queryAppUsers() }
             onPushAppListData { filters ->
-                hostApplication?.forUser(filters.userId)?.let { context ->
+                val host = hostApplication ?: return@onPushAppListData arrayListOf()
+                val userIds = if (filters.allUsers) queryAppUsers().map { it.id } else listOf(filters.userId)
+                ArrayList(userIds.flatMap { userId ->
+                    val context = host.forUser(userId)
                     (context.packageManager.getInstalledPackagesOrNull() ?: emptyList())
                         .filter { it.packageName.let { e -> e != "android" && e != BuildConfigWrapper.APPLICATION_ID } }
                         .let { info ->
@@ -930,7 +937,7 @@ object FrameworkHooker : YukiBaseHooker() {
                                         add(AppInfoBean(
                                             name = context.appNameOf(it.packageName, it.applicationInfo).ifBlank { it.packageName },
                                             packageName = it.packageName,
-                                            userId = filters.userId,
+                                            userId = userId,
                                             isInstalled = true,
                                             isSystemApp = context.isSystemAppOf(it.packageName, it.applicationInfo)
                                         ))
@@ -938,7 +945,7 @@ object FrameworkHooker : YukiBaseHooker() {
                                 else YLog.warn("Fetched installed packages but got empty list")
                             }
                         }
-                } ?: arrayListOf()
+                })
             }
         }
         withApplicationReady { context ->
@@ -947,6 +954,23 @@ object FrameworkHooker : YukiBaseHooker() {
                 unreportedErrorRecorder = UnreportedErrorRecorder(context).apply { refresh() }
             }
         }
+    }
+
+    private fun queryAppUsers(): ArrayList<AppUserBean> {
+        val host = hostApplication ?: error("Host application is unavailable")
+        // getUserProfiles 仅返回关联资料，getUsers 包含独立用户，名称来自系统 UserInfo
+        val manager = host.getSystemService(classOf<UserManager>())
+        val users = UserManager::class.resolve().firstMethod {
+            name = "getUsers"
+            parameters(Boolean::class)
+        }.of(manager).invoke<List<Any>>(true) ?: error("Cannot query Android users")
+        return ArrayList(users.map { user ->
+            val resolver = user.asResolver()
+            AppUserBean(
+                id = resolver.firstField { name = "id" }.get<Int>() ?: error("Cannot read Android user ID"),
+                name = resolver.firstField { name = "name" }.get<String>()
+            )
+        })
     }
 
     /** 查询应用当前状态 */

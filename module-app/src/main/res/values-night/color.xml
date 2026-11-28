@@ -17,6 +17,7 @@
     <color name="colorCard">#FF2D2D2D</color>
     <color name="colorSwipeRefreshBackground">@color/colorThemeBackground</color>
     <color name="colorCardButton">#FF3C3C3C</color>
+    <color name="colorCardPill">#FF4A4A4A</color>
     <color name="colorStatusActive">#FF36D167</color>
     <color name="colorStatusActiveContainer">#FF1A3825</color>
     <color name="colorStatusWarning">#FFFFB300</color>

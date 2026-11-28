@@ -29,9 +29,11 @@ import java.io.Serializable
  * @param name 名称或包名
  * @param type 过滤条件类型
  * @param userId 查询的用户 ID
+ * @param allUsers 是否查询所有用户
  */
 data class AppFiltersBean(
     var name: String = "",
     var type: AppFiltersType = AppFiltersType.USER,
-    var userId: Int = 0
+    var userId: Int = 0,
+    var allUsers: Boolean = false
 ) : Serializable

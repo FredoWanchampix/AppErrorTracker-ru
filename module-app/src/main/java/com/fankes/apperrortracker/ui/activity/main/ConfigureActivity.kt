@@ -23,13 +23,17 @@ package com.fankes.apperrortracker.ui.activity.main
 
 import android.content.Context
 import android.content.res.ColorStateList
+import android.graphics.Rect
 import android.view.View
 import android.view.ViewGroup
+import android.widget.TextView
 import androidx.core.view.isVisible
+import androidx.recyclerview.widget.RecyclerView
 import com.fankes.apperrortracker.R
 import com.fankes.apperrortracker.bean.AppConfigFiltersBean
 import com.fankes.apperrortracker.bean.AppFiltersBean
 import com.fankes.apperrortracker.bean.AppInfoBean
+import com.fankes.apperrortracker.bean.AppUserBean
 import com.fankes.apperrortracker.bean.ReportHistoryBean
 import com.fankes.apperrortracker.bean.ReportStorageResult
 import com.fankes.apperrortracker.bean.enum.AppFiltersType
@@ -39,6 +43,7 @@ import com.fankes.apperrortracker.data.enum.AppErrorConfigType
 import com.fankes.apperrortracker.databinding.ActivityConfigBinding
 import com.fankes.apperrortracker.databinding.AdapterAppConfigContentBinding
 import com.fankes.apperrortracker.databinding.AdapterAppInfoBinding
+import com.fankes.apperrortracker.databinding.AdapterAppUserBinding
 import com.fankes.apperrortracker.ui.activity.base.BaseActivity
 import com.fankes.apperrortracker.ui.activity.controller.ListSelection
 import com.fankes.apperrortracker.ui.dialog.AppFilterSheet
@@ -46,11 +51,14 @@ import com.fankes.apperrortracker.ui.widget.ExpandableListPanel
 import com.fankes.apperrortracker.ui.widget.FilterSummary
 import com.fankes.apperrortracker.ui.widget.VerticalFastScroller
 import com.fankes.apperrortracker.ui.window.AppPopupMenu
+import com.fankes.apperrortracker.utils.factory.currentUserId
 import com.fankes.apperrortracker.utils.factory.showDialog
 import com.fankes.apperrortracker.utils.tool.AppIconLoader
 import com.fankes.apperrortracker.utils.tool.FrameworkTool
 import com.highcapable.betterandroid.ui.component.adapter.RecyclerAdapterBuilder
 import com.highcapable.betterandroid.ui.component.adapter.factory.bindAdapter
+import com.highcapable.betterandroid.ui.component.adapter.recycler.cosmetic.RecyclerCosmetic
+import com.highcapable.betterandroid.ui.component.adapter.recycler.factory.scrollToFirstPosition
 import com.highcapable.betterandroid.ui.component.adapter.recycler.factory.smoothScrollToFirstPosition
 import com.highcapable.betterandroid.ui.component.adapter.recycler.layoutmanager.LinearLayoutManager
 import com.highcapable.betterandroid.ui.component.adapter.viewholder.delegate.base.ViewHolderDelegate
@@ -60,6 +68,7 @@ import com.highcapable.betterandroid.ui.extension.component.runDelayed
 import com.highcapable.betterandroid.ui.extension.view.layoutInflater
 import com.highcapable.betterandroid.ui.extension.view.layoutManager
 import com.highcapable.betterandroid.ui.extension.view.tag
+import java.util.WeakHashMap
 
 class ConfigureActivity : BaseActivity<ActivityConfigBinding>() {
 
@@ -125,6 +134,10 @@ class ConfigureActivity : BaseActivity<ActivityConfigBinding>() {
     /** 已安装的 APP 信息快照 - 进入页面或下拉刷新时获取，过滤都在快照上进行 */
     private val allApps = ArrayList<AppInfoBean>()
 
+    private var selectedUserId = currentUserId
+    private val users = ArrayList<AppUserBean>()
+    private val userPills = mutableMapOf<Int, TextView>()
+
     /** 是否已收到应用列表请求的结果 */
     private var hasFetchedApps = false
 
@@ -162,14 +175,14 @@ class ConfigureActivity : BaseActivity<ActivityConfigBinding>() {
         }
         binding.batchIcon.setOnClickListener { anchor ->
             if (!selection.isActive) return@setOnClickListener
-            val packageNames = selection.items.map { it.app.packageName }.distinct()
-            if (packageNames.isEmpty()) return@setOnClickListener
+            val apps = selection.items.map { it.key }.distinct()
+            if (apps.isEmpty()) return@setOnClickListener
             showAppConfigMenu(anchor, isNotSetDefaultValue = true, verticalOffsetDp = 16) { type ->
                 showDialog {
                     title = getString(R.string.notice)
-                    msg = resources.getQuantityString(R.plurals.are_you_sure_apply_site_apps, packageNames.size, packageNames.size)
+                    msg = resources.getQuantityString(R.plurals.are_you_sure_apply_site_apps, apps.size, apps.size)
                     confirmButton {
-                        AppErrorConfigData.putAppsShowingType(type, packageNames)
+                        AppErrorConfigData.putAppsShowingType(type, apps)
                         FrameworkTool.refreshFrameworkPrefsData(this@ConfigureActivity)
                         onChanged?.invoke(false)
                     }
@@ -186,7 +199,7 @@ class ConfigureActivity : BaseActivity<ActivityConfigBinding>() {
         filterSummary = FilterSummary(binding.filterSummary, binding.activeFiltersList) { binding.filterIcon.performClick() }
         binding.clearFiltersButton.setOnClickListener { applyAppFilters(AppConfigFiltersBean()) }
         binding.filterIcon.setOnClickListener {
-            val apps = allApps.toList()
+            val apps = allApps.filter { it.userId == selectedUserId }
             AppFilterSheet(
                 context = this,
                 initialFilters = appFilters,
@@ -196,7 +209,7 @@ class ConfigureActivity : BaseActivity<ActivityConfigBinding>() {
                         AppFiltersType.SYSTEM -> app.isSystemApp
                         AppFiltersType.ALL -> true
                     }
-                    val exactMatch = apps.firstOrNull { it.packageName == request.name && matchesType(it) }
+                    val exactMatch = apps.singleOrNull { it.packageName == request.name && matchesType(it) }
                     val page = if (request.resolveOnly || exactMatch != null)
                         ReportHistoryBean.AppCandidatesPage(arrayListOf(), hasMore = false, exactMatch = exactMatch)
                     else {
@@ -215,7 +228,23 @@ class ConfigureActivity : BaseActivity<ActivityConfigBinding>() {
             ).show()
         }
         binding.listView.apply {
-            configAdapter = bindAdapter<AppConfigItem> {
+            val cosmetic = RecyclerCosmetic.fromLinearVertical(context)
+            // FIXME: BetterAndroid 1.1.6 的间距装饰在移除动画中遇到 NO_POSITION 时丢失行间距
+            // Workaround: 保留离场条目最近一次有效间距；升级到修复此缺陷的下个版本并验证后移除包装，直接使用 cosmetic
+            val decoration = object : RecyclerView.ItemDecoration() {
+
+                private val offsets = WeakHashMap<View, Rect>()
+
+                override fun getItemOffsets(outRect: Rect, view: View, parent: RecyclerView, state: RecyclerView.State) {
+                    if (parent.getChildAdapterPosition(view) == RecyclerView.NO_POSITION)
+                        offsets[view]?.let(outRect::set)
+                    else {
+                        cosmetic.itemDecoration.getItemOffsets(outRect, view, parent, state)
+                        offsets.getOrPut(view) { Rect() }.set(outRect)
+                    }
+                }
+            }
+            configAdapter = bindAdapter<AppConfigItem>(RecyclerCosmetic.from(cosmetic.layoutManager, decoration)) {
                 onBindDiffer(
                     areItemsTheSame = { oldItem, newItem -> oldItem.key == newItem.key },
                     areContentsTheSame = { oldItem, newItem -> oldItem == newItem }
@@ -251,7 +280,7 @@ class ConfigureActivity : BaseActivity<ActivityConfigBinding>() {
                             option.optionText.setText(label)
                             option.root.setOnClickListener {
                                 if (selection.isActive) return@setOnClickListener
-                                AppErrorConfigData.putAppShowingType(type, bean.packageName)
+                                AppErrorConfigData.putAppShowingType(type, bean.packageName, bean.userId)
                                 FrameworkTool.refreshFrameworkPrefsData(this@ConfigureActivity)
                                 item.type = type
                                 updateSelection()
@@ -281,12 +310,12 @@ class ConfigureActivity : BaseActivity<ActivityConfigBinding>() {
                 onChanged = { scrollToTop ->
                     val keepAtTop = !binding.listView.canScrollVertically(-1)
                     val items = listData.map { bean ->
-                        val type = AppErrorConfigType.entries.first { AppErrorConfigData.isAppShowingType(it, bean.packageName) }
+                        val type = AppErrorConfigType.entries.first { AppErrorConfigData.isAppShowingType(it, bean.packageName, bean.userId) }
                         AppConfigItem(bean, type)
                     }
                     submitList(items) {
                         if (!isDestroyed) {
-                            if (scrollToTop) binding.listView.smoothScrollToFirstPosition()
+                            if (scrollToTop) binding.listView.scrollToFirstPosition()
                             else if (keepAtTop) binding.listView.layoutManager<LinearLayoutManager>()?.scrollToPositionWithOffset(0, 0)
                         }
                     }
@@ -385,7 +414,6 @@ class ConfigureActivity : BaseActivity<ActivityConfigBinding>() {
     /**
      * 显示应用配置菜单
      * @param anchor 锚点视图
-     * @param packageName APP 包名 - 默认空 (空时使用全局配置的默认值)
      * @param isNotSetDefaultValue 是否不设置选中项 - 默认否
      * @param isShowGlobalConfig 是否显示跟随全局配置选项 - 默认是
      * @param verticalOffsetDp 与锚点的垂直间距，单位 dp
@@ -393,7 +421,6 @@ class ConfigureActivity : BaseActivity<ActivityConfigBinding>() {
      */
     private fun showAppConfigMenu(
         anchor: View,
-        packageName: String = "",
         isNotSetDefaultValue: Boolean = false,
         isShowGlobalConfig: Boolean = true,
         verticalOffsetDp: Int = 4,
@@ -401,7 +428,7 @@ class ConfigureActivity : BaseActivity<ActivityConfigBinding>() {
     ) {
         val items = configOptions.filter { isShowGlobalConfig || it.second != AppErrorConfigType.GLOBAL }
         val selectedItem = if (isNotSetDefaultValue) null
-        else items.first { AppErrorConfigData.isAppShowingType(it.second, packageName) }.second
+        else items.first { AppErrorConfigData.isAppShowingType(it.second) }.second
         AppPopupMenu(this, items, selectedItem = selectedItem, minWidthDp = 0) { type ->
             if (type != selectedItem) result(type)
             true
@@ -412,17 +439,53 @@ class ConfigureActivity : BaseActivity<ActivityConfigBinding>() {
     private fun fetchData(scrollToTop: Boolean = false) {
         val requestId = ++refreshRequestId
         binding.swipeRefreshLayout.isRefreshing = scrollToTop.not()
-        FrameworkTool.fetchAppListData(context = this, AppFiltersBean(type = AppFiltersType.ALL)) {
-            if (isDestroyed || requestId != refreshRequestId) return@fetchAppListData
-            binding.swipeRefreshLayout.isRefreshing = false
-            if (it != null) {
-                allApps.clear()
-                allApps.addAll(it)
-                if (selection.count > 0) selection.retainKeys(it.mapTo(HashSet()) { app -> app.packageName to app.userId })
+        FrameworkTool.fetchAppUsers(this) { result ->
+            if (isDestroyed || requestId != refreshRequestId) return@fetchAppUsers
+            if (result != null) {
+                users.clear()
+                users.addAll(result)
+                if (users.none { it.id == selectedUserId }) selectedUserId = users.firstOrNull()?.id ?: currentUserId
+                renderUsers()
             }
-            hasFetchedApps = true
-            binding.filterIconContainer.isVisible = true
-            updateList(scrollToTop = scrollToTop && it != null)
+            FrameworkTool.fetchAppListData(context = this, AppFiltersBean(type = AppFiltersType.ALL, allUsers = true)) {
+                if (isDestroyed || requestId != refreshRequestId) return@fetchAppListData
+                binding.swipeRefreshLayout.isRefreshing = false
+                if (it != null) {
+                    allApps.clear()
+                    allApps.addAll(it)
+                    if (selection.count > 0) selection.retainKeys(it.filter { app -> app.userId == selectedUserId }
+                        .mapTo(HashSet()) { app -> app.packageName to app.userId })
+                }
+                hasFetchedApps = true
+                binding.filterIconContainer.isVisible = true
+                updateList(scrollToTop = scrollToTop && it != null)
+            }
+        }
+    }
+
+    private fun renderUsers() {
+        binding.userPillsScroll.isVisible = users.size > 1
+        binding.userPills.removeAllViews()
+        userPills.clear()
+        if (users.size <= 1) return
+        users.forEach { user ->
+            AdapterAppUserBinding.inflate(layoutInflater, binding.userPills, true).root.apply {
+                userPills[user.id] = this
+                text = user.name ?: getString(R.string.user_id, user.id.toString())
+                isSelected = user.id == selectedUserId
+                setOnClickListener {
+                    if (selectedUserId == user.id) return@setOnClickListener binding.listView.smoothScrollToFirstPosition()
+                    selectedUserId = user.id
+                    selection.isActive = false
+                    expandedApp = null
+                    collapsePanelCallback.isEnabled = false
+                    // 明确应用属于原用户，切换时保留包名条件，不把原用户身份带入新列表
+                    appFilters.app?.let { appFilters = appFilters.copy(name = it.packageName, app = null) }
+                    userPills.forEach { (id, pill) -> pill.isSelected = id == selectedUserId }
+                    updateFilterSummary()
+                    updateList(scrollToTop = true)
+                }
+            }
         }
     }
 
@@ -456,7 +519,8 @@ class ConfigureActivity : BaseActivity<ActivityConfigBinding>() {
         )
         listData.clear()
         listData.addAll(allApps.filter { app ->
-            val type = AppErrorConfigType.entries.first { AppErrorConfigData.isAppShowingType(it, app.packageName) }
+            if (app.userId != selectedUserId) return@filter false
+            val type = AppErrorConfigType.entries.first { AppErrorConfigData.isAppShowingType(it, app.packageName, app.userId) }
             appFilters.matches(app, type)
         })
         if (expandedApp != null && listData.none { it.packageName to it.userId == expandedApp }) updateExpandedPanel(null)

@@ -128,6 +128,26 @@
             android:visibility="gone" />
     </LinearLayout>
 
+    <HorizontalScrollView
+        android:id="@+id/user_pills_scroll"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:fadingEdge="horizontal"
+        android:fadingEdgeLength="10dp"
+        android:fillViewport="true"
+        android:scrollbars="none"
+        android:visibility="gone">
+
+        <LinearLayout
+            android:id="@+id/user_pills"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:gravity="center"
+            android:orientation="horizontal"
+            android:paddingHorizontal="11dp" />
+    </HorizontalScrollView>
+
     <FrameLayout
         android:id="@+id/filter_summary"
         android:layout_width="match_parent"

@@ -26,6 +26,7 @@ import com.fankes.apperrortracker.R
 import com.fankes.apperrortracker.bean.AppErrorReportBean
 import com.fankes.apperrortracker.bean.AppFiltersBean
 import com.fankes.apperrortracker.bean.AppInfoBean
+import com.fankes.apperrortracker.bean.AppUserBean
 import com.fankes.apperrortracker.bean.DebugLogBean
 import com.fankes.apperrortracker.bean.MutedAppBean
 import com.fankes.apperrortracker.bean.ReportFiltersBean
@@ -71,12 +72,14 @@ object FrameworkTool {
     private const val CALL_REFRESH_HOST_PREFS_DATA = "call_refresh_host_prefs_data"
     private const val CALL_APP_ERROR_REPORTS_CHANGED = "call_app_error_reports_changed"
     private const val CALL_MUTED_APPS_CHANGED = "call_muted_apps_changed"
+    private const val CALL_APP_USERS_GET = "call_app_users_get"
     private const val CALL_DEBUG_LOG_DATA_CLEAR = "call_debug_log_data_clear"
     private const val CALL_DEBUG_LOG_DATA_CLEAR_RESULT = "call_debug_log_data_clear_result"
 
     private val CALL_DEBUG_LOG_DATA_GET = ChannelData<Int>("call_debug_log_data_get")
     private val CALL_APP_LIST_DATA_GET = ChannelData<AppFiltersBean>("call_app_info_list_data_get")
     private val CALL_APP_LIST_DATA_GET_RESULT = ChannelData<ArrayList<AppInfoBean>>("call_app_info_list_data_get_result")
+    private val CALL_APP_USERS_RESULT = ChannelData<ArrayList<AppUserBean>>("call_app_users_result")
     private val CALL_DEBUG_LOG_DATA_GET_RESULT = ChannelData<ArrayList<DebugLogBean>>("call_debug_log_data_get_result")
 
     private val CALL_APP_INFOS_GET = ChannelData<Pair<String, ArrayList<Pair<String, Int>>>>("call_app_infos_get")
@@ -209,6 +212,16 @@ object FrameworkTool {
                         }.onFailure { YLog.error("Cannot deliver installed apps query", it) }
                     }
                 }
+            }
+        }
+
+        /**
+         * 监听系统用户列表查询
+         * @param result 系统用户列表
+         */
+        fun onPushAppUsers(result: () -> ArrayList<AppUserBean>) {
+            instance?.dataChannel?.with {
+                wait(CALL_APP_USERS_GET) { put(CALL_APP_USERS_RESULT, result()) }
             }
         }
 
@@ -526,6 +539,19 @@ object FrameworkTool {
             context.systemDataChannel().with {
                 wait(CALL_APP_LIST_DATA_GET_RESULT, result = receive)
                 put(CALL_APP_LIST_DATA_GET, appFilters.copy(userId = currentUserId))
+            }
+        }
+
+    /**
+     * 获取系统用户列表与名称
+     * @param context 实例
+     * @param result 回调数据，失败时为空
+     */
+    fun fetchAppUsers(context: Context, result: (ArrayList<AppUserBean>?) -> Unit) =
+        request(context, CALL_APP_USERS_RESULT.key, result) { receive ->
+            context.systemDataChannel().with {
+                wait(CALL_APP_USERS_RESULT, result = receive)
+                put(CALL_APP_USERS_GET)
             }
         }
 
