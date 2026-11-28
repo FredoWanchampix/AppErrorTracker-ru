@@ -29,6 +29,7 @@ import android.content.Context
 import android.content.res.Resources
 import android.os.Handler
 import android.os.PowerManager
+import android.os.UserManager
 import android.util.AttributeSet
 import android.util.TypedValue
 import android.view.ContextThemeWrapper
@@ -121,12 +122,17 @@ abstract class BaseSystemDialog<VB : ViewBinding>(
 
     /** 检查当前用户和屏幕状态是否允许显示此弹窗 */
     fun canShow(): Boolean {
-        val currentUser = ActivityManagerClass.resolve().firstMethod {
+        val currentUser = checkNotNull(ActivityManagerClass.resolve().firstMethod {
             name = "getCurrentUser"
             emptyParameters()
-        }.invoke<Int>()
+        }.invoke<Int>())
+        // 与系统崩溃弹窗一致，允许前台用户及其关联资料，不允许无关后台用户
+        val profiles = checkNotNull(UserManager::class.resolve().firstMethod {
+            name = "getProfileIds"
+            parameters(Int::class, Boolean::class)
+        }.of(checkNotNull(systemUiContext.getSystemService<UserManager>())).invoke<IntArray>(currentUser, false))
         val reason = when {
-            currentUser != userId -> "user $userId is not the current user $currentUser"
+            userId !in profiles -> "user $userId is not a profile of current user $currentUser"
             systemUiContext.getSystemService<PowerManager>()?.isInteractive != true -> "screen is not interactive"
             systemUiContext.getSystemService<KeyguardManager>()?.isKeyguardLocked == true -> "keyguard is locked"
             else -> return true

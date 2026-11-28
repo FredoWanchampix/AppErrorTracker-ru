@@ -303,7 +303,7 @@ object FrameworkHooker : YukiBaseHooker() {
                 }
             }.onFailure { YLog.warn("Cannot resolve crash activity", it) }.getOrDefault("")
             displayId = when {
-                userId != 0 || uid !in 10000 until 100000 -> null
+                uid % 100000 !in 10000 until 100000 -> null
                 isForeground == false -> Display.DEFAULT_DISPLAY
                 isForeground == true -> runCatching {
                     val lock = checkNotNull(activityLock) { "Cannot find crash Activity lock" }
