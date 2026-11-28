@@ -134,6 +134,8 @@
     <string name="show_errors_dialog">ダイアログで表示</string>
     <string name="show_errors_toast">トーストで知らせる</string>
     <string name="show_nothing">知らせない</string>
+    <string name="global_no_alert_confirmation">すべてのエラー通知が無視されます。続行しますか？</string>
+    <string name="do_not_remind_again">今後表示しない</string>
     <string name="module_not_fully_activated_tip">モジュールが完全にアクティブ化しておらず、現在の設定項目を読み込む事ができない可能性があります。システムを再起動して再試行をしてみる事をお勧めします。</string>
     <string name="show_errors_notify">通知で知らせる</string>
     <string name="app_errors_tip">未処理の例外によりアプリがクラッシュしました。タップすると詳細を表示するか、アプリの開発者に報告できます。</string>

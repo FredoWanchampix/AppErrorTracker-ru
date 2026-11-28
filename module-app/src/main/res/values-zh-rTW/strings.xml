@@ -134,6 +134,8 @@
     <string name="show_errors_dialog">顯示對話方塊</string>
     <string name="show_errors_toast">Toast 提醒</string>
     <string name="show_nothing">不提醒</string>
+    <string name="global_no_alert_confirmation">所有異常的提醒都會被忽略，要繼續嗎？</string>
+    <string name="do_not_remind_again">不再提示</string>
     <string name="module_not_fully_activated_tip">模組未完全啟用，可能無法載入當前設定項，建議重新啟動後重試。</string>
     <string name="show_errors_notify">通知提醒</string>
     <string name="app_errors_tip">應用發生了未處理的異常而當機，輕觸查看詳情或回報給應用開發者。</string>

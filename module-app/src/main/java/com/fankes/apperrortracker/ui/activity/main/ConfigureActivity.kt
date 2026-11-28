@@ -34,6 +34,7 @@ import com.fankes.apperrortracker.bean.ReportHistoryBean
 import com.fankes.apperrortracker.bean.ReportStorageResult
 import com.fankes.apperrortracker.bean.enum.AppFiltersType
 import com.fankes.apperrortracker.data.AppErrorConfigData
+import com.fankes.apperrortracker.data.ConfigData
 import com.fankes.apperrortracker.data.enum.AppErrorConfigType
 import com.fankes.apperrortracker.databinding.ActivityConfigBinding
 import com.fankes.apperrortracker.databinding.AdapterAppConfigContentBinding
@@ -157,11 +158,7 @@ class ConfigureActivity : BaseActivity<ActivityConfigBinding>() {
             onDraggingChanged = iconLoader::setFastScrolling
         )
         binding.globalIcon.setOnClickListener { anchor ->
-            showAppConfigMenu(anchor, isShowGlobalConfig = false, verticalOffsetDp = 16) { type ->
-                AppErrorConfigData.putAppShowingType(type)
-                FrameworkTool.refreshFrameworkPrefsData(this@ConfigureActivity)
-                onChanged?.invoke(false)
-            }
+            showAppConfigMenu(anchor, isShowGlobalConfig = false, verticalOffsetDp = 16, result = ::updateGlobalConfig)
         }
         binding.batchIcon.setOnClickListener { anchor ->
             if (!selection.isActive) return@setOnClickListener
@@ -309,6 +306,28 @@ class ConfigureActivity : BaseActivity<ActivityConfigBinding>() {
         fetchData()
     }
 
+    private fun updateGlobalConfig(type: AppErrorConfigType) {
+        val applyConfig = {
+            AppErrorConfigData.putAppShowingType(type)
+            FrameworkTool.refreshFrameworkPrefsData(this)
+            onChanged?.invoke(false)
+        }
+        if (type != AppErrorConfigType.NOTHING || !ConfigData.isShowGlobalNoAlertConfirm) {
+            applyConfig()
+            return
+        }
+        showDialog {
+            title = getString(R.string.notice)
+            msg = getString(R.string.global_no_alert_confirmation)
+            neutralButton(getString(R.string.do_not_remind_again)) {
+                ConfigData.isShowGlobalNoAlertConfirm = false
+                applyConfig()
+            }
+            cancelButton()
+            confirmButton { applyConfig() }
+        }
+    }
+
     private fun applyAppFilters(filters: AppConfigFiltersBean) {
         val wasFiltering = isFiltering
         val filtersChanged = appFilters != filters
@@ -384,7 +403,7 @@ class ConfigureActivity : BaseActivity<ActivityConfigBinding>() {
         val selectedItem = if (isNotSetDefaultValue) null
         else items.first { AppErrorConfigData.isAppShowingType(it.second, packageName) }.second
         AppPopupMenu(this, items, selectedItem = selectedItem, minWidthDp = 0) { type ->
-            result(type)
+            if (type != selectedItem) result(type)
             true
         }.show(anchor, verticalOffsetDp = verticalOffsetDp)
     }

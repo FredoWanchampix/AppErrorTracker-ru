@@ -135,6 +135,8 @@
     <string name="show_errors_dialog">Mostrar caixa de diálogo de erros</string>
     <string name="show_errors_toast">Mostrar aviso por toast</string>
     <string name="show_nothing">Não exibir alertas</string>
+    <string name="global_no_alert_confirmation">Todos os alertas de erros serão ignorados. Deseja continuar?</string>
+    <string name="do_not_remind_again">Não lembrar novamente</string>
     <string name="module_not_fully_activated_tip">O módulo não está totalmente ativado e talvez não consiga carregar as configurações atuais. Reinicie o sistema e tente novamente.</string>
     <string name="show_errors_notify">Mostrar notificação de erros</string>
     <string name="app_errors_tip">O app parou por causa de uma exceção não tratada. Toque para ver os detalhes ou informar o problema ao desenvolvedor do app.</string>

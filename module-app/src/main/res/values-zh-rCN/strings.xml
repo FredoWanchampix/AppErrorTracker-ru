@@ -135,6 +135,8 @@
     <string name="show_errors_dialog">展示对话框</string>
     <string name="show_errors_toast">Toast 提醒</string>
     <string name="show_nothing">不提醒</string>
+    <string name="global_no_alert_confirmation">所有异常的提醒都会被忽略，要继续吗？</string>
+    <string name="do_not_remind_again">不再提示</string>
     <string name="module_not_fully_activated_tip">模块未完全激活，可能无法加载当前设置项，建议重新启动系统后重试。</string>
     <string name="show_errors_notify">通知提醒</string>
     <string name="app_errors_tip">应用发生了未处理的异常而崩溃，点击查看详情或反馈给应用开发者。</string>

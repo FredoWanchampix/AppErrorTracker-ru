@@ -38,6 +38,9 @@ object ConfigData {
     /** 显示开发者提示 */
     val SHOW_DEVELOPER_NOTICE = PreferenceData("_show_developer_notice", true)
 
+    /** 全局设置不提醒时显示确认提示 */
+    val SHOW_GLOBAL_NO_ALERT_CONFIRM = PreferenceData("_show_global_no_alert_confirm", true)
+
     /** 启动时展示项目推广 */
     val SHOW_PROJECT_PROMOTION = PreferenceData("_show_project_promotion", true)
 
@@ -184,6 +187,13 @@ object ConfigData {
         get() = getBoolean(SHOW_DEVELOPER_NOTICE)
         set(value) {
             putBoolean(SHOW_DEVELOPER_NOTICE, value)
+        }
+
+    /** 是否在全局设置不提醒时显示确认提示 */
+    var isShowGlobalNoAlertConfirm
+        get() = getBoolean(SHOW_GLOBAL_NO_ALERT_CONFIRM)
+        set(value) {
+            putBoolean(SHOW_GLOBAL_NO_ALERT_CONFIRM, value)
         }
 
     /**

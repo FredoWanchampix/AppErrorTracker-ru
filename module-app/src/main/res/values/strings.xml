@@ -134,6 +134,8 @@
     <string name="show_errors_dialog">Show Dialog</string>
     <string name="show_errors_toast">Toast Alert</string>
     <string name="show_nothing">No Alert</string>
+    <string name="global_no_alert_confirmation">All error alerts will be ignored. Continue?</string>
+    <string name="do_not_remind_again">Don’t Remind Again</string>
     <string name="module_not_fully_activated_tip">The module is not fully activated and may fail to load the current settings. Restart the system and try again.</string>
     <string name="show_errors_notify">Notification Alert</string>
     <string name="app_errors_tip">The app crashed because of an unhandled exception. Tap to view details or report it to the app developer.</string>
