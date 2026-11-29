@@ -43,7 +43,7 @@
         <item name="android:layout_width">wrap_content</item>
         <item name="android:layout_height">wrap_content</item>
         <item name="android:layout_marginEnd">5dp</item>
-        <item name="android:background">@drawable/bg_blue_round</item>
+        <item name="android:background">@drawable/bg_purple_round</item>
         <item name="android:paddingLeft">3dp</item>
         <item name="android:paddingTop">0.5dp</item>
         <item name="android:paddingRight">3dp</item>
