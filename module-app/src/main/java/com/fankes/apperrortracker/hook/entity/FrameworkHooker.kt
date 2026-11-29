@@ -2199,6 +2199,10 @@ object FrameworkHooker : YukiBaseHooker() {
         )
     }
 
+    private fun AppErrorProcessData.isFilteredByConfig() =
+        (ConfigData.isEnableOnlyShowErrorsInFront && !hasVisibleActivities) ||
+            (ConfigData.isEnableOnlyShowErrorsInMain && !isMainProcess)
+
     /**
      * 处理 APP 进程异常信息展示
      * @param context 当前实例
@@ -2301,10 +2305,7 @@ object FrameworkHooker : YukiBaseHooker() {
             isReleased || isManuallyMuted(packageName, userId) || crashFloods.isMuted(packageName, userId, now)
         }
         if (muted) return
-        // 判断是否为前台进程
-        if (ConfigData.isEnableOnlyShowErrorsInFront && hasVisibleActivities.not()) return
-        // 判断是否为主进程
-        if (isMainProcess.not() && ConfigData.isEnableOnlyShowErrorsInMain) return
+        if (isFilteredByConfig()) return
         when (showingType) {
             AppErrorConfigType.DIALOG -> showAppErrorsWithDialog()
             AppErrorConfigType.NOTIFY -> showAppErrorsWithNotify()
@@ -2393,7 +2394,7 @@ object FrameworkHooker : YukiBaseHooker() {
             showingType = type
             isReportHandled = true
             val appPackage = appInfo?.packageName
-            if (appPackage != null && appPackage != BuildConfigWrapper.APPLICATION_ID)
+            if (appPackage != null && appPackage != BuildConfigWrapper.APPLICATION_ID && !isFilteredByConfig())
                 isMutedByCrashFlood = recordCrashFlood(context, appPackage, userId, showingType)
             showWhenReady(context)
         }
