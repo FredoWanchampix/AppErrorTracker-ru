@@ -89,7 +89,7 @@ object DebugLogRecordData {
     private fun flush() = synchronized(lock) {
         val folder = folder ?: return@synchronized
         val pending = synchronized(YLog.inMemoryData) { YLog.inMemoryData.toList().also { YLog.inMemoryData.clear() } }
-        if (pending.isEmpty()) return@synchronized
+        if (pending.isEmpty() || AppErrorRecordData.isRecordingPaused) return@synchronized
         runCatching {
             folder.mkdirs()
             val dateFormat = SimpleDateFormat("yyyy-MM-dd", Locale.ROOT)

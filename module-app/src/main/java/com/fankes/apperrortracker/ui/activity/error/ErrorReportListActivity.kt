@@ -336,6 +336,8 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
     private var isLoadingPage = false
     private var pendingPageTarget: Int? = null
     private var isClosingForStorage = false
+    private var isRecordingPaused = false
+    private var recordingStatusRequestId = 0
 
     /** APP 图标加载器 */
     private val iconLoader = AppIconLoader(this)
@@ -497,6 +499,7 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
     override fun onResume() {
         super.onResume()
         reportController?.onResume()
+        refreshRecordingStatus()
         FrameworkTool.fetchAppUsers(this) {
             if (it == null || isDestroyed) return@fetchAppUsers
             if (displayedItems.isNotEmpty()) reportAdapter.wrapper.notifyItemRangeChanged(0, displayedItems.size)
@@ -665,6 +668,7 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
 
         page.history.apply {
             titleText.text = item.rowTitle
+            storageWarning.isVisible = isRecordingPaused
             titleCountText.text = resources.getQuantityString(R.plurals.record_count, item.memberCount, item.memberCount)
             titleErrorTypeText.text = item.errors.errorTypeLabel()
             titleErrorTypeText.isVisible = true
@@ -820,8 +824,11 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
     private fun showStorageFailure(status: ReportStorageResult.Status) {
         if (isClosingForStorage || isFinishing || isDestroyed) return
         if (status == ReportStorageResult.Status.BUSY) {
-            isClosingForStorage = true
-            showReportStorageNotice(status, ::finish)
+            refreshRecordingStatus { paused ->
+                if (paused == true || isClosingForStorage) return@refreshRecordingStatus
+                isClosingForStorage = true
+                showReportStorageNotice(status, ::finish)
+            }
         } else toast(getString(status.storageStatusMessageRes()))
     }
 
@@ -834,8 +841,22 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
         lastVersion = lastVersion
     )
 
+    private fun refreshRecordingStatus(onResult: (Boolean?) -> Unit = {}) {
+        val requestId = ++recordingStatusRequestId
+        FrameworkTool.fetchReportRecordingPaused(this) { paused ->
+            if (isDestroyed || isFinishing || requestId != recordingStatusRequestId) return@fetchReportRecordingPaused
+            if (paused != null) {
+                isRecordingPaused = paused
+                history.storageWarning.isVisible = paused
+                issuePage?.binding?.history?.storageWarning?.isVisible = paused
+            }
+            onResult(paused)
+        }
+    }
+
     /** 更新列表数据，仅手动下拉时在提交后回顶 */
     private fun refreshData(scrollToTop: Boolean = false, prepareWhileReportOpen: Boolean = false) {
+        refreshRecordingStatus()
         if (isClosingForStorage) return
         if ((openedReportFile != null && !prepareWhileReportOpen) || issuePage != null) {
             pendingRefresh = true

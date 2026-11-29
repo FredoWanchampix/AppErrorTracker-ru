@@ -21,13 +21,17 @@
  */
 package com.fankes.apperrortracker.data
 
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.ContextWrapper
+import android.content.Intent
+import android.content.IntentFilter
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteDatabaseCorruptException
 import android.os.CancellationSignal
 import android.os.Handler
 import android.os.Looper
+import android.os.StatFs
 import android.os.SystemClock
 import android.system.Os
 import android.system.OsConstants
@@ -46,6 +50,7 @@ import com.fankes.apperrortracker.data.report.ReportIndexSchema
 import com.fankes.apperrortracker.utils.factory.toEntity
 import com.fankes.apperrortracker.utils.factory.toJson
 import com.fankes.apperrortracker.utils.tool.FrameworkTool
+import com.highcapable.betterandroid.system.extension.component.registerReceiver
 import com.highcapable.yukihookapi.hook.log.YLog
 import java.io.File
 import java.io.FileOutputStream
@@ -56,15 +61,18 @@ import java.util.concurrent.Executors
 /**
  *  [AppErrorReportBean] 存储控制类
  */
+@Suppress("StaticFieldLeak")
 object AppErrorRecordData {
 
     private const val INDEX_BATCH_SIZE = 256
     private const val PENDING_CRASH_REPORT_LIMIT = 64
+    private const val RECORDING_PAUSE_BYTES = 512L * 1024 * 1024
+    private const val RECORDING_RESUME_BYTES = 768L * 1024 * 1024
 
     /**
-     * 添加后的报告及其是否为新记录
+     * 添加后的报告及其是否为新记录，空间不足而跳过录入时报告为空
      */
-    data class AddResult(val report: AppErrorReportBean, val isNew: Boolean)
+    data class AddResult(val report: AppErrorReportBean?, val isNew: Boolean)
 
     private val reportStorageFolder = File("/data/system/app_error_tracker")
     private val errorReportsDataFolder = File(reportStorageFolder, "error_reports")
@@ -87,6 +95,12 @@ object AppErrorRecordData {
 
     private var isStarted = false
     private var pendingCrashReports = 0
+    private var isSystemStorageLow = false
+    private var storageContext: Context? = null
+    private var onStorageReady: (() -> Unit)? = null
+    private var isInitializationDeferred = false
+
+    private var storageReceiver: BroadcastReceiver? = null
 
     @Volatile
     private var isReleased = false
@@ -102,42 +116,72 @@ object AppErrorRecordData {
     private val exportCancellationSignals = mutableMapOf<String, CancellationSignal>()
     private val cancelledExportRequests = LinkedHashMap<String, Long>()
 
-    /** 当前是否允许接收异常 */
+    /** 历史索引是否完整可用，与录入暂停状态无关 */
     val isReady get() = currentStatus == ReportStorageResult.Status.READY
 
     /** 当前宿主状态，不启动查询或等待磁盘 */
     val currentStatus get() = if (isReleased) ReportStorageResult.Status.BUSY else status
 
-    /** 后台检查索引，只有完整索引才会启用异常记录 */
+    /** 最近一次空间检查的录入暂停状态，不读取磁盘 */
+    @Volatile
+    var isRecordingPaused = false
+        private set
+
+    /** 索引可用或因空间不足跳过录入时，仍可处理异常提醒 */
+    val canHandleReports get() = !isReleased && (isReady || isRecordingPaused)
+
+    /** 实测报告目录所在文件系统的可用空间，可从主线程或 IPC 调用，恢复后重试延迟的初始化 */
+    fun refreshRecordingPaused() = synchronized(lifecycleLock) {
+        // 首次启动尚无报告目录时，使用最近的现有父目录，不为检查空间创建文件
+        val directory = generateSequence(reportStorageFolder) { it.parentFile }.first { it.exists() }
+        val availableBytes = StatFs(directory.path).availableBytes
+        val wasPaused = isRecordingPaused
+        isRecordingPaused = when {
+            isSystemStorageLow || availableBytes <= RECORDING_PAUSE_BYTES -> true
+            availableBytes >= RECORDING_RESUME_BYTES -> false
+            else -> isRecordingPaused
+        }
+        if (!isReleased) {
+            if (!isRecordingPaused && isInitializationDeferred) startInitialization()
+            if (wasPaused != isRecordingPaused) mainHandler.post {
+                if (!isReleased) FrameworkTool.Host.notifyAppErrorReportsChanged()
+            }
+        }
+        isRecordingPaused
+    }
+
+    /** 动态监听系统存储状态，空间充足时后台检查索引，只有完整索引才发布 Ready */
     fun init(context: Context, onReady: () -> Unit) = synchronized(lifecycleLock) {
         if (isStarted || isReleased) return@synchronized
         isStarted = true
         mainHandler.post { if (currentStatus == ReportStorageResult.Status.BUSY) FrameworkTool.Host.notifyAppErrorReportsChanged() }
-        storageWorker.execute {
-            runCatching {
-                check(errorReportsDataFolder.isDirectory || errorReportsDataFolder.mkdirs()) {
-                    "Cannot create directory $errorReportsDataFolder"
-                }
-                val migrated = migrateOldDataDirectory()
-                val fileCount = listReportFiles(errorReportsDataFolder).count()
-                checkActive()
-                openReportIndex(context, fileCount, migrated)
-                checkActive()
-                synchronized(lifecycleLock) publish@{
-                    if (isReleased) return@publish
-                    status = ReportStorageResult.Status.READY
-                    mainHandler.post {
-                        if (isReady) {
-                            runCatching(onReady).onFailure { YLog.error("Cannot start supplemental crash collection", it) }
-                            FrameworkTool.Host.notifyAppErrorReportsChanged()
-                        }
-                    }
-                }
-            }.onFailure {
-                if (!isReleased) failStorage(it)
-                else YLog.info("Cancelled report index initialization during module disposal")
+        runCatching {
+            @Suppress("DEPRECATION")
+            val filter = IntentFilter().apply {
+                addAction(Intent.ACTION_DEVICE_STORAGE_LOW)
+                addAction(Intent.ACTION_DEVICE_STORAGE_OK)
             }
-        }
+            storageReceiver = context.registerReceiver(filter) { _, intent ->
+                synchronized(lifecycleLock) {
+                    if (isReleased) return@registerReceiver
+                    @Suppress("DEPRECATION")
+                    isSystemStorageLow = when (intent.action) {
+                        Intent.ACTION_DEVICE_STORAGE_LOW -> true
+                        Intent.ACTION_DEVICE_STORAGE_OK -> false
+                        else -> return@registerReceiver
+                    }
+                    runCatching {
+                        refreshRecordingPaused()
+                    }.onFailure { YLog.error("Cannot refresh error recording storage state", it) }
+                }
+            }
+            storageContext = context
+            onStorageReady = onReady
+            @Suppress("DEPRECATION")
+            isSystemStorageLow = context.registerReceiver(null, filter)?.action == Intent.ACTION_DEVICE_STORAGE_LOW
+            refreshRecordingPaused()
+            startInitialization()
+        }.onFailure { failStorage(it) }
     }
 
     /** 停止接收新任务，后台关闭旧实例的索引 */
@@ -145,6 +189,14 @@ object AppErrorRecordData {
         val exports = synchronized(lifecycleLock) {
             if (isReleased) return
             isReleased = true
+            storageReceiver?.let { receiver ->
+                runCatching { storageContext?.unregisterReceiver(receiver) }
+                    .onFailure { YLog.error("Cannot unregister report storage receiver", it) }
+            }
+            storageReceiver = null
+            storageContext = null
+            onStorageReady = null
+            isInitializationDeferred = false
             storageWorker.execute {
                 runCatching(::closeReportIndex)
                     .also { indexWorker.shutdown() }
@@ -157,14 +209,26 @@ object AppErrorRecordData {
         exports.forEach(CancellationSignal::cancel)
     }
 
-    /** 报告读写只在 Ready 时入队，Busy 不等待初始化 */
+    /** 每次请求检查空间，只在 Ready 时读写历史，删除完成后再次检查是否恢复 */
     fun <T> request(action: () -> T, reply: (ReportStorageResult<T>) -> Unit) {
         synchronized(lifecycleLock) {
+            if (!isReleased) {
+                val refreshed = runCatching { refreshRecordingPaused() }.onFailure {
+                    YLog.error("Cannot handle error history request", it)
+                }
+                if (refreshed.isFailure) {
+                    reply(ReportStorageResult(unavailableStatus(ReportStorageResult.Status.FAILED)))
+                    return
+                }
+            }
             if (isReady) {
                 storageWorker.execute {
-                    if (!isReady) reply(ReportStorageResult(unavailableStatus()))
-                    else runCatching(action).fold(
-                        onSuccess = { reply(ReportStorageResult(ReportStorageResult.Status.READY, it)) },
+                    runCatching {
+                        refreshRecordingPaused()
+                        if (!isReady) ReportStorageResult<T>(unavailableStatus())
+                        else ReportStorageResult(ReportStorageResult.Status.READY, action().also { refreshRecordingPaused() })
+                    }.fold(
+                        onSuccess = reply,
                         onFailure = {
                             if (!isReleased) YLog.error("Cannot handle error history request", it)
                             reply(ReportStorageResult(unavailableStatus(ReportStorageResult.Status.FAILED)))
@@ -177,14 +241,28 @@ object AppErrorRecordData {
         reply(ReportStorageResult(unavailableStatus()))
     }
 
-    /** 仅接收就绪后送达的报告，不回放初始化期间的异常 */
+    /** 就绪后录入报告，空间不足时仍回调空报告的 AddResult，不回放跳过或初始化期间的异常 */
     fun record(bean: AppErrorReportBean, onRecorded: (AddResult?) -> Unit) = synchronized(lifecycleLock) {
-        if (!isReady || pendingCrashReports >= PENDING_CRASH_REPORT_LIMIT) return@synchronized false
+        if (!canHandleReports) return@synchronized false
+        if (isRecordingPaused) runCatching { refreshRecordingPaused() }
+            .onFailure { YLog.error("Cannot refresh error recording storage state", it) }
+        if (isRecordingPaused) {
+            mainHandler.post {
+                runCatching { if (!isReleased) onRecorded(AddResult(null, isNew = false)) }
+                    .onFailure { YLog.error("Cannot handle recorded error report", it) }
+            }
+            return@synchronized true
+        }
+        if (pendingCrashReports >= PENDING_CRASH_REPORT_LIMIT) return@synchronized false
         pendingCrashReports++
         storageWorker.execute {
-            val recorded = if (isReady) runCatching { add(bean) }.onFailure {
+            val recorded = runCatching {
+                if (isReleased) null
+                else if (refreshRecordingPaused()) AddResult(null, isNew = false)
+                else if (isReady) add(bean) else null
+            }.onFailure {
                 if (!isReleased) YLog.error("Cannot save error report", it)
-            }.getOrNull() else null
+            }.getOrNull()
             synchronized(lifecycleLock) { pendingCrashReports-- }
             mainHandler.post {
                 runCatching { if (!isReleased) onRecorded(recorded) }
@@ -452,6 +530,57 @@ object AppErrorRecordData {
         signal?.cancel()
     }
 
+    private fun startInitialization() {
+        val context = checkNotNull(storageContext)
+        val onReady = checkNotNull(onStorageReady)
+        isInitializationDeferred = false
+        storageWorker.execute {
+            runCatching {
+                if (!initializeReportStorage(context)) {
+                    closeReportIndex()
+                    synchronized(lifecycleLock) {
+                        if (!isReleased) {
+                            isInitializationDeferred = true
+                            refreshRecordingPaused()
+                        }
+                    }
+                    return@runCatching
+                }
+                checkActive()
+                synchronized(lifecycleLock) publish@{
+                    if (isReleased) return@publish
+                    status = ReportStorageResult.Status.READY
+                    onStorageReady = null
+                    mainHandler.post {
+                        if (isReady) {
+                            runCatching(onReady).onFailure { YLog.error("Cannot start supplemental crash collection", it) }
+                            FrameworkTool.Host.notifyAppErrorReportsChanged()
+                        }
+                    }
+                }
+            }.onFailure {
+                if (!isReleased) failStorage(it)
+                else YLog.info("Cancelled report index initialization during module disposal")
+            }
+        }
+    }
+
+    private fun initializeReportStorage(context: Context): Boolean {
+        checkActive()
+        if (refreshRecordingPaused()) {
+            if (!errorReportsDataFolder.isDirectory || !reportIndexFile.isFile) return false
+            if (legacyReportsFolder.exists() && listReportFiles(legacyReportsFolder).any()) return false
+            return openReportIndex(context, listReportFiles(errorReportsDataFolder).count(), migrated = false)
+        }
+        check(errorReportsDataFolder.isDirectory || errorReportsDataFolder.mkdirs()) {
+            "Cannot create directory $errorReportsDataFolder"
+        }
+        val migrated = migrateOldDataDirectory() ?: return false
+        val fileCount = listReportFiles(errorReportsDataFolder).count()
+        checkActive()
+        return openReportIndex(context, fileCount, migrated)
+    }
+
     private fun unavailableStatus(default: ReportStorageResult.Status = ReportStorageResult.Status.BUSY) = when {
         isReleased -> ReportStorageResult.Status.BUSY
         status == ReportStorageResult.Status.FAILED -> ReportStorageResult.Status.FAILED
@@ -467,12 +596,14 @@ object AppErrorRecordData {
         "Empty error report: $file"
     }.also { check(it.jsonFileName == file.name) { "Error report ID does not match its filename: $file" } }
 
-    private fun migrateOldDataDirectory(): Boolean {
+    private fun migrateOldDataDirectory(): Boolean? {
+        if (refreshRecordingPaused()) return null
         if (!legacyReportsFolder.exists()) return false
         var migrated = false
         check(legacyReportsFolder.isDirectory) { "Cannot open legacy error report directory $legacyReportsFolder" }
         listReportFiles(legacyReportsFolder).forEach { source ->
             checkActive()
+            if (refreshRecordingPaused()) return null
             val report = readReportFile(source)
             var target = File(errorReportsDataFolder, report.jsonFileName)
             // 将同名但不同的报告分别保留，搬迁中断重试时复用已写入的副本
@@ -493,34 +624,38 @@ object AppErrorRecordData {
         return migrated
     }
 
-    private fun buildReportIndex(context: Context): ReportIndexDatabase {
+    private fun buildReportIndex(context: Context, allowDestructiveMigration: Boolean = true): ReportIndexDatabase {
         // system_server 没有应用私有缓存目录，锁文件按数据库名放在报告存储目录
         val hostContext = object : ContextWrapper(context) {
             override fun getCacheDir() = reportStorageFolder
             override fun getDatabasePath(name: String) = if (name == reportIndexFile.name) reportIndexFile else super.getDatabasePath(name)
         }
-        return Room.databaseBuilder<ReportIndexDatabase>(hostContext, reportIndexFile.name)
+        val builder = Room.databaseBuilder<ReportIndexDatabase>(hostContext, reportIndexFile.name)
             .setQueryExecutor(indexWorker)
             .setJournalMode(RoomDatabase.JournalMode.TRUNCATE)
-            .fallbackToDestructiveMigration(true)
-            .build()
+        if (allowDestructiveMigration) builder.fallbackToDestructiveMigration(true)
+        return builder.build()
     }
 
-    private fun openReportIndex(context: Context, fileCount: Int, migrated: Boolean) {
+    private fun openReportIndex(context: Context, fileCount: Int, migrated: Boolean): Boolean {
+        val paused = refreshRecordingPaused()
         if (!migrated && reportIndexFile.isFile) {
-            database = buildReportIndex(context)
+            database = buildReportIndex(context, allowDestructiveMigration = !paused)
             val usable = runCatching { dao.isComplete() == true && dao.count() == fileCount }.getOrElse {
                 // 同版本索引的结构变化会被 Room 身份校验拒绝，和损坏索引一样从 JSON 重建
                 val schemaMismatch = it is IllegalStateException && it.message?.startsWith("Room cannot verify the data integrity.") == true
-                if (it !is SQLiteDatabaseCorruptException && !schemaMismatch) throw it
-                YLog.warn("Cannot reuse report index, rebuilding from JSON", it)
+                val migrationRequired = paused && it is IllegalStateException &&
+                    it.message?.let { message -> message.startsWith("A migration from ") && message.contains("was required but not found.") } == true
+                if (it !is SQLiteDatabaseCorruptException && !schemaMismatch && !migrationRequired) throw it
+                YLog.warn("Cannot reuse report index", it)
                 false
             }
-            if (usable) return
-            YLog.info("Discarding an incomplete or mismatched report index")
+            if (usable) return true
             closeReportIndex()
         }
         checkActive()
+        if (refreshRecordingPaused()) return false
+        YLog.info("Discarding an incomplete or mismatched report index")
         SQLiteDatabase.deleteDatabase(reportIndexFile)
         check(listOf("", "-journal", "-wal", "-shm").none { File(reportIndexFile.path + it).exists() }) {
             "Cannot discard incomplete report index"
@@ -529,12 +664,15 @@ object AppErrorRecordData {
         if (fileCount > 0) YLog.info("Rebuilding report index from $fileCount report files")
         listReportFiles(errorReportsDataFolder).chunked(INDEX_BATCH_SIZE).forEach { files ->
             checkActive()
+            if (refreshRecordingPaused()) return false
             dao.putReports(files.map { ReportIndexRow.fromReport(readReportFile(it)) })
         }
         checkActive()
+        if (refreshRecordingPaused()) return false
         check(dao.count() == fileCount) { "Report files changed while the index was being built" }
         dao.setCompletion(ReportIndexDatabase.Completion(complete = true))
         if (fileCount > 0) YLog.info("Built report index for $fileCount reports")
+        return true
     }
 
     private fun closeReportIndex() {
@@ -612,11 +750,13 @@ object AppErrorRecordData {
                 isForeground = previous.isForeground ?: bean.isForeground,
                 errorActivity = previous.errorActivity.ifBlank { bean.errorActivity }
             )
+            if (refreshRecordingPaused()) return AddResult(null, isNew = false)
             updateReportFilesAndIndex({ saveReportFile(merged) }, { dao.putReports(listOf(ReportIndexRow.fromReport(merged))) })
             return AddResult(merged, isNew = false)
         }
         // 同一进程可能在同一毫秒内有多个线程逃逸，文件名不能相互覆盖
         while (File(errorReportsDataFolder, bean.jsonFileName).exists()) bean.timestamp++
+        if (refreshRecordingPaused()) return AddResult(null, isNew = false)
         updateReportFilesAndIndex({ saveReportFile(bean) }, {
             dao.putReports(listOf(ReportIndexRow.fromReport(bean)))
             isAppMetadataDirty = true

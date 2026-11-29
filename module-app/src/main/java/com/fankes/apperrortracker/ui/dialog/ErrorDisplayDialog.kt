@@ -73,10 +73,12 @@ class ErrorDisplayDialog(
 
     /**
      * 提交展示请求，在宿主线程执行失败和操作回调
+     * @param isReportAvailable 是否已保存可查看的错误报告
      * @param onAction 用户操作及限时忽略的 elapsedRealtime 截止时间，其他操作的截止时间为 0
      */
     fun show(
         display: ErrorDisplayBean,
+        isReportAvailable: Boolean,
         isAllowed: () -> Boolean,
         onFailure: () -> Unit,
         onAction: (Action, Long) -> Unit
@@ -115,7 +117,12 @@ class ErrorDisplayDialog(
         binding.appInfoItem.setOnClickListener { handleAction(Action.APP_INFO) }
         binding.closeAppItem.setOnClickListener { handleAction(Action.CLOSE) }
         binding.reopenAppItem.setOnClickListener { handleAction(Action.REOPEN) }
-        binding.errorDetailItem.setOnClickListener { handleAction(Action.REPORT) }
+        binding.errorDetailItem.apply {
+            setOnClickListener { if (isReportAvailable) handleAction(Action.REPORT) }
+            isEnabled = isReportAvailable
+            isClickable = isReportAvailable
+            alpha = if (isReportAvailable) 1f else 0.5f
+        }
         binding.mutedTimedItem.setOnClickListener {
             uiHandler.removeCallbacks(refreshMuteTime)
             refreshMuteTime.run()
@@ -134,7 +141,7 @@ class ErrorDisplayDialog(
         // 只暂停按钮点击，保留滚动、系统返回及弹窗外点击
         items.forEach { it.isClickable = false }
         binding.root.doOnAttach { view ->
-            val restoreClicks = Runnable { items.forEach { it.isClickable = true } }
+            val restoreClicks = Runnable { items.forEach { it.isClickable = it.isEnabled } }
             uiHandler.postDelayed(restoreClicks, PREVENT_ACCIDENTAL_DELAY)
             view.doOnDetach { uiHandler.removeCallbacks(restoreClicks) }
         }

@@ -51,6 +51,7 @@
     <string name="history_optimizing">Otimizando dados</string>
     <string name="history_optimizing_notice">Otimizando dados. Aguarde.</string>
     <string name="history_storage_failed">Falha ao acessar o histórico de falhas.</string>
+    <string name="history_storage_recording_paused">O registro foi pausado por falta de espaço de armazenamento.</string>
     <string name="history_request_timeout">O pedido de histórico de falhas expirou.</string>
     <string name="history_result_changed">O histórico de falhas mudou. Atualize e tente de novo.</string>
     <string name="no_list_data">Ainda sem dados</string>
@@ -140,6 +141,7 @@
     <string name="module_not_fully_activated_tip">A ativação está incompleta e o módulo pode não carregar as configurações. Reinicie o sistema e tente de novo.</string>
     <string name="show_errors_notify">Notificação</string>
     <string name="app_errors_tip">O app parou por uma exceção não tratada. Toque para ver detalhes ou avisar o desenvolvedor do app.</string>
+    <string name="app_errors_storage_paused_tip">O app parou por uma exceção não tratada. O registro foi pausado por falta de espaço de armazenamento.</string>
     <string name="batch_operations">Operações em lote</string>
     <plurals name="are_you_sure_apply_site_apps">
         <item quantity="one">Aplicar as configurações a %1$d app?</item>

@@ -291,7 +291,12 @@ class MainActivity : BaseActivity<ActivityMainBinding>() {
         }
         // 功能管理按钮点击事件
         homeBinding.viewErrorReportListItem.setOnClickListener {
-            whenActivated { if (historyStatus != ReportStorageResult.Status.BUSY) navigate<ErrorReportListActivity>() }
+            whenActivated {
+                if (historyStatus != ReportStorageResult.Status.BUSY) navigate<ErrorReportListActivity>()
+                else FrameworkTool.fetchReportRecordingPaused(this) { paused ->
+                    if (!isDestroyed && !isFinishing && paused == true) navigate<ErrorReportListActivity>()
+                }
+            }
         }
         homeBinding.viewMutedErrorAppsItem.setOnClickListener {
             whenActivated { if (historyStatus != ReportStorageResult.Status.BUSY) navigate<MutedAppsActivity>() }

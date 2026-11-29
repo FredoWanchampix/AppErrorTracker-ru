@@ -353,11 +353,11 @@ object FrameworkHooker : YukiBaseHooker() {
 
         // 报告写入与系统完成崩溃处理可能以任意顺序到达主线程
         var isCrashFinalized = false
-        var isReportRecorded = false
+        var isReportHandled = false
 
         /** 两个回调均完成后才展示模块提醒 */
         fun showWhenReady(context: Context) {
-            if (!isCrashFinalized || !isReportRecorded || !AppErrorRecordData.isReady) return
+            if (!isCrashFinalized || !isReportHandled || isReleased) return
             runCatching { handleShowAppErrorUi(context) }.onFailure { YLog.error("Cannot show app crash UI", it) }
         }
 
@@ -479,7 +479,7 @@ object FrameworkHooker : YukiBaseHooker() {
      * @param report 异常报告
      * @param forceSilent 忽略配置模板，强制不提醒
      * @param processName 发生异常的进程名称
-     * @param onRecorded 记录或合并完成后的报告
+     * @param onRecorded 处理完成后的报告，未保存时为 null，提醒仍继续
      * @return 是否已接收本次异常
      */
     fun handleAppErrorReport(
@@ -487,9 +487,9 @@ object FrameworkHooker : YukiBaseHooker() {
         report: AppErrorReportBean,
         forceSilent: Boolean = false,
         processName: String = report.packageName,
-        onRecorded: (AppErrorReportBean, AppErrorConfigType) -> Unit = { _, _ -> }
+        onRecorded: (AppErrorReportBean?, AppErrorConfigType) -> Unit = { _, _ -> }
     ): Boolean {
-        if (!AppErrorRecordData.isReady) return false
+        if (!AppErrorRecordData.canHandleReports) return false
         val packageName = report.packageName
         val userId = report.userId
         val pid = report.pid
@@ -536,17 +536,16 @@ object FrameworkHooker : YukiBaseHooker() {
             else -> AppErrorConfigType.NOTHING
         }
         return AppErrorRecordData.record(report) { recorded ->
-            if (recorded == null) return@record
-            if (recorded.isNew && ConfigData.isAutoPrintErrorStackToLogcatEnabled) {
-                val stackTrace = recorded.report.stackTrace
+            if (recorded?.isNew == true && ConfigData.isAutoPrintErrorStackToLogcatEnabled) {
+                val stackTrace = checkNotNull(recorded.report).stackTrace
                 // 使用能拆分长消息的重载，只写入 logcat
                 if (stackTrace.isNotBlank() && stackTrace != "unknown") Log.e(YLog.Config.tag, stackTrace, null)
             }
-            YLog.info(
+            if (recorded?.report != null) YLog.info(
                 "Received ${if (forceSilent) "supplemental" else "crash"} application data" +
                     "${if (userId != 0) " --user $userId" else ""} --pid $pid"
             )
-            onRecorded(recorded.report, type)
+            onRecorded(recorded?.report, type)
         }
     }
 
@@ -578,7 +577,7 @@ object FrameworkHooker : YukiBaseHooker() {
             // 必要成员全部找到后才接管崩溃 UI，避免拦截后无法完成系统等待的结果
             showErrorUi.hook().before {
                 val data = firstArg().get<Message>()?.obj ?: return@before
-                if (handledCrashes.remove(data) != true || !AppErrorRecordData.isReady) return@before
+                if (handledCrashes.remove(data) != true || isReleased) return@before
                 val errorResult = resultField.copy().of(data).get() ?: return@before
                 setResult.copy().of(errorResult).invoke(forceQuit)
                 result = null
@@ -599,7 +598,7 @@ object FrameworkHooker : YukiBaseHooker() {
                 }
             }
             crashInController.hook().before {
-                if (!AppErrorRecordData.isReady) return@before
+                if (!AppErrorRecordData.canHandleReports) return@before
                 val context = hostApplication ?: firstFieldOrNull { name = "mContext" }?.of(instance)?.get<Context>() ?: return@before
                 val proc = firstArg().get() ?: return@before YLog.warn("Received but got null ProcessRecord")
                 // controller 可能同步结束 Activity 和清理 pid，必须在调用前保存
@@ -823,17 +822,17 @@ object FrameworkHooker : YukiBaseHooker() {
                         YLog.info("Opened \"$packageName\" --user $userId")
                     }
                     ACTION_MUTE_TIMED -> {
-                        if (!AppErrorRecordData.isReady) return@registerReceiver
+                        if (!AppErrorRecordData.canHandleReports) return@registerReceiver
                         addTimedManualMute(context, packageName, userId, SystemClock.elapsedRealtime() + CrashFloodTracker.MUTE_DURATION_MS)
                         YLog.info("Muted \"$packageName\" --user $userId for 3 minutes")
                     }
                     ACTION_MUTE_UNTIL_UNLOCK -> {
-                        if (!AppErrorRecordData.isReady) return@registerReceiver
+                        if (!AppErrorRecordData.canHandleReports) return@registerReceiver
                         addManualMute(context, packageName, userId, untilUnlock = true, context.appNameOf(packageName).ifBlank { packageName })
                         YLog.info("Muted \"$packageName\" --user $userId until unlocks")
                     }
                     ACTION_MUTE_UNTIL_RESTART -> {
-                        if (!AppErrorRecordData.isReady) return@registerReceiver
+                        if (!AppErrorRecordData.canHandleReports) return@registerReceiver
                         addManualMute(context, packageName, userId, untilUnlock = false, context.appNameOf(packageName).ifBlank { packageName })
                         YLog.info("Muted \"$packageName\" --user $userId until restarts")
                     }
@@ -1024,7 +1023,7 @@ object FrameworkHooker : YukiBaseHooker() {
 
         /** 使用通知推送异常信息 */
         fun showAppErrorsWithNotify() {
-            val fileName = reportFileName.takeIf { it.isNotBlank() } ?: return
+            val fileName = reportFileName.takeIf { it.isNotBlank() }
             // 同一用户下，一个应用的多个进程共用一条通知
             val notificationTag = "$userId:$packageName"
 
@@ -1034,7 +1033,7 @@ object FrameworkHooker : YukiBaseHooker() {
                 PendingIntent.getBroadcast(
                     context, 0,
                     Intent(action).setPackage(context.packageName).apply {
-                        data = "apperrortracker://report/$fileName".toUri()
+                        data = "apperrortracker://report/${fileName ?: "$userId:$packageName:$pid"}".toUri()
                         putExtra(EXTRA_PACKAGE_NAME, packageName)
                         putExtra(EXTRA_USER_ID, userId)
                         putExtra(EXTRA_NOTIFICATION_TAG, notificationTag)
@@ -1057,11 +1056,14 @@ object FrameworkHooker : YukiBaseHooker() {
                 channelId = APP_ERROR_TRACKER_CHANNEL_ID,
                 channelName = module.resources.getString(R.string.app_name),
                 title = errorNotifyTitle,
-                content = module.resources.getString(R.string.app_errors_tip),
+                content = module.resources.getString(
+                    if (fileName == null && AppErrorRecordData.isRecordingPaused) R.string.app_errors_storage_paused_tip
+                    else R.string.app_errors_tip
+                ),
                 icon = IconCompat.createWithBitmap(module.resources.getDrawableCompat(R.drawable.ic_notify).toBitmap()),
                 largeIcon = context.appIconOf(packageName)?.toBitmap(),
                 color = 0xFFFF6200.toInt(),
-                intent = ErrorReportDetailActivity.intent(fileName).apply { data = fileName.toUri() },
+                intent = fileName?.let { ErrorReportDetailActivity.intent(it).apply { data = it.toUri() } },
                 notificationId = 0,
                 actions = actions,
                 notificationTag = notificationTag
@@ -1084,7 +1086,7 @@ object FrameworkHooker : YukiBaseHooker() {
                 isShowCloseAppButton = isActualApp
             ), reportFileName, displayId
         )
-        if (!AppErrorRecordData.isReady || isMutedByCrashFlood) return
+        if (isReleased || isMutedByCrashFlood) return
         // 排队的旧提醒也不能在限时忽略生效后发出
         val muted = synchronized(muteLock) {
             val now = SystemClock.elapsedRealtime()
@@ -1113,14 +1115,14 @@ object FrameworkHooker : YukiBaseHooker() {
         val packageName = display.packageName
         val userId = display.userId
         fun isAllowed() = synchronized(muteLock) {
-            AppErrorRecordData.isReady && !isReleased && !isManuallyMuted(packageName, userId) &&
+            !isReleased && !isManuallyMuted(packageName, userId) &&
                 !crashFloods.isMuted(packageName, userId, SystemClock.elapsedRealtime())
         }
         val resources = module.resources
         fun showFailure() {
             if (isAllowed()) context.toast(resources.getString(R.string.system_dialog_creation_failed))
         }
-        if (displayId != Display.DEFAULT_DISPLAY || fileName.isBlank()) {
+        if (displayId != Display.DEFAULT_DISPLAY) {
             YLog.warn(
                 "Cannot create system crash dialog: " +
                     "package=$packageName, user=$userId, display=$displayId, reportAvailable=${fileName.isNotBlank()}"
@@ -1145,6 +1147,7 @@ object FrameworkHooker : YukiBaseHooker() {
         }.onFailure { YLog.warn("Cannot initialize system crash dialog", it) }.getOrNull() ?: return showFailure()
         renderer.show(
             display = display,
+            isReportAvailable = fileName.isNotBlank(),
             isAllowed = ::isAllowed,
             onFailure = ::showFailure,
             onAction = { action, expiresAt ->
@@ -1178,9 +1181,9 @@ object FrameworkHooker : YukiBaseHooker() {
             errorActivity = this@handleAppErrorReport.errorActivity
         }
         return handleAppErrorReport(context, report, processName = processName) { saved, type ->
-            reportFileName = saved.jsonFileName
+            reportFileName = saved?.jsonFileName.orEmpty()
             showingType = type
-            isReportRecorded = true
+            isReportHandled = true
             val appPackage = appInfo?.packageName
             if (appPackage != null && appPackage != BuildConfigWrapper.APPLICATION_ID)
                 isMutedByCrashFlood = recordCrashFlood(context, appPackage, userId, showingType)

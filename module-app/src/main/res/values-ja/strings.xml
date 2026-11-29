@@ -51,6 +51,7 @@
     <string name="history_optimizing">データを最適化中</string>
     <string name="history_optimizing_notice">データを最適化中です。お待ちください。</string>
     <string name="history_storage_failed">クラッシュ履歴にアクセスできません。</string>
+    <string name="history_storage_recording_paused">ストレージの空き容量が不足しているため、記録を一時停止しました。</string>
     <string name="history_request_timeout">クラッシュ履歴の取得がタイムアウトしました。</string>
     <string name="history_result_changed">クラッシュ履歴が変わりました。更新して再試行してください。</string>
     <string name="no_list_data">まだデータがありません</string>
@@ -139,6 +140,7 @@
     <string name="module_not_fully_activated_tip">モジュールが一部しか有効でないため、設定を読み込めない場合があります。システムを再起動して再試行してください。</string>
     <string name="show_errors_notify">通知で知らせる</string>
     <string name="app_errors_tip">未処理の例外でアプリが停止しました。タップで詳細の確認やアプリ開発者への報告ができます。</string>
+    <string name="app_errors_storage_paused_tip">未処理の例外でアプリが停止しました。ストレージの空き容量が不足しているため、記録を一時停止しました。</string>
     <string name="batch_operations">一括操作</string>
     <plurals name="are_you_sure_apply_site_apps">
         <item quantity="other">%1$d 個のアプリに設定を一括適用しますか？</item>

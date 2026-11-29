@@ -50,6 +50,7 @@
     <string name="history_optimizing">Optimizing data</string>
     <string name="history_optimizing_notice">Data is being optimized. Please wait.</string>
     <string name="history_storage_failed">Unable to access crash history.</string>
+    <string name="history_storage_recording_paused">Recording is paused due to insufficient storage space.</string>
     <string name="history_request_timeout">The crash history request timed out.</string>
     <string name="history_result_changed">Crash history has changed. Please refresh and try again.</string>
     <string name="no_list_data">No data yet</string>
@@ -139,6 +140,7 @@
     <string name="module_not_fully_activated_tip">The module is not fully activated and may fail to load the current settings. Restart the system and try again.</string>
     <string name="show_errors_notify">Notification Alert</string>
     <string name="app_errors_tip">The app crashed because of an unhandled exception. Tap to view details or report it to the app developer.</string>
+    <string name="app_errors_storage_paused_tip">The app crashed because of an unhandled exception. Recording is paused due to insufficient storage space.</string>
     <string name="batch_operations">Batch Operations</string>
     <plurals name="are_you_sure_apply_site_apps">
         <item quantity="one">Are you sure you want to apply settings to %1$d app at once?</item>

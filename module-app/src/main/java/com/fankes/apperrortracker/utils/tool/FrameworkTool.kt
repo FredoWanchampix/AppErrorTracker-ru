@@ -74,6 +74,7 @@ object FrameworkTool {
     private const val CALL_APP_ERROR_REPORTS_CHANGED = "call_app_error_reports_changed"
     private const val CALL_MUTED_APPS_CHANGED = "call_muted_apps_changed"
     private const val CALL_APP_USERS_GET = "call_app_users_get"
+    private const val CALL_REPORT_RECORDING_PAUSED_GET = "report_recording_paused_get"
     private const val CALL_DEBUG_LOG_DATA_CLEAR = "call_debug_log_data_clear"
     private const val CALL_DEBUG_LOG_DATA_CLEAR_RESULT = "call_debug_log_data_clear_result"
 
@@ -81,6 +82,7 @@ object FrameworkTool {
     private val CALL_APP_LIST_DATA_GET = ChannelData<AppFiltersBean>("call_app_info_list_data_get")
     private val CALL_APP_LIST_DATA_GET_RESULT = ChannelData<ArrayList<AppInfoBean>>("call_app_info_list_data_get_result")
     private val CALL_APP_USERS_RESULT = ChannelData<ArrayList<AppUserBean>>("call_app_users_result")
+    private val CALL_REPORT_RECORDING_PAUSED_RESULT = ChannelData<Boolean>("report_recording_paused_result")
     private val CALL_DEBUG_LOG_DATA_GET_RESULT = ChannelData<ArrayList<DebugLogBean>>("call_debug_log_data_get_result")
 
     private val CALL_APP_INFOS_GET = ChannelData<Pair<String, ArrayList<Pair<String, Int>>>>("call_app_infos_get")
@@ -177,6 +179,9 @@ object FrameworkTool {
             unmuteAll: () -> Unit
         ) {
             instance?.dataChannel?.with {
+                wait(CALL_REPORT_RECORDING_PAUSED_GET) {
+                    put(CALL_REPORT_RECORDING_PAUSED_RESULT, AppErrorRecordData.refreshRecordingPaused())
+                }
                 wait(CALL_APP_ERROR_REPORT_HISTORY_EXPORT_CANCEL, result = AppErrorRecordData::cancelExport)
                 wait(CALL_APP_ERROR_REPORT_HISTORY_REQUEST) { (id, payload) ->
                     fun reply(result: ReportStorageResult<List<Any>?>) {
@@ -286,6 +291,7 @@ object FrameworkTool {
                 }
             }
         }
+
         private fun handleMutedAppsRequest(
             action: MuteAction,
             mutedApps: () -> List<MutedAppBean>,
@@ -474,6 +480,19 @@ object FrameworkTool {
     suspend fun fetchExportReports(context: Context, fileNames: List<String>) = withContext(Dispatchers.Main.immediate) {
         awaitHistoryResponse(context, ExportBatch(ArrayList(fileNames)), REQUEST_TIMEOUT_MS) { it.filterIsInstance<AppErrorReportBean>() }
     }
+
+    /**
+     * 获取报告记录是否因低存储暂停，不依赖历史索引状态
+     * @param context 实例
+     * @param result 暂停状态，超时为 null
+     */
+    fun fetchReportRecordingPaused(context: Context, result: (Boolean?) -> Unit) =
+        request(context, CALL_REPORT_RECORDING_PAUSED_RESULT.key, result) { receive ->
+            context.systemDataChannel().with {
+                wait(CALL_REPORT_RECORDING_PAUSED_RESULT, result = receive)
+                put(CALL_REPORT_RECORDING_PAUSED_GET)
+            }
+        }
 
     /** 获取异常记录总数，不传输正文 */
     fun fetchAppErrorCount(context: Context, result: (ReportStorageResult<Int>) -> Unit) =

@@ -51,6 +51,7 @@
     <string name="history_optimizing">正在最佳化資料</string>
     <string name="history_optimizing_notice">正在進行資料最佳化，請稍候</string>
     <string name="history_storage_failed">無法存取異常歷史</string>
+    <string name="history_storage_recording_paused">由於儲存空間不足，已暫停紀錄</string>
     <string name="history_request_timeout">請求異常歷史逾時</string>
     <string name="history_result_changed">異常歷史已變更，請重新整理後再試</string>
     <string name="no_list_data">暫時沒有紀錄</string>
@@ -139,6 +140,7 @@
     <string name="module_not_fully_activated_tip">模組未完全啟用，可能無法載入當前設定項，建議重新啟動後重試。</string>
     <string name="show_errors_notify">通知提醒</string>
     <string name="app_errors_tip">應用發生了未處理的異常而當機，輕觸查看詳情或回報給應用開發者。</string>
+    <string name="app_errors_storage_paused_tip">應用發生了未處理的異常而當機，由於儲存空間不足，已暫停紀錄。</string>
     <string name="batch_operations">批次操作</string>
     <plurals name="are_you_sure_apply_site_apps">
         <item quantity="other">你確定要一次性應用設定給 %1$d 個應用嗎？</item>
