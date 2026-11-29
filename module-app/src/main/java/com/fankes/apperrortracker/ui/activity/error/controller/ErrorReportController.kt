@@ -513,7 +513,8 @@ class ErrorReportController(
                 FrameworkTool.muteErrorApp(activity, MutedAppBean(type, app.first, app.second)) { result ->
                     if (activity.isDestroyed || version != reportVersion) return@muteErrorApp
                     mutePending = false
-                    if (result.status != ReportStorageResult.Status.READY) activity.showReportStorageNotice(result.status)
+                    if (result.status != ReportStorageResult.Status.READY)
+                        return@muteErrorApp activity.showReportStorageNotice(result.status)
                     refreshMuteAction()
                 }
             }

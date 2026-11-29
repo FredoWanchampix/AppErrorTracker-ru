@@ -169,7 +169,7 @@ object FrameworkTool {
                 .onFailure { YLog.error("Cannot notify muted apps changes", it) }
         }
 
-        /** 监听异常历史与限时忽略请求，未就绪时立即回复 */
+        /** 监听异常历史与忽略请求，历史未就绪时仅拒绝历史请求 */
         fun onReportHistoryRequest(
             appInfo: (String, Int) -> AppInfoBean,
             mutedApps: () -> List<MutedAppBean>,
@@ -299,31 +299,27 @@ object FrameworkTool {
             mute: (MutedAppBean) -> Unit,
             unmute: (MutedAppBean) -> Unit,
             unmuteAll: () -> Unit
-        ): ReportStorageResult<List<Any>> {
-            val status = AppErrorRecordData.currentStatus
-            if (status != ReportStorageResult.Status.READY) return ReportStorageResult(status)
-            return runCatching {
-                val value = when (action.type) {
-                    MuteAction.Type.LIST -> mutedApps()
-                    MuteAction.Type.COUNT -> listOf(mutedCount())
-                    MuteAction.Type.MUTE -> {
-                        mute(checkNotNull(action.app))
-                        emptyList()
-                    }
-                    MuteAction.Type.UNMUTE -> {
-                        unmute(checkNotNull(action.app))
-                        emptyList()
-                    }
-                    MuteAction.Type.CLEAR -> {
-                        unmuteAll()
-                        emptyList()
-                    }
+        ) = runCatching {
+            val value = when (action.type) {
+                MuteAction.Type.LIST -> mutedApps()
+                MuteAction.Type.COUNT -> listOf(mutedCount())
+                MuteAction.Type.MUTE -> {
+                    mute(checkNotNull(action.app))
+                    emptyList()
                 }
-                ReportStorageResult(status, value)
-            }.getOrElse {
-                YLog.error("Cannot handle muted apps request", it)
-                ReportStorageResult(ReportStorageResult.Status.FAILED)
+                MuteAction.Type.UNMUTE -> {
+                    unmute(checkNotNull(action.app))
+                    emptyList()
+                }
+                MuteAction.Type.CLEAR -> {
+                    unmuteAll()
+                    emptyList()
+                }
             }
+            ReportStorageResult(ReportStorageResult.Status.READY, value)
+        }.getOrElse {
+            YLog.error("Cannot handle muted apps request", it)
+            ReportStorageResult(ReportStorageResult.Status.FAILED)
         }
 
         private fun handleReportHistoryRequest(payload: Any, appInfo: (String, Int) -> AppInfoBean): List<Any>? = when (payload) {

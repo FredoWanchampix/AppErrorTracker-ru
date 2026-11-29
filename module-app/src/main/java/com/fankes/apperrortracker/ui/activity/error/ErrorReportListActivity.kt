@@ -69,7 +69,6 @@ import com.fankes.apperrortracker.ui.window.AppPopupMenu
 import com.fankes.apperrortracker.utils.factory.preserveItemOffsets
 import com.fankes.apperrortracker.utils.factory.showDialog
 import com.fankes.apperrortracker.utils.factory.showReportStorageNotice
-import com.fankes.apperrortracker.utils.factory.storageStatusMessageRes
 import com.fankes.apperrortracker.utils.factory.toFileTime
 import com.fankes.apperrortracker.utils.factory.toast
 import com.fankes.apperrortracker.utils.tool.AppIconLoader
@@ -520,7 +519,7 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
         reportController?.onResume()
         refreshRecordingStatus()
         FrameworkTool.fetchAppUsers(this) {
-            if (it == null || isDestroyed) return@fetchAppUsers
+            if (it == null || isClosingForStorage || isDestroyed) return@fetchAppUsers
             if (displayedItems.isNotEmpty()) reportAdapter.wrapper.notifyItemRangeChanged(0, displayedItems.size)
             issuePage?.binding?.history?.listView?.adapter?.let { adapter ->
                 if (adapter.itemCount > 0) adapter.notifyAllItemsChanged()
@@ -650,7 +649,7 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
             )
             FrameworkTool.fetchAppErrorReportsData(this, request) { result ->
                 loading = false
-                if (issuePage !== active || isDestroyed) return@fetchAppErrorReportsData
+                if (isClosingForStorage || issuePage !== active || isDestroyed) return@fetchAppErrorReportsData
                 val data = result.value ?: run {
                     val hasChanged = result.status == ReportStorageResult.Status.CHANGED
                     if (hasChanged) pendingRefresh = true
@@ -764,7 +763,7 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
         container.prepare(detailBinding.root, onOpened = controller::onOpened, onClosed = ::onReportClosed)
         controller.onResume()
         FrameworkTool.fetchAppErrorReportsDetail(this, listOf(fileName)) { reports ->
-            if (isDestroyed || reportController !== controller) return@fetchAppErrorReportsDetail
+            if (isClosingForStorage || isDestroyed || reportController !== controller) return@fetchAppErrorReportsDetail
             if (reports.status != ReportStorageResult.Status.READY) {
                 container.close()
                 return@fetchAppErrorReportsDetail showStorageFailure(reports.status)
@@ -857,13 +856,8 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
 
     private fun showStorageFailure(status: ReportStorageResult.Status) {
         if (isClosingForStorage || isFinishing || isDestroyed) return
-        if (status == ReportStorageResult.Status.BUSY) {
-            refreshRecordingStatus { paused ->
-                if (paused == true || isClosingForStorage) return@refreshRecordingStatus
-                isClosingForStorage = true
-                showReportStorageNotice(status, ::finish)
-            }
-        } else toast(getString(status.storageStatusMessageRes()))
+        isClosingForStorage = true
+        showReportStorageNotice(status)
     }
 
     private fun ReportHistoryBean.Row.toRecordItem() = RecordItem(
@@ -876,16 +870,15 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
         sortCount = sortCount
     )
 
-    private fun refreshRecordingStatus(onResult: (Boolean?) -> Unit = {}) {
+    private fun refreshRecordingStatus() {
         val requestId = ++recordingStatusRequestId
         FrameworkTool.fetchReportRecordingPaused(this) { paused ->
-            if (isDestroyed || isFinishing || requestId != recordingStatusRequestId) return@fetchReportRecordingPaused
+            if (isClosingForStorage || isDestroyed || isFinishing || requestId != recordingStatusRequestId) return@fetchReportRecordingPaused
             if (paused != null) {
                 isRecordingPaused = paused
                 history.storageWarning.isVisible = paused
                 issuePage?.binding?.history?.storageWarning?.isVisible = paused
             }
-            onResult(paused)
         }
     }
 
@@ -937,18 +930,12 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
             anchorMemberCount = anchor?.memberCount
         )
         FrameworkTool.fetchAppErrorReportsData(this, request) { result ->
-            if (isDestroyed || requestId != refreshRequestId) return@fetchAppErrorReportsData
+            if (isClosingForStorage || isDestroyed || requestId != refreshRequestId) return@fetchAppErrorReportsData
             activeRefreshScrollToTop = null
             val data = result.value
             if (data == null) {
                 setHistoryViewControlsEnabled(true)
                 history.swipeRefreshLayout.isRefreshing = false
-                if (displayedItems.isEmpty() && result.status != ReportStorageResult.Status.BUSY) {
-                    history.titleCountText.text = getString(result.status.storageStatusMessageRes())
-                    history.listNoDataView.text = getString(result.status.storageStatusMessageRes())
-                    history.listNoDataView.isVisible = true
-                    history.filterEmptyActions.isVisible = false
-                }
                 showStorageFailure(result.status)
                 return@fetchAppErrorReportsData
             }
@@ -982,7 +969,7 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
         val limit = if (mode == PageLoadMode.PREPEND) pageOffset - start else ReportHistoryBean.PAGE_SIZE
         val request = ReportHistoryBean.Request(query = committedQuery, offset = start, revision = revision, limit = limit)
         FrameworkTool.fetchAppErrorReportsData(this, request) { result ->
-            if (isDestroyed || requestId != refreshRequestId) return@fetchAppErrorReportsData
+            if (isClosingForStorage || isDestroyed || requestId != refreshRequestId) return@fetchAppErrorReportsData
             isLoadingPage = false
             val data = result.value
             if (data == null) {
@@ -1123,6 +1110,7 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
     }
 
     private fun updateSelectionViews() {
+        if (isClosingForStorage) return
         history.sortIcon.isVisible = !selection.isActive && (totalReports > 0 || isFiltering)
         history.multiSelectIcon.isVisible = totalRows > 0 || selection.isActive
         history.multiSelectIcon.imageTintList = ColorStateList.valueOf(
@@ -1290,7 +1278,7 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
         val listView = history.listView
 
         fun commit(updates: (ListUpdateCallback) -> Unit) {
-            if (isDestroyed || updateId != listUpdateId) return
+            if (isClosingForStorage || isDestroyed || updateId != listUpdateId) return
             // 先准备查询结果和列表差分，收起完成后再替换转场使用的来源条目
             if (openedReportFile != null || issuePage != null) {
                 pendingHistoryCommit = { commit(updates) }

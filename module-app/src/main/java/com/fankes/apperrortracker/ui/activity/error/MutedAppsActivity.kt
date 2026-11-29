@@ -164,7 +164,7 @@ class MutedAppsActivity : BaseActivity<ActivityMutedAppsBinding>() {
         // 执行更新
         refreshData()
         FrameworkTool.fetchAppUsers(this) {
-            if (it != null && !isDestroyed) onChanged?.invoke(false)
+            if (it != null && !isClosingForStorage && !isDestroyed) onChanged?.invoke(false)
         }
     }
 
@@ -176,7 +176,7 @@ class MutedAppsActivity : BaseActivity<ActivityMutedAppsBinding>() {
         mutedAppsVersion = FrameworkTool.mutedErrorAppsVersion.value
         binding.swipeRefreshLayout.isRefreshing = showIndicator
         FrameworkTool.fetchMutedErrorAppsData(context = this) { result ->
-            if (isDestroyed || requestId != refreshRequestId) return@fetchMutedErrorAppsData
+            if (isClosingForStorage || isDestroyed || requestId != refreshRequestId) return@fetchMutedErrorAppsData
             val apps = result.value
             if (apps == null) {
                 pendingScrollToTop = false
@@ -199,7 +199,7 @@ class MutedAppsActivity : BaseActivity<ActivityMutedAppsBinding>() {
             val packages = apps.map { it.packageName to it.userId }.distinct()
             if (packages.isEmpty()) submitApps()
             else FrameworkTool.fetchAppInfos(this, packages) { infos ->
-                if (isDestroyed || requestId != refreshRequestId) return@fetchAppInfos
+                if (isClosingForStorage || isDestroyed || requestId != refreshRequestId) return@fetchAppInfos
                 infos.forEach { appInfos[it.packageName to it.userId] = it }
                 submitApps()
             }
@@ -212,9 +212,7 @@ class MutedAppsActivity : BaseActivity<ActivityMutedAppsBinding>() {
 
     private fun showStorageFailure(status: ReportStorageResult.Status) {
         if (isClosingForStorage || isFinishing || isDestroyed) return
-        if (status == ReportStorageResult.Status.BUSY) {
-            isClosingForStorage = true
-            showReportStorageNotice(status, ::finish)
-        } else showReportStorageNotice(status)
+        isClosingForStorage = true
+        showReportStorageNotice(status)
     }
 }

@@ -33,10 +33,15 @@ fun ReportStorageResult.Status.storageStatusMessageRes() = when (this) {
     else -> R.string.history_storage_failed
 }
 
-/** 显示历史数据不可用提示，关闭后执行页面操作 */
-fun Activity.showReportStorageNotice(status: ReportStorageResult.Status, onClose: () -> Unit = {}) = showDialog {
+/** 显示历史数据不可用提示，关闭后退出当前页面 */
+fun Activity.showReportStorageNotice(status: ReportStorageResult.Status) = showDialog {
     title = getString(R.string.notice)
-    msg = getString(status.storageStatusMessageRes())
-    confirmButton(getString(R.string.got_it)) { onClose() }
-    onCancel(onClose)
+    msg = getString(when (status) {
+        ReportStorageResult.Status.BUSY -> R.string.history_optimizing_notice_dialog
+        ReportStorageResult.Status.TIMEOUT -> R.string.history_request_timeout_dialog
+        ReportStorageResult.Status.CHANGED -> R.string.history_result_changed_dialog
+        else -> R.string.history_storage_failed_dialog
+    })
+    confirmButton(getString(R.string.got_it))
+    onDismiss { finish() }
 }

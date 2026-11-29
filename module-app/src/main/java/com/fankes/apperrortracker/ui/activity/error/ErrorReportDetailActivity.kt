@@ -84,6 +84,7 @@ class ErrorReportDetailActivity : BaseActivity<ActivityErrorReportDetailBinding>
     private val logExport = ReportLogExport(this)
     private lateinit var report: ErrorReportController
     private var reportRequestId = 0
+    private var isClosingForStorage = false
 
     override fun onCreate() {
         report = ErrorReportController(this, binding, logExport) { onBackPressedDispatcher.onBackPressed() }
@@ -111,7 +112,7 @@ class ErrorReportDetailActivity : BaseActivity<ActivityErrorReportDetailBinding>
         val pid = intent.getIntExtra(EXTRA_APP_ERROR_PID, -1)
         val fileName = intent.getStringExtra(EXTRA_APP_ERROR_FILE_NAME)
         fun show(bean: AppErrorReportBean, extra: String) {
-            if (isDestroyed || requestId != reportRequestId) return
+            if (isClosingForStorage || isDestroyed || requestId != reportRequestId) return
             if (!bean.isEmpty) {
                 intent.removeExtra(extra)
                 intent.putExtra(EXTRA_APP_ERROR_REPORT, bean)
@@ -119,9 +120,9 @@ class ErrorReportDetailActivity : BaseActivity<ActivityErrorReportDetailBinding>
             showReport(bean)
         }
         fun showFailure(status: ReportStorageResult.Status) {
-            if (isDestroyed || requestId != reportRequestId) return
-            binding.appPanelScrollView.isVisible = false
-            showReportStorageNotice(status, ::finish)
+            if (isClosingForStorage || isDestroyed || requestId != reportRequestId) return
+            isClosingForStorage = true
+            showReportStorageNotice(status)
         }
         fun showResult(status: ReportStorageResult.Status, bean: AppErrorReportBean?, extra: String) {
             if (status == ReportStorageResult.Status.READY) show(bean ?: AppErrorReportBean(), extra)
@@ -138,7 +139,7 @@ class ErrorReportDetailActivity : BaseActivity<ActivityErrorReportDetailBinding>
                 val bean = runCatching { intent.getSerializableExtraCompat<AppErrorReportBean>(EXTRA_APP_ERROR_REPORT) }.getOrNull()
                 if (bean == null) toastAndFinish(name = "AppErrorReport")
                 else FrameworkTool.fetchAppErrorCount(this) {
-                    if (isDestroyed || requestId != reportRequestId) return@fetchAppErrorCount
+                    if (isClosingForStorage || isDestroyed || requestId != reportRequestId) return@fetchAppErrorCount
                     if (it.status == ReportStorageResult.Status.READY) showReport(bean) else showFailure(it.status)
                 }
             }

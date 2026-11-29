@@ -53,10 +53,14 @@
     <string name="error_history">異常歷史</string>
     <string name="history_optimizing">正在最佳化資料</string>
     <string name="history_optimizing_notice">正在進行資料最佳化，請稍候</string>
-    <string name="history_storage_failed">無法存取異常歷史</string>
+    <string name="history_storage_failed">無法存取</string>
     <string name="history_storage_recording_paused">由於儲存空間不足，已暫停記錄</string>
-    <string name="history_request_timeout">請求異常歷史逾時</string>
-    <string name="history_result_changed">異常歷史已變更，請重新整理後再試</string>
+    <string name="history_request_timeout">請求逾時</string>
+    <string name="history_result_changed">內容已變更，請重新整理後再試</string>
+    <string name="history_optimizing_notice_dialog">正在進行資料最佳化，請稍候。</string>
+    <string name="history_storage_failed_dialog">異常歷史記錄已損壞，請前往偵錯日誌查看詳細資料。</string>
+    <string name="history_request_timeout_dialog">請求異常歷史逾時。</string>
+    <string name="history_result_changed_dialog">內容已變更，請重新整理後再試。</string>
     <string name="no_list_data">暫時沒有記錄</string>
     <string name="confirm">確認</string>
     <string name="cancel">取消</string>
@@ -161,7 +165,7 @@
     <string name="enable_md3_crash_dialog">啟用 Material 3 風格錯誤對話框</string>
     <string name="enable_md3_crash_dialog_tip">此功能在 Android 目標版本為 12 及以上時預設啟用，動態主題色功能僅會在 Android 12 及以上版本生效。</string>
     <string name="use_markdown_report">使用 Markdown 處理報告</string>
-    <string name="use_markdown_report_tip">啟用後，匯出、分享錯誤報告時，將自動處理異常資訊和堆棧為 Markdown 風格文字，方便顯示在即時聊天對話或技術文件中。</string>
+    <string name="use_markdown_report_tip">啟用後，匯出、分享錯誤報告時，將自動處理異常資料和堆棧為 Markdown 風格文字，方便顯示在即時聊天對話或技術文件中。</string>
     <string name="always_use_dark_stack_trace">異常堆棧始終使用深色背景</string>
     <string name="always_use_dark_stack_trace_tip">啟用後，異常堆棧的背景始終使用夜間模式的深色配色顯示。</string>
     <string name="project_promotion">推廣設定</string>

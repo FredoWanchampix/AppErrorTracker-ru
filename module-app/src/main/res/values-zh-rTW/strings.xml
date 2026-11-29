@@ -53,10 +53,14 @@
     <string name="error_history">異常歷史</string>
     <string name="history_optimizing">正在最佳化資料</string>
     <string name="history_optimizing_notice">正在進行資料最佳化，請稍候</string>
-    <string name="history_storage_failed">無法存取異常歷史</string>
+    <string name="history_storage_failed">無法存取</string>
     <string name="history_storage_recording_paused">由於儲存空間不足，已暫停紀錄</string>
-    <string name="history_request_timeout">請求異常歷史逾時</string>
-    <string name="history_result_changed">異常歷史已變更，請重新整理後再試</string>
+    <string name="history_request_timeout">請求逾時</string>
+    <string name="history_result_changed">內容已變更，請重新整理後再試</string>
+    <string name="history_optimizing_notice_dialog">正在進行資料最佳化，請稍候。</string>
+    <string name="history_storage_failed_dialog">異常歷史紀錄已損壞，請前往偵錯日誌查看詳細資訊。</string>
+    <string name="history_request_timeout_dialog">請求異常歷史逾時。</string>
+    <string name="history_result_changed_dialog">內容已變更，請重新整理後再試。</string>
     <string name="no_list_data">暫時沒有紀錄</string>
     <string name="confirm">確認</string>
     <string name="cancel">取消</string>

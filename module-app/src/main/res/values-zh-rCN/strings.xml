@@ -53,10 +53,14 @@
     <string name="error_history">异常历史</string>
     <string name="history_optimizing">正在优化数据</string>
     <string name="history_optimizing_notice">正在进行数据优化，请稍候</string>
-    <string name="history_storage_failed">无法访问异常历史</string>
+    <string name="history_storage_failed">无法访问</string>
     <string name="history_storage_recording_paused">由于存储空间不足，已暂停记录</string>
-    <string name="history_request_timeout">请求异常历史超时</string>
-    <string name="history_result_changed">异常历史已变更，请刷新后重试</string>
+    <string name="history_request_timeout">请求超时</string>
+    <string name="history_result_changed">内容已变更，请刷新后重试</string>
+    <string name="history_optimizing_notice_dialog">正在进行数据优化，请稍候。</string>
+    <string name="history_storage_failed_dialog">异常历史记录已损坏，请前往调试日志查看详细信息。</string>
+    <string name="history_request_timeout_dialog">请求异常历史超时。</string>
+    <string name="history_result_changed_dialog">内容已变更，请刷新后重试。</string>
     <string name="no_list_data">暂时没有记录</string>
     <string name="confirm">确定</string>
     <string name="cancel">取消</string>
