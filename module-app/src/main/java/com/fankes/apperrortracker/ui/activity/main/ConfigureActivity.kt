@@ -23,12 +23,10 @@ package com.fankes.apperrortracker.ui.activity.main
 
 import android.content.Context
 import android.content.res.ColorStateList
-import android.graphics.Rect
 import android.view.View
 import android.view.ViewGroup
 import android.widget.TextView
 import androidx.core.view.isVisible
-import androidx.recyclerview.widget.RecyclerView
 import com.fankes.apperrortracker.R
 import com.fankes.apperrortracker.bean.AppConfigFiltersBean
 import com.fankes.apperrortracker.bean.AppFiltersBean
@@ -52,6 +50,7 @@ import com.fankes.apperrortracker.ui.widget.FilterSummary
 import com.fankes.apperrortracker.ui.widget.VerticalFastScroller
 import com.fankes.apperrortracker.ui.window.AppPopupMenu
 import com.fankes.apperrortracker.utils.factory.currentUserId
+import com.fankes.apperrortracker.utils.factory.preserveItemOffsets
 import com.fankes.apperrortracker.utils.factory.showDialog
 import com.fankes.apperrortracker.utils.tool.AppIconLoader
 import com.fankes.apperrortracker.utils.tool.FrameworkTool
@@ -70,7 +69,6 @@ import com.highcapable.betterandroid.ui.extension.view.layoutManager
 import com.highcapable.betterandroid.ui.extension.view.tag
 import java.text.Collator
 import java.util.Locale
-import java.util.WeakHashMap
 
 class ConfigureActivity : BaseActivity<ActivityConfigBinding>() {
 
@@ -241,23 +239,7 @@ class ConfigureActivity : BaseActivity<ActivityConfigBinding>() {
             ).show()
         }
         binding.listView.apply {
-            val cosmetic = RecyclerCosmetic.fromLinearVertical(context)
-            // FIXME: BetterAndroid 1.1.6 的间距装饰在移除动画中遇到 NO_POSITION 时丢失行间距
-            // Workaround: 保留离场条目最近一次有效间距；升级到修复此缺陷的下个版本并验证后移除包装，直接使用 cosmetic
-            val decoration = object : RecyclerView.ItemDecoration() {
-
-                private val offsets = WeakHashMap<View, Rect>()
-
-                override fun getItemOffsets(outRect: Rect, view: View, parent: RecyclerView, state: RecyclerView.State) {
-                    if (parent.getChildAdapterPosition(view) == RecyclerView.NO_POSITION)
-                        offsets[view]?.let(outRect::set)
-                    else {
-                        cosmetic.itemDecoration.getItemOffsets(outRect, view, parent, state)
-                        offsets.getOrPut(view) { Rect() }.set(outRect)
-                    }
-                }
-            }
-            configAdapter = bindAdapter<AppConfigItem>(RecyclerCosmetic.from(cosmetic.layoutManager, decoration)) {
+            configAdapter = bindAdapter<AppConfigItem>(RecyclerCosmetic.fromLinearVertical(context).preserveItemOffsets()) {
                 onBindDiffer(
                     areItemsTheSame = { oldItem, newItem -> oldItem.key == newItem.key },
                     areContentsTheSame = { oldItem, newItem -> oldItem == newItem }

@@ -36,6 +36,7 @@ import androidx.recyclerview.widget.RecyclerView
 import com.fankes.apperrortracker.R
 import com.fankes.apperrortracker.databinding.AdapterPopupMenuBinding
 import com.fankes.apperrortracker.databinding.PopupMenuBinding
+import com.fankes.apperrortracker.utils.factory.preserveItemOffsets
 import com.highcapable.betterandroid.ui.component.adapter.RecyclerAdapterBuilder
 import com.highcapable.betterandroid.ui.component.adapter.factory.bindAdapter
 import com.highcapable.betterandroid.ui.component.adapter.recycler.cosmetic.RecyclerCosmetic
@@ -244,7 +245,7 @@ class AppPopupMenu<T>(
                     )
                 }
             }
-            bindAdapter<Pair<Int, T>>(RecyclerCosmetic.from(cosmetic.layoutManager, decoration)) {
+            bindAdapter<Pair<Int, T>>(RecyclerCosmetic.from(cosmetic.layoutManager, decoration).preserveItemOffsets()) {
                 onBindData { menuItems }
                 onBindItemView<AdapterPopupMenuBinding> { binding, (title, item), position ->
                     binding.root.apply {

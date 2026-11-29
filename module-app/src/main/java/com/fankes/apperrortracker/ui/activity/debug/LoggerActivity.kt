@@ -34,6 +34,7 @@ import com.fankes.apperrortracker.ui.activity.base.BaseActivity
 import com.fankes.apperrortracker.ui.widget.VerticalFastScroller
 import com.fankes.apperrortracker.ui.window.AppPopupMenu
 import com.fankes.apperrortracker.utils.factory.copyToClipboard
+import com.fankes.apperrortracker.utils.factory.preserveItemOffsets
 import com.fankes.apperrortracker.utils.factory.showDialog
 import com.fankes.apperrortracker.utils.factory.toFileTime
 import com.fankes.apperrortracker.utils.factory.toast
@@ -140,7 +141,7 @@ class LoggerActivity : BaseActivity<ActivityLoggerBinding>() {
         }
         // 设置列表元素和 Adapter
         binding.listView.apply {
-            bindAdapter<DebugLogBean>(RecyclerCosmetic.fromLinearVertical(context, rowSpacing = 5.dp)) {
+            bindAdapter<DebugLogBean>(RecyclerCosmetic.fromLinearVertical(context, rowSpacing = 5.dp).preserveItemOffsets()) {
                 onBindDiffer(
                     areItemsTheSame = { oldItem, newItem ->
                         oldItem.timestamp == newItem.timestamp && oldItem.tag == newItem.tag &&

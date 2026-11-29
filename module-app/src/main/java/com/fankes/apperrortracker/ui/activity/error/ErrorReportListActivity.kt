@@ -65,6 +65,7 @@ import com.fankes.apperrortracker.ui.dialog.HistoryFilterSheet
 import com.fankes.apperrortracker.ui.widget.FilterSummary
 import com.fankes.apperrortracker.ui.widget.VerticalFastScroller
 import com.fankes.apperrortracker.ui.window.AppPopupMenu
+import com.fankes.apperrortracker.utils.factory.preserveItemOffsets
 import com.fankes.apperrortracker.utils.factory.showDialog
 import com.fankes.apperrortracker.utils.factory.showReportStorageNotice
 import com.fankes.apperrortracker.utils.factory.storageStatusMessageRes
@@ -456,7 +457,7 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
                 }
             }
             val decoration = RecyclerCosmetic.fromLinearVertical(context).itemDecoration
-            reportAdapter = bindAdapter<RecordItem>(RecyclerCosmetic.from(layout, decoration)) {
+            reportAdapter = bindAdapter<RecordItem>(RecyclerCosmetic.from(layout, decoration).preserveItemOffsets()) {
                 onBindData { displayedItems }
                 onBindItemView<AdapterErrorReportListBinding> { header, item, position ->
                     bindRecordHeader(header, item, if (item.isIssue) item.issueSummary() else item.errors.exceptionMessage)
@@ -696,7 +697,7 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
             bindHistoryScrolling(listView, { item.memberCount }, { offset }) { target ->
                 load(target, mode = PageLoadMode.JUMP)
             }
-            adapter = listView.bindAdapter<AppErrorReportBean.SummaryBean> {
+            adapter = listView.bindAdapter<AppErrorReportBean.SummaryBean>(RecyclerCosmetic.fromLinearVertical(listView.context).preserveItemOffsets()) {
                 onBindData { reports }
                 onBindItemView<AdapterErrorReportListBinding> { header, report, _ ->
                     val record = RecordItem(report, report.versionBrand, report.crossTime(this@ErrorReportListActivity))

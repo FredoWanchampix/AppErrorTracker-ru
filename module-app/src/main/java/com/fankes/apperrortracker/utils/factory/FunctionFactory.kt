@@ -34,6 +34,8 @@ import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.content.res.Resources
 import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Rect
 import android.graphics.drawable.Drawable
 import android.net.Uri
 import android.os.Bundle
@@ -49,6 +51,7 @@ import android.widget.Toast
 import androidx.core.app.NotificationCompat
 import androidx.core.graphics.drawable.IconCompat
 import androidx.core.net.toUri
+import androidx.recyclerview.widget.RecyclerView
 import com.fankes.apperrortracker.R
 import com.fankes.apperrortracker.wrapper.BuildConfigWrapper
 import com.google.android.material.snackbar.Snackbar
@@ -61,6 +64,7 @@ import com.highcapable.betterandroid.system.extension.component.hasLaunchActivit
 import com.highcapable.betterandroid.system.extension.component.isComponentEnabled
 import com.highcapable.betterandroid.system.extension.component.primaryCpuAbi
 import com.highcapable.betterandroid.system.extension.component.versionCodeCompat
+import com.highcapable.betterandroid.ui.component.adapter.recycler.cosmetic.RecyclerCosmetic
 import com.highcapable.betterandroid.ui.component.notification.factory.NotificationChannel
 import com.highcapable.betterandroid.ui.component.notification.factory.createNotification
 import com.highcapable.betterandroid.ui.component.notification.type.NotificationImportance
@@ -73,6 +77,7 @@ import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
+import java.util.WeakHashMap
 
 /**
  * 当前进程所属用户 ID
@@ -184,6 +189,33 @@ fun Context.isSystemAppOf(
     packageName: String,
     applicationInfo: ApplicationInfo? = packageManager.getPackageInfoOrNull(packageName)?.applicationInfo
 ) = ((applicationInfo?.flags ?: 0) and ApplicationInfo.FLAG_SYSTEM) != 0
+
+/**
+ * 保留离场条目最近一次有效间距，同时保留原装饰器的绘制行为
+ * @return 使用原布局管理器并包装间距装饰器的 [RecyclerCosmetic]
+ */
+fun <LM : RecyclerView.LayoutManager, D : RecyclerView.ItemDecoration> RecyclerCosmetic<LM, D>.preserveItemOffsets(): RecyclerCosmetic<LM, RecyclerView.ItemDecoration> {
+    val decoration = itemDecoration
+    // FIXME: BetterAndroid 1.1.6 的间距装饰在移除动画中遇到 NO_POSITION 时丢失行间距
+    // Workaround: 保留离场条目最近一次有效间距；升级到修复此缺陷的下个版本并验证后移除包装
+    return RecyclerCosmetic.from(layoutManager, object : RecyclerView.ItemDecoration() {
+
+        private val offsets = WeakHashMap<View, Rect>()
+
+        override fun getItemOffsets(outRect: Rect, view: View, parent: RecyclerView, state: RecyclerView.State) {
+            if (parent.getChildAdapterPosition(view) == RecyclerView.NO_POSITION)
+                offsets[view]?.let(outRect::set)
+            else {
+                decoration.getItemOffsets(outRect, view, parent, state)
+                offsets.getOrPut(view) { Rect() }.set(outRect)
+            }
+        }
+
+        override fun onDraw(canvas: Canvas, parent: RecyclerView, state: RecyclerView.State) = decoration.onDraw(canvas, parent, state)
+
+        override fun onDrawOver(canvas: Canvas, parent: RecyclerView, state: RecyclerView.State) = decoration.onDrawOver(canvas, parent, state)
+    })
+}
 
 /**
  * [List]<[T]> 转换为 [ArrayList]<[T]>

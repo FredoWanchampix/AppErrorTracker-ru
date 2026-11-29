@@ -37,6 +37,7 @@ import com.fankes.apperrortracker.databinding.ActivityMutedAppsBinding
 import com.fankes.apperrortracker.databinding.AdapterMutedAppsBinding
 import com.fankes.apperrortracker.ui.activity.base.BaseActivity
 import com.fankes.apperrortracker.ui.widget.VerticalFastScroller
+import com.fankes.apperrortracker.utils.factory.preserveItemOffsets
 import com.fankes.apperrortracker.utils.factory.showDialog
 import com.fankes.apperrortracker.utils.factory.showReportStorageNotice
 import com.fankes.apperrortracker.utils.factory.timedMuteText
@@ -44,6 +45,7 @@ import com.fankes.apperrortracker.utils.tool.AppIconLoader
 import com.fankes.apperrortracker.utils.tool.FrameworkTool
 import com.fankes.apperrortracker.wrapper.BuildConfigWrapper
 import com.highcapable.betterandroid.ui.component.adapter.factory.bindAdapter
+import com.highcapable.betterandroid.ui.component.adapter.recycler.cosmetic.RecyclerCosmetic
 import com.highcapable.betterandroid.ui.component.adapter.recycler.factory.smoothScrollToFirstPosition
 import com.highcapable.betterandroid.ui.extension.component.launch
 import com.highcapable.betterandroid.ui.extension.component.runDelayed
@@ -112,7 +114,7 @@ class MutedAppsActivity : BaseActivity<ActivityMutedAppsBinding>() {
             }
         }
         // 设置列表元素和 Adapter
-        binding.listView.bindAdapter<MutedAppItem> {
+        binding.listView.bindAdapter<MutedAppItem>(RecyclerCosmetic.fromLinearVertical(this).preserveItemOffsets()) {
             onBindDiffer(
                 areItemsTheSame = { oldItem, newItem ->
                     oldItem.app.packageName == newItem.app.packageName && oldItem.app.type == newItem.app.type &&

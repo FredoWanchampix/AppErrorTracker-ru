@@ -29,6 +29,7 @@ import androidx.core.view.updateLayoutParams
 import androidx.recyclerview.widget.RecyclerView
 import com.fankes.apperrortracker.R
 import com.fankes.apperrortracker.databinding.AdapterHistoryFilterBinding
+import com.fankes.apperrortracker.utils.factory.preserveItemOffsets
 import com.highcapable.betterandroid.ui.component.adapter.factory.bindAdapter
 import com.highcapable.betterandroid.ui.component.adapter.recycler.cosmetic.RecyclerCosmetic
 import com.highcapable.betterandroid.ui.component.adapter.recycler.layoutmanager.LinearLayoutManager
@@ -57,7 +58,7 @@ class FilterSummary(private val summary: View, private val listView: RecyclerVie
     private var pendingScroll = false
 
     private val adapter = listView.bindAdapter<Item>(
-        RecyclerCosmetic.fromLinearHorizontal(summary.context, right = 10.toPx(summary.context), lastRight = 0)
+        RecyclerCosmetic.fromLinearHorizontal(summary.context, right = 10.toPx(summary.context), lastRight = 0).preserveItemOffsets()
     ) {
         onBindDiffer(
             areItemsTheSame = { old, new -> old.key == new.key },
