@@ -152,7 +152,8 @@ abstract class BaseSystemDialog<VB : ViewBinding>(
      * 在系统 UI 线程替换并显示窗口，回调在 [callbackHandler] 所属线程复查请求后执行
      * @param closeAction 只关闭窗口的操作
      * @param cancelAction 用户取消窗口时执行的操作，为空时只关闭窗口
-     * @param isAllowed 检查当前用户和屏幕状态是否允许显示此弹窗
+     * @param isAllowed 检查当前请求是否允许显示此弹窗
+     * @param isActionAllowed 检查已显示弹窗是否允许响应操作，默认沿用展示条件
      * @param onFailure 当窗口创建或展示失败时回调
      * @param onBlocked 当用户或屏幕状态不允许展示时回调，默认按失败处理
      * @param onAction 当用户操作弹窗时回调
@@ -163,6 +164,7 @@ abstract class BaseSystemDialog<VB : ViewBinding>(
         closeAction: A? = null,
         cancelAction: A? = null,
         isAllowed: () -> Boolean,
+        isActionAllowed: () -> Boolean = isAllowed,
         onFailure: () -> Unit,
         onBlocked: () -> Unit = onFailure,
         onAction: (A) -> Unit,
@@ -170,9 +172,12 @@ abstract class BaseSystemDialog<VB : ViewBinding>(
     ) {
         val id = requestId.incrementAndGet()
         fun isCurrent() = requestId.get() == id && isAllowed()
-        fun postCallback(callback: () -> Unit) = callbackHandler.post {
-            runCatching { if (isCurrent()) callback() }
-                .onFailure { YLog.error("Cannot handle system dialog callback", it) }
+        fun isActionCurrent() = requestId.get() == id && isActionAllowed()
+        fun postCallback(callback: () -> Unit, forAction: Boolean = false) = callbackHandler.post {
+            runCatching {
+                val current = if (forAction) isActionCurrent() else isCurrent()
+                if (current) callback()
+            }.onFailure { YLog.error("Cannot handle system dialog callback", it) }
         }
         val scheduled = uiHandler.post {
             runCatching {
@@ -183,14 +188,14 @@ abstract class BaseSystemDialog<VB : ViewBinding>(
                     return@post
                 }
                 fun postAction(action: A, allowed: Boolean) {
-                    if (action != closeAction) postCallback {
+                    if (action != closeAction) postCallback(forAction = true, callback = {
                         if (allowed && canShow()) onAction(action)
                         else if (cancelAction != null || !isCancelable) onBlocked()
-                    }
+                    })
                 }
                 val handleAction: (A) -> Unit = { action ->
                     runCatching handleAction@{
-                        if (dialog?.isShowing != true || !isCurrent()) return@handleAction
+                        if (dialog?.isShowing != true || !isActionCurrent()) return@handleAction
                         val allowed = canShow()
                         // 按钮关窗后，宿主线程仍可检查并执行当前操作
                         dismissWindow()
@@ -200,7 +205,7 @@ abstract class BaseSystemDialog<VB : ViewBinding>(
                 val windowDialog = createDialog { bindContent(handleAction) }
                 if (cancelAction != null) windowDialog.setOnCancelListener {
                     runCatching {
-                        if (dialog === windowDialog && isCurrent()) {
+                        if (dialog === windowDialog && isActionCurrent()) {
                             val allowed = canShow()
                             clearWindowReferences()
                             postAction(cancelAction, allowed)

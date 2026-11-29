@@ -74,17 +74,20 @@ class ErrorDisplayDialog(
     /**
      * 提交展示请求，在宿主线程执行失败和操作回调
      * @param isReportAvailable 是否已保存可查看的错误报告
+     * @param isActionAllowed 检查已显示弹窗是否允许响应操作
      * @param onAction 用户操作及限时忽略的 elapsedRealtime 截止时间，其他操作的截止时间为 0
      */
     fun show(
         display: ErrorDisplayBean,
         isReportAvailable: Boolean,
         isAllowed: () -> Boolean,
+        isActionAllowed: () -> Boolean,
         onFailure: () -> Unit,
         onAction: (Action, Long) -> Unit
     ) = showDialog(
         closeAction = Action.CLOSE to 0L,
         isAllowed = isAllowed,
+        isActionAllowed = isActionAllowed,
         onFailure = onFailure,
         onBlocked = {},
         onAction = { (action, expiresAt) -> onAction(action, expiresAt) }

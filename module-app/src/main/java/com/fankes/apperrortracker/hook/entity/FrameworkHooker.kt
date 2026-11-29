@@ -2358,8 +2358,10 @@ object FrameworkHooker : YukiBaseHooker() {
             display = display,
             isReportAvailable = fileName.isNotBlank(),
             isAllowed = ::isAllowed,
+            isActionAllowed = { !isReleased },
             onFailure = ::showFailure,
-            onAction = { action, expiresAt ->
+            onAction = action@{ action, expiresAt ->
+                if (action != ErrorDisplayDialog.Action.REPORT && !isAllowed()) return@action
                 when (action) {
                     ErrorDisplayDialog.Action.APP_INFO -> context.openSelfSetting(packageName).getOrThrow()
                     ErrorDisplayDialog.Action.REOPEN -> context.openApp(packageName, userId).getOrThrow()
