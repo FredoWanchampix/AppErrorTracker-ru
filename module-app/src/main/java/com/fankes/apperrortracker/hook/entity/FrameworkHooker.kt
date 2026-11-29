@@ -2346,7 +2346,7 @@ object FrameworkHooker : YukiBaseHooker() {
                 title = display.title,
                 resources = resources
             )
-            if (!dialog.canShow()) return showFailure()
+            if (!dialog.canShow()) return
             val previous = synchronized(muteLock) {
                 if (isReleased) return
                 errorDisplayDialog.also { errorDisplayDialog = dialog }

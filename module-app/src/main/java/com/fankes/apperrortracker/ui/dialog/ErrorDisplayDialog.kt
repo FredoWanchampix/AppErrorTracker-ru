@@ -86,6 +86,7 @@ class ErrorDisplayDialog(
         closeAction = Action.CLOSE to 0L,
         isAllowed = isAllowed,
         onFailure = onFailure,
+        onBlocked = {},
         onAction = { (action, expiresAt) -> onAction(action, expiresAt) }
     ) { dispatchAction ->
         fun handleAction(action: Action) = dispatchAction(action to 0L)

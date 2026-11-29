@@ -153,7 +153,8 @@ abstract class BaseSystemDialog<VB : ViewBinding>(
      * @param closeAction 只关闭窗口的操作
      * @param cancelAction 用户取消窗口时执行的操作，为空时只关闭窗口
      * @param isAllowed 检查当前用户和屏幕状态是否允许显示此弹窗
-     * @param onFailure 当无法显示弹窗时回调
+     * @param onFailure 当窗口创建或展示失败时回调
+     * @param onBlocked 当用户或屏幕状态不允许展示时回调，默认按失败处理
      * @param onAction 当用户操作弹窗时回调
      * @param bindContent 在系统 UI 线程绑定窗口内容
      */
@@ -163,6 +164,7 @@ abstract class BaseSystemDialog<VB : ViewBinding>(
         cancelAction: A? = null,
         isAllowed: () -> Boolean,
         onFailure: () -> Unit,
+        onBlocked: () -> Unit = onFailure,
         onAction: (A) -> Unit,
         bindContent: ((A) -> Unit) -> Unit
     ) {
@@ -177,13 +179,13 @@ abstract class BaseSystemDialog<VB : ViewBinding>(
                 if (!isCurrent()) return@post
                 dismissWindow()
                 if (!canShow()) {
-                    postCallback(onFailure)
+                    postCallback(onBlocked)
                     return@post
                 }
                 fun postAction(action: A, allowed: Boolean) {
                     if (action != closeAction) postCallback {
                         if (allowed && canShow()) onAction(action)
-                        else if (cancelAction != null || !isCancelable) onFailure()
+                        else if (cancelAction != null || !isCancelable) onBlocked()
                     }
                 }
                 val handleAction: (A) -> Unit = { action ->
@@ -210,7 +212,7 @@ abstract class BaseSystemDialog<VB : ViewBinding>(
                 }
                 if (!isCurrent() || !canShow()) {
                     clearWindowReferences()
-                    if (isCurrent()) postCallback(onFailure)
+                    if (isCurrent()) postCallback(onBlocked)
                     return@post
                 }
                 dialog = windowDialog
