@@ -30,11 +30,15 @@ import java.io.Serializable
  * @param userId 所属用户 ID
  * @param isInstalled 当前是否已安装
  * @param isSystemApp 是否系统应用
+ * @param firstInstallTime 首次安装时间，单位为 Unix 毫秒，未提供时为 0
+ * @param lastUpdateTime 最后更新时间，单位为 Unix 毫秒，未提供时为 0
  */
 data class AppInfoBean(
     var name: String,
     var packageName: String,
     var userId: Int = 0,
     var isInstalled: Boolean = false,
-    var isSystemApp: Boolean = false
+    var isSystemApp: Boolean = false,
+    var firstInstallTime: Long = 0,
+    var lastUpdateTime: Long = 0
 ) : Serializable

@@ -294,4 +294,12 @@
     <string name="history_keyword_scope_hint">Filtra por mensagem de erro, classe ou local de origem. Não inclui o relatório completo.</string>
     <string name="history_start_date_required">Selecione a data inicial</string>
     <string name="history_end_date_required">Selecione a data final</string>
+    <string name="sort">Ordenar por</string>
+    <string name="sort_default">Padrão</string>
+    <string name="sort_occurrences">Ocorrências</string>
+    <string name="sort_name">Nome</string>
+    <string name="sort_first_install">Primeira instalação</string>
+    <string name="sort_last_update">Última atualização</string>
+    <string name="sort_ascending">Crescente</string>
+    <string name="sort_descending">Decrescente</string>
 </resources>

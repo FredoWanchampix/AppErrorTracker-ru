@@ -64,6 +64,7 @@ import com.fankes.apperrortracker.ui.activity.error.controller.ReportLogExport
 import com.fankes.apperrortracker.ui.dialog.HistoryFilterSheet
 import com.fankes.apperrortracker.ui.widget.FilterSummary
 import com.fankes.apperrortracker.ui.widget.VerticalFastScroller
+import com.fankes.apperrortracker.ui.window.AppPopupMenu
 import com.fankes.apperrortracker.utils.factory.showDialog
 import com.fankes.apperrortracker.utils.factory.showReportStorageNotice
 import com.fankes.apperrortracker.utils.factory.storageStatusMessageRes
@@ -118,6 +119,8 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
         const val STATE_TIME_START = "history_time_start"
         const val STATE_TIME_END = "history_time_end"
         const val STATE_GROUP_MODE = "history_group_mode"
+        const val STATE_SORT = "history_sort"
+        const val STATE_SORT_DESCENDING = "history_sort_descending"
         const val STATE_FILTER_ENABLED_LAST = "filter_enabled_last"
         const val PAYLOAD_GROUP_MODE = "group_mode"
     }
@@ -125,6 +128,8 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
     private enum class ViewMode { FILTER, GROUP, SELECTION }
 
     private enum class PageLoadMode { APPEND, PREPEND, JUMP }
+
+    private enum class SortOption { DEFAULT, OCCURRENCES, ASCENDING, DESCENDING }
 
     /**
      * 保存条目内容和本次刷新的相对时间，供差分比较
@@ -135,6 +140,7 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
      * @param firstVersion 最早的应用版本
      * @param lastVersion 最新的应用版本
      * @param selectedFiles 选中问题时保存的报告文件名
+     * @param sortCount 当前筛选范围内同一问题的报告数，用于恢复排序锚点
      */
     private data class RecordItem(
         val errors: AppErrorReportBean.SummaryBean,
@@ -143,7 +149,8 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
         val memberCount: Int = 0,
         val firstVersion: String = "",
         val lastVersion: String = "",
-        val selectedFiles: List<String> = emptyList()
+        val selectedFiles: List<String> = emptyList(),
+        val sortCount: Int = 0
     ) {
         val isIssue get() = memberCount > 0
         val files get() = if (isIssue) selectedFiles else listOf(errors.fileName)
@@ -155,7 +162,7 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
         val sourceKey get() = if (!isIssue) errors.fileName else "$rowKey:${errors.fileName}"
     }
 
-    private data class ListAnchor(val fileName: String, val fingerprint: String, val timestamp: Long, val offset: Int)
+    private data class ListAnchor(val fileName: String, val fingerprint: String, val timestamp: Long, val offset: Int, val memberCount: Int)
 
     private data class IssuePage(val key: String, val binding: ActivityErrorReportHistoryBinding, val historyAnchor: ListAnchor?)
     private data class IssueRestore(val key: String, val listState: Parcelable?, val reportFile: String?)
@@ -279,6 +286,8 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
     /** 历史时间范围，与应用过滤条件共同作用于完整查询 */
     private var timeRange = ReportTimeRangeBean()
     private var conditions = ReportFiltersBean()
+    private var sort = ReportHistoryBean.Sort.entries.getOrNull(ConfigData.historySort) ?: ReportHistoryBean.Sort.DEFAULT
+    private var sortDescending = ConfigData.isHistorySortDescending
 
     /** 当前是否设置了过滤条件 */
     private val isFiltering get() = appFilters.name.isNotBlank() || appFilters.type != AppFiltersType.ALL ||
@@ -331,7 +340,9 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
     private var totalReports = 0
     private var pageOffset = 0
     private var pageRevision: String? = null
-    private val historyQuery get() = ReportHistoryBean(appFilters, isGroupMode, timeRange = timeRange, conditions = conditions)
+    private val historyQuery get() = ReportHistoryBean(
+        appFilters, isGroupMode, timeRange = timeRange, conditions = conditions, sort = sort, descending = sortDescending
+    )
     private var committedQuery = ReportHistoryBean()
     private var isLoadingPage = false
     private var pendingPageTarget: Int? = null
@@ -358,6 +369,9 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
                 type = AppFiltersType.entries.firstOrNull { it.name == filterType } ?: AppFiltersType.ALL
             )
             conditions = savedInstanceState.getSerializableCompat(STATE_CONDITIONS) ?: ReportFiltersBean()
+            sort = ReportHistoryBean.Sort.entries.firstOrNull { it.name == savedInstanceState.getString(STATE_SORT) }
+                ?: sort
+            sortDescending = savedInstanceState.getBoolean(STATE_SORT_DESCENDING, sortDescending)
             val period = savedInstanceState.getString(STATE_TIME_PERIOD)
             timeRange = ReportTimeRangeBean(
                 period = ReportTimeRangeBean.Period.entries.firstOrNull { it.name == period } ?: ReportTimeRangeBean.Period.ALL,
@@ -386,6 +400,8 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
         val pending = pendingIssueRestore
         (openedReportFile ?: pending?.reportFile)?.let { outState.putString(STATE_REPORT_FILE, it) }
         outState.putSerializable(STATE_CONDITIONS, conditions)
+        outState.putString(STATE_SORT, sort.name)
+        outState.putBoolean(STATE_SORT_DESCENDING, sortDescending)
         outState.putString(STATE_FILTER_NAME, appFilters.name)
         outState.putString(STATE_FILTER_TYPE, appFilters.type.name)
         outState.putString(STATE_TIME_PERIOD, timeRange.period.name)
@@ -425,6 +441,7 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
             if (pendingIssueRestore != null) return@setOnClickListener
             if (selection.isActive) showSelectionMenu(anchor) else setSelecting(true)
         }
+        history.sortIcon.setOnClickListener { if (!selection.isActive) showHistorySort(it) }
         history.filterIcon.setIntervalOnClickListener { if (it.isEnabled) showHistoryFilters() }
         history.clearFiltersButton.setOnClickListener { clearAppFilters() }
         filterSummary = FilterSummary(history.filterSummary, history.activeFiltersList) { history.filterIcon.performClick() }
@@ -838,7 +855,8 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
         timeText = report.crossTime(this@ErrorReportListActivity),
         memberCount = memberCount,
         firstVersion = firstVersion,
-        lastVersion = lastVersion
+        lastVersion = lastVersion,
+        sortCount = sortCount
     )
 
     private fun refreshRecordingStatus(onResult: (Boolean?) -> Unit = {}) {
@@ -898,7 +916,8 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
             query = query,
             anchorFile = anchor?.fileName,
             anchorFingerprint = pendingIssueRestore?.key?.removePrefix("issue:") ?: anchor?.fingerprint,
-            anchorTimestamp = anchor?.timestamp?.takeUnless { displayedGroupMode && !query.grouped }
+            anchorTimestamp = anchor?.timestamp?.takeUnless { displayedGroupMode && !query.grouped },
+            anchorMemberCount = anchor?.memberCount
         )
         FrameworkTool.fetchAppErrorReportsData(this, request) { result ->
             if (isDestroyed || requestId != refreshRequestId) return@fetchAppErrorReportsData
@@ -979,6 +998,38 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
         }
     }
 
+    private fun showHistorySort(anchor: View) {
+        val items = listOf(R.string.sort_default to SortOption.DEFAULT, R.string.sort_occurrences to SortOption.OCCURRENCES)
+        val directions = listOf(R.string.sort_ascending to SortOption.ASCENDING, R.string.sort_descending to SortOption.DESCENDING)
+        AppPopupMenu(
+            this, items,
+            selectedItem = if (sort == ReportHistoryBean.Sort.DEFAULT) SortOption.DEFAULT else SortOption.OCCURRENCES,
+            minWidthDp = 0,
+            dismissOnItemSelected = false,
+            secondSection = AppPopupMenu.Section(
+                directions, selectedItem = if (sortDescending) SortOption.DESCENDING else SortOption.ASCENDING
+            )
+        ) { option ->
+            if (!selection.isActive) {
+                val previousQuery = historyQuery
+                when (option) {
+                    SortOption.DEFAULT -> sort = ReportHistoryBean.Sort.DEFAULT
+                    SortOption.OCCURRENCES -> sort = ReportHistoryBean.Sort.OCCURRENCES
+                    SortOption.ASCENDING -> sortDescending = false
+                    SortOption.DESCENDING -> sortDescending = true
+                }
+                if (historyQuery != previousQuery) {
+                    if (sort != previousQuery.sort) ConfigData.historySort = sort.ordinal
+                    if (sortDescending != previousQuery.descending) ConfigData.isHistorySortDescending = sortDescending
+                    history.listView.stopScroll()
+                    pendingHistoryAnchor = null
+                    refreshData(scrollToTop = true)
+                }
+            }
+            false
+        }.show(anchor, verticalOffsetDp = 16)
+    }
+
     private fun showHistoryFilters() = HistoryFilterSheet(this, historyQuery, ::applyHistoryFilters, ::showStorageFailure).show()
 
     private fun applyHistoryFilters(query: ReportHistoryBean) {
@@ -1055,6 +1106,7 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
     }
 
     private fun updateSelectionViews() {
+        history.sortIcon.isVisible = !selection.isActive && (totalReports > 0 || isFiltering)
         history.multiSelectIcon.isVisible = totalRows > 0 || selection.isActive
         history.multiSelectIcon.imageTintList = ColorStateList.valueOf(
             getColorCompat(if (selection.isActive) R.color.colorGroupActive else R.color.colorTextGray)
@@ -1201,7 +1253,7 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
         val view = layout.findViewByPosition(layout.findFirstVisibleItemPosition()) ?: return null
         val item = displayedItems.getOrNull(list.getChildAdapterPosition(view)) ?: return null
         val bounds = Rect().also { layout.getDecoratedBoundsWithMargins(view, it) }
-        return ListAnchor(item.errors.fileName, item.errors.fingerprint, item.errors.timestamp, bounds.top - list.paddingTop)
+        return ListAnchor(item.errors.fileName, item.errors.fingerprint, item.errors.timestamp, bounds.top - list.paddingTop, item.sortCount)
     }
 
     private fun restoreListAnchor(items: List<RecordItem>, anchor: ListAnchor, fallbackPosition: Int) {

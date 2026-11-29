@@ -284,4 +284,12 @@
     <string name="history_keyword_scope_hint">エラーメッセージ・クラス名・発生位置で絞り込みます。レポート全体は対象外です。</string>
     <string name="history_start_date_required">開始日を選択してください</string>
     <string name="history_end_date_required">終了日を選択してください</string>
+    <string name="sort">並び替え方法</string>
+    <string name="sort_default">デフォルト</string>
+    <string name="sort_occurrences">発生回数</string>
+    <string name="sort_name">名前</string>
+    <string name="sort_first_install">初回インストール</string>
+    <string name="sort_last_update">最終更新</string>
+    <string name="sort_ascending">昇順</string>
+    <string name="sort_descending">降順</string>
 </resources>

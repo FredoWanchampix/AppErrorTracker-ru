@@ -300,4 +300,12 @@
     <string name="history_keyword_scope_hint">Quickly filter by error message, class name or throw location. Does not include the full error report.</string>
     <string name="history_start_date_required">Select a start date</string>
     <string name="history_end_date_required">Select an end date</string>
+    <string name="sort">Sort By</string>
+    <string name="sort_default">Default</string>
+    <string name="sort_occurrences">Occurrences</string>
+    <string name="sort_name">Name</string>
+    <string name="sort_first_install">First Installed</string>
+    <string name="sort_last_update">Last Updated</string>
+    <string name="sort_ascending">Ascending</string>
+    <string name="sort_descending">Descending</string>
 </resources>

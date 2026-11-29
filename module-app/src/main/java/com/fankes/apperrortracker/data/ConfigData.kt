@@ -89,6 +89,18 @@ object ConfigData {
     /** 分享和导出报告时默认包含应用包名 */
     val REPORT_INCLUDE_PACKAGE_NAME = PreferenceData("_report_include_package_name", true)
 
+    /** 异常历史的排序依据 */
+    val HISTORY_SORT = PreferenceData("_history_sort", 0)
+
+    /** 异常历史是否倒序排列 */
+    val HISTORY_SORT_DESCENDING = PreferenceData("_history_sort_descending", true)
+
+    /** 配置模板的排序依据 */
+    val CONFIG_SORT = PreferenceData("_config_sort", 0)
+
+    /** 配置模板是否倒序排列 */
+    val CONFIG_SORT_DESCENDING = PreferenceData("_config_sort_descending", false)
+
     /** 当前实例 - [Context] or [PackageParam] */
     private var instance: Any? = null
 
@@ -178,6 +190,34 @@ object ConfigData {
             else -> error("Unknown type for put preferences data")
         }
     }
+
+    /** 异常历史的排序依据 */
+    var historySort
+        get() = getInt(HISTORY_SORT)
+        set(value) {
+            putInt(HISTORY_SORT, value)
+        }
+
+    /** 异常历史是否倒序排列 */
+    var isHistorySortDescending
+        get() = getBoolean(HISTORY_SORT_DESCENDING)
+        set(value) {
+            putBoolean(HISTORY_SORT_DESCENDING, value)
+        }
+
+    /** 配置模板的排序依据 */
+    var configSort
+        get() = getInt(CONFIG_SORT)
+        set(value) {
+            putInt(CONFIG_SORT, value)
+        }
+
+    /** 配置模板是否倒序排列 */
+    var isConfigSortDescending
+        get() = getBoolean(CONFIG_SORT_DESCENDING)
+        set(value) {
+            putBoolean(CONFIG_SORT_DESCENDING, value)
+        }
 
     /**
      * 是否显示开发者提示

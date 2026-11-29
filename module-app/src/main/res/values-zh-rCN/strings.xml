@@ -284,4 +284,12 @@
     <string name="history_keyword_scope_hint">快速过滤异常的信息、类名或抛出位置，不包含完整的错误报告。</string>
     <string name="history_start_date_required">请选择开始日期</string>
     <string name="history_end_date_required">请选择结束日期</string>
+    <string name="sort">排序方式</string>
+    <string name="sort_default">默认</string>
+    <string name="sort_occurrences">出现次数</string>
+    <string name="sort_name">名称</string>
+    <string name="sort_first_install">首次安装</string>
+    <string name="sort_last_update">最后更新</string>
+    <string name="sort_ascending">正序</string>
+    <string name="sort_descending">倒序</string>
 </resources>

@@ -938,7 +938,9 @@ object FrameworkHooker : YukiBaseHooker() {
                                             packageName = it.packageName,
                                             userId = userId,
                                             isInstalled = true,
-                                            isSystemApp = context.isSystemAppOf(it.packageName, it.applicationInfo)
+                                            isSystemApp = context.isSystemAppOf(it.packageName, it.applicationInfo),
+                                            firstInstallTime = it.firstInstallTime,
+                                            lastUpdateTime = it.lastUpdateTime
                                         ))
                                     }
                                 else YLog.warn("Fetched installed packages but got empty list")
@@ -980,14 +982,17 @@ object FrameworkHooker : YukiBaseHooker() {
 
     /** 查询应用当前状态 */
     private fun Context.queryAppInfo(packageName: String, userId: Int): AppInfoBean {
-        val info = packageManager.getPackageInfoOrNull(packageName)?.applicationInfo
+        val packageInfo = packageManager.getPackageInfoOrNull(packageName)
+        val info = packageInfo?.applicationInfo
             ?: return AppInfoBean(name = packageName, packageName = packageName, userId = userId)
         return AppInfoBean(
             name = appNameOf(packageName, info).ifBlank { packageName },
             packageName = packageName,
             userId = userId,
             isInstalled = (info.flags and ApplicationInfo.FLAG_INSTALLED) != 0,
-            isSystemApp = isSystemAppOf(packageName, info)
+            isSystemApp = isSystemAppOf(packageName, info),
+            firstInstallTime = packageInfo.firstInstallTime,
+            lastUpdateTime = packageInfo.lastUpdateTime
         )
     }
 

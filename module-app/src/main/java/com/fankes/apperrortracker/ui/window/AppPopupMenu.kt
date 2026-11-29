@@ -22,6 +22,8 @@
 package com.fankes.apperrortracker.ui.window
 
 import android.content.Context
+import android.graphics.Canvas
+import android.graphics.Paint
 import android.graphics.Point
 import android.graphics.Rect
 import android.view.Gravity
@@ -37,12 +39,14 @@ import com.fankes.apperrortracker.databinding.PopupMenuBinding
 import com.highcapable.betterandroid.ui.component.adapter.RecyclerAdapterBuilder
 import com.highcapable.betterandroid.ui.component.adapter.factory.bindAdapter
 import com.highcapable.betterandroid.ui.component.adapter.recycler.cosmetic.RecyclerCosmetic
+import com.highcapable.betterandroid.ui.extension.component.base.getColorCompat
 import com.highcapable.betterandroid.ui.extension.component.base.getDrawableCompat
 import com.highcapable.betterandroid.ui.extension.component.base.toPx
 import com.highcapable.betterandroid.ui.extension.component.requireLifecycleOwner
 import com.highcapable.betterandroid.ui.extension.component.runDelayed
 import com.highcapable.betterandroid.ui.extension.view.layoutInflater
 import kotlinx.coroutines.Job
+import kotlin.math.roundToInt
 import androidx.appcompat.R as AppCompat_R
 
 /**
@@ -55,6 +59,8 @@ import androidx.appcompat.R as AppCompat_R
  * @param isMultiSelectEnabled 是否允许多选，启用后点击条目会切换选中状态
  * @param initialSelectedItems 多选模式下的其他初始选中项
  * @param itemText 按菜单项提供文本，为空时使用文本资源
+ * @param dismissOnItemSelected 是否按回调结果关闭菜单，关闭此项后立即更新选中状态并回调，菜单保持打开
+ * @param secondSection 可选的第二组菜单，两组之间显示分隔线，选中状态各自独立
  * @param onItemSelected 菜单项被点击的回调，返回 true 关闭菜单，返回 false 保持打开，多选时取消选中也会触发
  */
 class AppPopupMenu<T>(
@@ -66,6 +72,8 @@ class AppPopupMenu<T>(
     isMultiSelectEnabled: Boolean = false,
     initialSelectedItems: Set<T> = emptySet(),
     itemText: ((T) -> CharSequence)? = null,
+    dismissOnItemSelected: Boolean = true,
+    secondSection: Section<T>? = null,
     onItemSelected: (T) -> Boolean
 ) : PopupWindow(context, null, AppCompat_R.attr.popupMenuStyle) {
 
@@ -100,37 +108,66 @@ class AppPopupMenu<T>(
         }
     }
 
+    /**
+     * 独立选择的菜单组，未启用多选且没有初始选中项时仅执行菜单操作
+     * @param items 菜单项，文本资源 ID 与对应值
+     * @param selectedItem 初始选中项
+     * @param isMultiSelectEnabled 是否允许多选，启用后点击条目会切换选中状态
+     * @param initialSelectedItems 多选模式下的其他初始选中项
+     */
+    data class Section<T>(
+        val items: List<Pair<Int, T>>,
+        val selectedItem: T? = null,
+        val isMultiSelectEnabled: Boolean = false,
+        val initialSelectedItems: Set<T> = emptySet()
+    )
+
     init {
-        val selectedPositions = mutableSetOf<Int>().apply {
-            val initialPosition = items.indexOfFirst { selectedItem != null && it.second == selectedItem }
-            if (initialPosition >= 0) add(initialPosition)
-            if (isMultiSelectEnabled) items.forEachIndexed { position, (_, item) ->
-                if (item in initialSelectedItems) add(position)
+        val sections = listOfNotNull(Section(items, selectedItem, isMultiSelectEnabled, initialSelectedItems), secondSection)
+        val menuItems = sections.flatMap { it.items }
+        val selectedPositions = sections.mapIndexed { index, section ->
+            val offset = if (index == 0) 0 else items.size
+            mutableSetOf<Int>().apply {
+                val initialPosition = section.items.indexOfFirst { section.selectedItem != null && it.second == section.selectedItem }
+                if (initialPosition >= 0) add(offset + initialPosition)
+                if (section.isMultiSelectEnabled) section.items.forEachIndexed { position, (_, item) ->
+                    if (item in section.initialSelectedItems) add(offset + position)
+                }
             }
         }
+
+        fun sectionIndex(position: Int) = if (position < items.size) 0 else 1
+
+        fun Section<T>.showsCheckmarks() = this.isMultiSelectEnabled || this.selectedItem != null
+
         isFocusable = true
         isOutsideTouchable = true
         val menuBinding = PopupMenuBinding.inflate(context.layoutInflater)
         val menuView = menuBinding.root
         val menuList = menuBinding.menuList
         contentView = menuView
-        val isSingleSelection = !isMultiSelectEnabled && selectedItem != null
-        val showsCheckmarks = isMultiSelectEnabled || isSingleSelection
+        val showsCheckmarks = sections.any { it.showsCheckmarks() }
         var pendingPosition: Int? = null
         var pendingSelectionJob: Job? = null
 
-        fun isPositionChecked(position: Int) = if (isSingleSelection && pendingPosition != null) position == pendingPosition
-        else position in selectedPositions
+        fun isPositionChecked(position: Int): Boolean {
+            if (position !in menuItems.indices) return false
+            val index = sectionIndex(position)
+            val section = sections[index]
+            val pending = pendingPosition
+            return if (!section.isMultiSelectEnabled && pending != null && sectionIndex(pending) == index) position == pending
+            else position in selectedPositions[index]
+        }
 
         fun updateCheckmark(position: Int) {
             menuList.findViewHolderForAdapterPosition(position)?.itemView?.isActivated = isPositionChecked(position)
         }
 
-        fun setCheckIcon(view: TextView) {
-            val checkIcon = context.getDrawableCompat(R.drawable.popup_menu_item_check).apply {
+        fun setCheckIcon(view: TextView, enabled: Boolean) {
+            val checkIcon = if (enabled) context.getDrawableCompat(R.drawable.popup_menu_item_check).apply {
                 val size = 20.toPx(context)
                 setBounds(0, 0, size, size)
-            }
+            } else null
             view.setCompoundDrawablesRelative(null, null, checkIcon, null)
         }
 
@@ -142,9 +179,10 @@ class AppPopupMenu<T>(
                 pendingSelectionJob?.cancel()
                 pendingSelectionJob = null
                 pendingPosition = null
-                if (isSingleSelection && position !in selectedPositions) {
+                val index = sectionIndex(position)
+                if (!sections[index].isMultiSelectEnabled && position !in selectedPositions[index]) {
                     updateCheckmark(position)
-                    selectedPositions.firstOrNull()?.let(::updateCheckmark)
+                    selectedPositions[index].firstOrNull()?.let(::updateCheckmark)
                 }
             }
         })
@@ -158,13 +196,15 @@ class AppPopupMenu<T>(
         // 用外层容器提供布局参数，并明确布局方向，让未挂接条目也能测出对钩占用的宽度
         val itemWidth = AdapterPopupMenuBinding.inflate(context.layoutInflater, menuView, false).root.run {
             layoutDirection = context.resources.configuration.layoutDirection
-            if (showsCheckmarks) setCheckIcon(this)
             // 先按条目的自然宽度测量文字、内边距和对钩，再确定列表的最小宽度
-            items.maxOfOrNull { (title, item) ->
-                text = itemText?.invoke(item) ?: context.getText(title)
-                measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
-                measuredWidth
-            } ?: 0
+            sections.maxOf { section ->
+                setCheckIcon(this, section.showsCheckmarks())
+                section.items.maxOfOrNull { (title, item) ->
+                    text = itemText?.invoke(item) ?: context.getText(title)
+                    measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
+                    measuredWidth
+                } ?: 0
+            }
         }
         menuList.apply {
             minimumWidth = maxOf(minWidthDp.toPx(context), itemWidth)
@@ -176,32 +216,70 @@ class AppPopupMenu<T>(
 
                 override fun onChildViewDetachedFromWindow(view: View) = Unit
             })
-            bindAdapter<Pair<Int, T>>(RecyclerCosmetic.fromLinearVertical(context, rowSpacing = 4.toPx(context))) {
-                onBindData { items }
+            val cosmetic = RecyclerCosmetic.fromLinearVertical(context, rowSpacing = 4.toPx(context))
+            val hasDivider = items.isNotEmpty() && secondSection?.items?.isNotEmpty() == true
+            val decoration = object : RecyclerView.ItemDecoration() {
+
+                private val spacing = 8.toPx(context)
+                private val inset = 15.toPx(context)
+                private val thickness = 0.5f.toPx(context).roundToInt()
+                private val paint = Paint().apply {
+                    color = context.getColorCompat(R.color.colorTextGray)
+                    alpha = (255 * 0.15f).roundToInt()
+                }
+
+                override fun getItemOffsets(outRect: Rect, view: View, parent: RecyclerView, state: RecyclerView.State) {
+                    cosmetic.itemDecoration.getItemOffsets(outRect, view, parent, state)
+                    if (hasDivider && parent.getChildAdapterPosition(view) == items.lastIndex)
+                        outRect.bottom = spacing * 2 + thickness
+                }
+
+                override fun onDraw(canvas: Canvas, parent: RecyclerView, state: RecyclerView.State) {
+                    if (!hasDivider) return
+                    val view = parent.findViewHolderForAdapterPosition(items.lastIndex)?.itemView ?: return
+                    val top = view.bottom + view.translationY + spacing
+                    canvas.drawRect(
+                        (parent.paddingLeft + inset).toFloat(), top,
+                        (parent.width - parent.paddingRight - inset).toFloat(), top + thickness, paint
+                    )
+                }
+            }
+            bindAdapter<Pair<Int, T>>(RecyclerCosmetic.from(cosmetic.layoutManager, decoration)) {
+                onBindData { menuItems }
                 onBindItemView<AdapterPopupMenuBinding> { binding, (title, item), position ->
                     binding.root.apply {
+                        val section = sections[sectionIndex(position.value)]
                         text = itemText?.invoke(item) ?: context.getText(title)
-                        if (showsCheckmarks) {
-                            isActivated = isPositionChecked(position.value)
-                            accessibilityDelegate = selectionAccessibility
-                            setCheckIcon(this)
-                        }
+                        isActivated = isPositionChecked(position.value)
+                        accessibilityDelegate = if (section.showsCheckmarks()) selectionAccessibility else null
+                        setCheckIcon(this, section.showsCheckmarks())
                     }
                 }
                 onItemViewClick { view, (_, item), position ->
                     if (pendingPosition != null || !isShowing) return@onItemViewClick
-                    if (!showsCheckmarks) {
-                        if (onItemSelected(item)) dismiss()
+                    val section = sections[sectionIndex(position)]
+                    val selection = selectedPositions[sectionIndex(position)]
+                    val isSingleSelection = !section.isMultiSelectEnabled && section.selectedItem != null
+                    if (!section.showsCheckmarks()) {
+                        if (onItemSelected(item) && dismissOnItemSelected) dismiss()
                         return@onItemViewClick
                     }
-                    if (isMultiSelectEnabled) {
-                        val isChecked = selectedPositions.add(position)
-                        if (!isChecked) selectedPositions.remove(position)
+                    if (section.isMultiSelectEnabled) {
+                        val isChecked = selection.add(position)
+                        if (!isChecked) selection.remove(position)
                         view.isActivated = isChecked
-                        if (!onItemSelected(item) || !isShowing) return@onItemViewClick
+                        if (!onItemSelected(item) || !dismissOnItemSelected || !isShowing) return@onItemViewClick
                     }
 
-                    val previousPosition = if (isSingleSelection) selectedPositions.firstOrNull() else null
+                    val previousPosition = if (isSingleSelection) selection.firstOrNull() else null
+                    if (isSingleSelection && !dismissOnItemSelected) {
+                        selection.clear()
+                        selection.add(position)
+                        view.isActivated = true
+                        if (previousPosition != position) previousPosition?.let(::updateCheckmark)
+                        onItemSelected(item)
+                        return@onItemViewClick
+                    }
                     pendingPosition = position
                     if (isSingleSelection) {
                         view.isActivated = true
@@ -211,10 +289,10 @@ class AppPopupMenu<T>(
                     pendingSelectionJob = menuView.requireLifecycleOwner().runDelayed(ITEM_CLICK_DISMISS_DELAY) {
                         if (!isShowing) return@runDelayed
                         if (isSingleSelection) {
-                            selectedPositions.clear()
-                            selectedPositions.add(position)
+                            selection.clear()
+                            selection.add(position)
                         }
-                        val shouldDismiss = isMultiSelectEnabled || onItemSelected(item)
+                        val shouldDismiss = section.isMultiSelectEnabled || onItemSelected(item)
                         pendingSelectionJob = null
                         pendingPosition = null
                         if (shouldDismiss) dismiss()

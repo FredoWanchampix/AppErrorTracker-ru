@@ -68,9 +68,13 @@ import com.highcapable.betterandroid.ui.extension.component.runDelayed
 import com.highcapable.betterandroid.ui.extension.view.layoutInflater
 import com.highcapable.betterandroid.ui.extension.view.layoutManager
 import com.highcapable.betterandroid.ui.extension.view.tag
+import java.text.Collator
+import java.util.Locale
 import java.util.WeakHashMap
 
 class ConfigureActivity : BaseActivity<ActivityConfigBinding>() {
+
+    private enum class SortOption { NAME, FIRST_INSTALL, LAST_UPDATE, ASCENDING, DESCENDING }
 
     /**
      * 保存应用及其显示配置，避免差分时读取已经变化的偏好值
@@ -103,6 +107,13 @@ class ConfigureActivity : BaseActivity<ActivityConfigBinding>() {
 
     /** 当前是否设置了过滤条件 */
     private val isFiltering get() = appFilters.isActive
+
+    private var sortBy = when (ConfigData.configSort) {
+        SortOption.FIRST_INSTALL.ordinal -> SortOption.FIRST_INSTALL
+        SortOption.LAST_UPDATE.ordinal -> SortOption.LAST_UPDATE
+        else -> SortOption.NAME
+    }
+    private var sortDirection = if (ConfigData.isConfigSortDescending) SortOption.DESCENDING else SortOption.ASCENDING
 
     private val selection = ListSelection(AppConfigItem::key)
 
@@ -153,6 +164,7 @@ class ConfigureActivity : BaseActivity<ActivityConfigBinding>() {
     /** APP 图标加载器 - 图标只在列表项显示时才加载 */
     private val iconLoader = AppIconLoader(this)
 
+    /** 初始化配置列表、筛选和排序入口 */
     override fun onCreate() {
         binding.titleBar.layoutTransition?.setAnimateParentHierarchy(false)
         onBackPressedDispatcher.addCallback(this, restoreViewCallback)
@@ -196,6 +208,7 @@ class ConfigureActivity : BaseActivity<ActivityConfigBinding>() {
                 configAdapter.wrapper.notifyItemRangeChanged(0, configAdapter.itemCount, selection)
             } else setSelecting(true)
         }
+        binding.sortIcon.setOnClickListener { anchor -> showSortMenu(anchor) }
         filterSummary = FilterSummary(binding.filterSummary, binding.activeFiltersList) { binding.filterIcon.performClick() }
         binding.clearFiltersButton.setOnClickListener { applyAppFilters(AppConfigFiltersBean()) }
         binding.filterIcon.setOnClickListener {
@@ -335,6 +348,54 @@ class ConfigureActivity : BaseActivity<ActivityConfigBinding>() {
         fetchData()
     }
 
+    override fun onDestroy() {
+        super.onDestroy()
+        iconLoader.release()
+        filterSummary.release()
+    }
+
+    private fun showSortMenu(anchor: View) {
+        if (selection.isActive) return
+        AppPopupMenu(
+            this,
+            items = listOf(
+                R.string.sort_name to SortOption.NAME,
+                R.string.sort_first_install to SortOption.FIRST_INSTALL,
+                R.string.sort_last_update to SortOption.LAST_UPDATE
+            ),
+            selectedItem = sortBy,
+            minWidthDp = 0,
+            dismissOnItemSelected = false,
+            secondSection = AppPopupMenu.Section(
+                items = listOf(
+                    R.string.sort_ascending to SortOption.ASCENDING,
+                    R.string.sort_descending to SortOption.DESCENDING
+                ),
+                selectedItem = sortDirection
+            )
+        ) { option ->
+            applySortOption(option)
+            false
+        }.show(anchor, verticalOffsetDp = 16)
+    }
+
+    private fun applySortOption(option: SortOption) {
+        if (selection.isActive) return
+        when (option) {
+            SortOption.ASCENDING, SortOption.DESCENDING -> {
+                if (sortDirection == option) return
+                sortDirection = option
+                ConfigData.isConfigSortDescending = option == SortOption.DESCENDING
+            }
+            else -> {
+                if (sortBy == option) return
+                sortBy = option
+                ConfigData.configSort = option.ordinal
+            }
+        }
+        updateList(scrollToTop = true)
+    }
+
     private fun updateGlobalConfig(type: AppErrorConfigType) {
         val applyConfig = {
             AppErrorConfigData.putAppShowingType(type)
@@ -387,6 +448,7 @@ class ConfigureActivity : BaseActivity<ActivityConfigBinding>() {
     private fun updateSelectionViews() {
         restoreViewCallback.isEnabled = isFiltering || selection.isActive
         binding.globalIcon.isVisible = hasFetchedApps && !selection.isActive
+        binding.sortIcon.isVisible = hasFetchedApps && !selection.isActive
         binding.multiSelectIcon.isVisible = listData.isNotEmpty() || selection.isActive
         binding.multiSelectIcon.imageTintList = ColorStateList.valueOf(
             getColorCompat(if (selection.isActive) R.color.colorGroupActive else R.color.colorTextGray)
@@ -489,12 +551,6 @@ class ConfigureActivity : BaseActivity<ActivityConfigBinding>() {
         }
     }
 
-    override fun onDestroy() {
-        super.onDestroy()
-        iconLoader.release()
-        filterSummary.release()
-    }
-
     private fun updateFilterSummary(scrollToStart: Boolean = false) {
         val items = arrayListOf<FilterSummary.Item>()
         val appName = appFilters.app?.packageName ?: appFilters.name
@@ -509,7 +565,19 @@ class ConfigureActivity : BaseActivity<ActivityConfigBinding>() {
         filterSummary.submit(items, scrollToStart)
     }
 
-    /** 按过滤条件从快照更新列表 */
+    private fun appComparator(): Comparator<AppInfoBean> {
+        val nameComparator = compareBy<AppInfoBean, String>(Collator.getInstance(Locale.getDefault())) { it.name }
+            .thenBy { it.packageName }.thenBy { it.userId }
+        val comparator = when (sortBy) {
+            SortOption.FIRST_INSTALL -> compareBy { it.firstInstallTime }
+            SortOption.LAST_UPDATE -> compareBy { it.lastUpdateTime }
+            else -> nameComparator
+        }
+        val directedComparator = if (sortDirection == SortOption.DESCENDING) comparator.reversed() else comparator
+        return if (sortBy == SortOption.NAME) directedComparator else directedComparator.then(nameComparator)
+    }
+
+    /** 按过滤和排序条件从快照更新列表 */
     private fun updateList(scrollToTop: Boolean = false) {
         binding.filterActiveBadge.isVisible = isFiltering
         binding.filterIcon.contentDescription = getString(if (isFiltering) R.string.history_filter_active else R.string.filter_by_condition)
@@ -521,7 +589,7 @@ class ConfigureActivity : BaseActivity<ActivityConfigBinding>() {
             if (app.userId != selectedUserId) return@filter false
             val type = AppErrorConfigType.entries.first { AppErrorConfigData.isAppShowingType(it, app.packageName, app.userId) }
             appFilters.matches(app, type)
-        })
+        }.sortedWith(appComparator()))
         if (expandedApp != null && listData.none { it.packageName to it.userId == expandedApp }) updateExpandedPanel(null)
         onChanged?.invoke(scrollToTop)
         binding.listNoDataView.isVisible = listData.isEmpty() && !isFiltering

@@ -73,8 +73,41 @@ interface ReportIndexDao {
             $REPORTS_WITH_APP_METADATA WHERE r.${ReportIndexSchema.FINGERPRINT} = :fingerprint AND $HISTORY_FILTER
         """
         const val REPORTS_BEFORE_ANCHOR = """
-            (r.${ReportIndexSchema.TIMESTAMP} > :time
-              OR (r.${ReportIndexSchema.TIMESTAMP} = :time AND r.${ReportIndexSchema.FILE_NAME} > :file))
+            ((:descending AND (r.${ReportIndexSchema.TIMESTAMP} > :time
+                OR (r.${ReportIndexSchema.TIMESTAMP} = :time AND r.${ReportIndexSchema.FILE_NAME} > :file)))
+              OR (NOT :descending AND (r.${ReportIndexSchema.TIMESTAMP} < :time
+                OR (r.${ReportIndexSchema.TIMESTAMP} = :time AND r.${ReportIndexSchema.FILE_NAME} < :file))))
+        """
+        const val OCCURRENCES_BEFORE_ANCHOR = """
+            ((:descending AND ${ReportIndexSchema.MEMBER_COUNT} > :memberCount)
+              OR (NOT :descending AND ${ReportIndexSchema.MEMBER_COUNT} < :memberCount)
+              OR (${ReportIndexSchema.MEMBER_COUNT} = :memberCount AND $REPORTS_BEFORE_ANCHOR))
+        """
+        const val TIMESTAMP_ORDER = """
+            CASE WHEN :descending THEN ${ReportIndexSchema.TIMESTAMP} END DESC,
+            CASE WHEN NOT :descending THEN ${ReportIndexSchema.TIMESTAMP} END ASC,
+            CASE WHEN :descending THEN ${ReportIndexSchema.FILE_NAME} END DESC,
+            CASE WHEN NOT :descending THEN ${ReportIndexSchema.FILE_NAME} END ASC
+        """
+        const val OCCURRENCE_ORDER = """
+            CASE WHEN :descending THEN ${ReportIndexSchema.MEMBER_COUNT} END DESC,
+            CASE WHEN NOT :descending THEN ${ReportIndexSchema.MEMBER_COUNT} END ASC,
+            $TIMESTAMP_ORDER
+        """
+        const val HISTORY_ORDER = """
+            CASE WHEN :occurrences AND :descending THEN ${ReportIndexSchema.MEMBER_COUNT} END DESC,
+            CASE WHEN :occurrences AND NOT :descending THEN ${ReportIndexSchema.MEMBER_COUNT} END ASC,
+            $TIMESTAMP_ORDER
+        """
+        const val REPORTS_WITH_COUNTS = """
+            WITH matching AS (SELECT r.* $REPORTS_WITH_APP_METADATA WHERE $HISTORY_FILTER),
+            groups AS (
+                SELECT ${ReportIndexSchema.FINGERPRINT}, COUNT(*) AS ${ReportIndexSchema.MEMBER_COUNT}
+                FROM matching GROUP BY ${ReportIndexSchema.FINGERPRINT}
+            )
+        """
+        const val MATCHING_REPORTS_WITH_COUNTS = """
+            FROM matching r JOIN groups g ON r.${ReportIndexSchema.FINGERPRINT} = g.${ReportIndexSchema.FINGERPRINT}
         """
         const val NEWEST_REPORT_FIRST = "${ReportIndexSchema.TIMESTAMP} DESC, ${ReportIndexSchema.FILE_NAME} DESC"
         const val NEWEST_MATCHING_REPORT_FIRST = "r.${ReportIndexSchema.TIMESTAMP} DESC, r.${ReportIndexSchema.FILE_NAME} DESC"
@@ -90,7 +123,7 @@ interface ReportIndexDao {
                     $REPORTS_WITH_APP_METADATA
                     WHERE r.${ReportIndexSchema.FINGERPRINT} = g.${ReportIndexSchema.FINGERPRINT} AND $REPORT_FILTER
                     ORDER BY $NEWEST_MATCHING_REPORT_FIRST LIMIT 1
-                ) AS ${ReportIndexSchema.FILE_NAME}, g.${ReportIndexSchema.MEMBER_COUNT}
+                ) AS headFileName, g.${ReportIndexSchema.MEMBER_COUNT}
                 FROM groups g
             )
         """
@@ -111,6 +144,14 @@ interface ReportIndexDao {
         val firstVersionCode: Long,
         val lastVersionName: String,
         val lastVersionCode: Long
+    )
+
+    /**
+     * 单条报告及其在完整筛选范围内的出现次数，不改变报告的聚合状态
+     */
+    data class CountedReport(
+        @Embedded val report: AppErrorReportBean.SummaryBean,
+        val sortCount: Int
     )
 
     /** 索引是否完成并与 JSON 同步 */
@@ -273,6 +314,43 @@ interface ReportIndexDao {
         keyword: String = "", typeMask: Int = 0, stateMask: Int = 0
     ): List<ReportIndexRow>
 
+    /** 按时间升序读取普通报告的一页 */
+    @Query("SELECT r.* $REPORTS_WITH_APP_METADATA WHERE $HISTORY_FILTER ORDER BY r.${ReportIndexSchema.TIMESTAMP}, r.${ReportIndexSchema.FILE_NAME} LIMIT :limit OFFSET :offset")
+    fun readReportPageAscending(
+        name: String, type: Int, limit: Int, offset: Int, start: Long? = null, end: Long? = null,
+        appPackage: String? = null, usersActive: Boolean = false, appUsers: List<Int> = emptyList(),
+        versionsActive: Boolean = false, versionUnknown: Boolean = false, versionKeys: List<String> = emptyList(),
+        keyword: String = "", typeMask: Int = 0, stateMask: Int = 0
+    ): List<ReportIndexRow>
+
+    /** 先统计完整筛选范围内的指纹次数，再按次数、时间和文件名读取独立报告 */
+    @RewriteQueriesToDropUnusedColumns
+    @Query("""
+        $REPORTS_WITH_COUNTS
+        SELECT r.*, g.${ReportIndexSchema.MEMBER_COUNT} AS sortCount
+        $MATCHING_REPORTS_WITH_COUNTS
+        ORDER BY $OCCURRENCE_ORDER LIMIT :limit OFFSET :offset
+    """)
+    fun readReportOccurrencePage(
+        name: String, type: Int, limit: Int, offset: Int, start: Long? = null, end: Long? = null,
+        appPackage: String? = null, usersActive: Boolean = false, appUsers: List<Int> = emptyList(),
+        versionsActive: Boolean = false, versionUnknown: Boolean = false, versionKeys: List<String> = emptyList(),
+        keyword: String = "", typeMask: Int = 0, stateMask: Int = 0, descending: Boolean = true
+    ): List<CountedReport>
+
+    /** 按同一组筛选后次数、时间和文件名计算独立报告锚点的位置 */
+    @Query("""
+        $REPORTS_WITH_COUNTS
+        SELECT COUNT(*) $MATCHING_REPORTS_WITH_COUNTS
+        WHERE $OCCURRENCES_BEFORE_ANCHOR
+    """)
+    fun findReportOccurrencePosition(
+        name: String, type: Int, time: Long, file: String, memberCount: Int, start: Long? = null, end: Long? = null,
+        appPackage: String? = null, usersActive: Boolean = false, appUsers: List<Int> = emptyList(),
+        versionsActive: Boolean = false, versionUnknown: Boolean = false, versionKeys: List<String> = emptyList(),
+        keyword: String = "", typeMask: Int = 0, stateMask: Int = 0, descending: Boolean = true
+    ): Int
+
     /** 获取匹配的问题成员数 */
     @Query("SELECT COUNT(*) $MATCHING_GROUP_MEMBERS")
     fun countGroupMembers(
@@ -285,6 +363,15 @@ interface ReportIndexDao {
     /** 通过指纹索引读取问题成员的一页 */
     @Query("SELECT r.* $MATCHING_GROUP_MEMBERS ORDER BY $NEWEST_MATCHING_REPORT_FIRST LIMIT :limit OFFSET :offset")
     fun readGroupMemberPage(
+        name: String, type: Int, fingerprint: String, limit: Int, offset: Int, start: Long? = null, end: Long? = null,
+        appPackage: String? = null, usersActive: Boolean = false, appUsers: List<Int> = emptyList(),
+        versionsActive: Boolean = false, versionUnknown: Boolean = false, versionKeys: List<String> = emptyList(),
+        keyword: String = "", typeMask: Int = 0, stateMask: Int = 0
+    ): List<ReportIndexRow>
+
+    /** 按时间升序读取问题成员的一页 */
+    @Query("SELECT r.* $MATCHING_GROUP_MEMBERS ORDER BY r.${ReportIndexSchema.TIMESTAMP}, r.${ReportIndexSchema.FILE_NAME} LIMIT :limit OFFSET :offset")
+    fun readGroupMemberPageAscending(
         name: String, type: Int, fingerprint: String, limit: Int, offset: Int, start: Long? = null, end: Long? = null,
         appPackage: String? = null, usersActive: Boolean = false, appUsers: List<Int> = emptyList(),
         versionsActive: Boolean = false, versionUnknown: Boolean = false, versionKeys: List<String> = emptyList(),
@@ -315,7 +402,7 @@ interface ReportIndexDao {
         name: String, type: Int, time: Long, file: String, start: Long? = null, end: Long? = null,
         appPackage: String? = null, usersActive: Boolean = false, appUsers: List<Int> = emptyList(),
         versionsActive: Boolean = false, versionUnknown: Boolean = false, versionKeys: List<String> = emptyList(),
-        keyword: String = "", typeMask: Int = 0, stateMask: Int = 0
+        keyword: String = "", typeMask: Int = 0, stateMask: Int = 0, descending: Boolean = true
     ): Int
 
     /** 计算锚点在问题成员中的位置 */
@@ -324,7 +411,7 @@ interface ReportIndexDao {
         name: String, type: Int, fingerprint: String, time: Long, file: String, start: Long? = null, end: Long? = null,
         appPackage: String? = null, usersActive: Boolean = false, appUsers: List<Int> = emptyList(),
         versionsActive: Boolean = false, versionUnknown: Boolean = false, versionKeys: List<String> = emptyList(),
-        keyword: String = "", typeMask: Int = 0, stateMask: Int = 0
+        keyword: String = "", typeMask: Int = 0, stateMask: Int = 0, descending: Boolean = true
     ): Int
 
     /** 获取匹配的问题数 */
@@ -342,8 +429,8 @@ interface ReportIndexDao {
         $GROUP_HEADS,
         page AS (
             SELECT r.*, h.${ReportIndexSchema.MEMBER_COUNT}
-            FROM heads h JOIN ${ReportIndexSchema.REPORTS_TABLE} r ON r.${ReportIndexSchema.FILE_NAME} = h.${ReportIndexSchema.FILE_NAME}
-            ORDER BY $NEWEST_MATCHING_REPORT_FIRST LIMIT :limit OFFSET :offset
+            FROM heads h JOIN ${ReportIndexSchema.REPORTS_TABLE} r ON r.${ReportIndexSchema.FILE_NAME} = h.headFileName
+            ORDER BY $HISTORY_ORDER LIMIT :limit OFFSET :offset
         )
         SELECT p.*,
             (
@@ -370,27 +457,28 @@ interface ReportIndexDao {
                 ORDER BY r.${ReportIndexSchema.VERSION_CODE} DESC, r.${ReportIndexSchema.TIMESTAMP}, r.${ReportIndexSchema.FILE_NAME}
                 LIMIT 1
             ) AS lastVersionCode
-        FROM page p ORDER BY p.${ReportIndexSchema.TIMESTAMP} DESC, p.${ReportIndexSchema.FILE_NAME} DESC
+        FROM page p ORDER BY $HISTORY_ORDER
     """)
     fun readGroupPage(
         name: String, type: Int, fingerprint: String?, limit: Int, offset: Int, start: Long? = null, end: Long? = null,
         appPackage: String? = null, usersActive: Boolean = false, appUsers: List<Int> = emptyList(),
         versionsActive: Boolean = false, versionUnknown: Boolean = false, versionKeys: List<String> = emptyList(),
-        keyword: String = "", typeMask: Int = 0, stateMask: Int = 0
+        keyword: String = "", typeMask: Int = 0, stateMask: Int = 0, occurrences: Boolean = false, descending: Boolean = true
     ): List<Group>
 
     /** 计算分组锚点在完整查询范围内的位置 */
     @Query("""
         $GROUP_HEADS
         SELECT COUNT(*)
-        FROM heads h JOIN ${ReportIndexSchema.REPORTS_TABLE} r ON r.${ReportIndexSchema.FILE_NAME} = h.${ReportIndexSchema.FILE_NAME}
-        WHERE $REPORTS_BEFORE_ANCHOR
+        FROM heads h JOIN ${ReportIndexSchema.REPORTS_TABLE} r ON r.${ReportIndexSchema.FILE_NAME} = h.headFileName
+        WHERE (NOT :occurrences AND $REPORTS_BEFORE_ANCHOR)
+            OR (:occurrences AND $OCCURRENCES_BEFORE_ANCHOR)
     """)
     fun findGroupPosition(
         name: String, type: Int, fingerprint: String?, time: Long, file: String, start: Long? = null, end: Long? = null,
         appPackage: String? = null, usersActive: Boolean = false, appUsers: List<Int> = emptyList(),
         versionsActive: Boolean = false, versionUnknown: Boolean = false, versionKeys: List<String> = emptyList(),
-        keyword: String = "", typeMask: Int = 0, stateMask: Int = 0
+        keyword: String = "", typeMask: Int = 0, stateMask: Int = 0, occurrences: Boolean = false, descending: Boolean = true, memberCount: Int = 0
     ): Int
 
     /** 分批读取选择标识，不查询摘要正文或应用名称 */

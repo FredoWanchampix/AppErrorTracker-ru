@@ -32,7 +32,9 @@ data class ReportHistoryBean(
     val grouped: Boolean = false,
     val fingerprint: String? = null,
     val timeRange: ReportTimeRangeBean = ReportTimeRangeBean(),
-    val conditions: ReportFiltersBean = ReportFiltersBean()
+    val conditions: ReportFiltersBean = ReportFiltersBean(),
+    val sort: Sort = Sort.DEFAULT,
+    val descending: Boolean = true
 ) : Serializable {
 
     companion object {
@@ -54,7 +56,20 @@ data class ReportHistoryBean(
     }
 
     /**
+     * 历史排序依据，出现次数只统计当前完整筛选范围
+     */
+    enum class Sort {
+
+        /** 按报告时间排序，问题组使用最新成员的时间 */
+        DEFAULT,
+
+        /** 按同一问题的出现次数排序，再按报告时间和文件名排序 */
+        OCCURRENCES
+    }
+
+    /**
      * 分页请求，可用已有报告定位到所在页
+     * @param anchorMemberCount 锚点消失时使用的原出现次数，对应 [Row.sortCount]
      */
     data class Request(
         val query: ReportHistoryBean,
@@ -63,7 +78,8 @@ data class ReportHistoryBean(
         val anchorFile: String? = null,
         val anchorFingerprint: String? = null,
         val limit: Int = PAGE_SIZE,
-        val anchorTimestamp: Long? = null
+        val anchorTimestamp: Long? = null,
+        val anchorMemberCount: Int? = null
     ) : Serializable
 
     /**
@@ -123,13 +139,15 @@ data class ReportHistoryBean(
 
     /**
      * 普通报告或问题代表，用成员数量代替完整成员列表
+     * @param sortCount 次数排序时的出现次数，用于锚点消失后的定位，不表示报告已聚合
      */
     data class Row(
         val report: AppErrorReportBean.SummaryBean,
         val memberCount: Int = 0,
         val firstVersion: String = "",
         val lastVersion: String = "",
-        val appName: String = ""
+        val appName: String = "",
+        val sortCount: Int = 0
     ) : Serializable
 
     /**
