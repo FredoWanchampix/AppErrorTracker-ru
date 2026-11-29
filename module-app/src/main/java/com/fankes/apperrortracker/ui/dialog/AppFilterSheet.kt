@@ -73,9 +73,9 @@ class AppFilterSheet(
             binding.configToast to AppErrorConfigType.TOAST,
             binding.configNothing to AppErrorConfigType.NOTHING
         )
-        configOptions.forEach { (chip, type) -> chip.isChecked = initialFilters.configType == type }
+        configOptions.forEach { (chip, type) -> chip.isChecked = type in initialFilters.configTypes }
         binding.appSearchEdit.updateText(selectedApp?.packageName ?: initialFilters.name)
-        val selectedConfigType = { configOptions.firstOrNull { it.first.isChecked }?.second }
+        val selectedConfigTypes = { configOptions.filter { it.first.isChecked }.map { it.second }.toSet() }
         val selectedAppType = {
             when {
                 binding.categoryUser.isChecked -> AppFiltersType.USER
@@ -84,14 +84,14 @@ class AppFilterSheet(
             }
         }
         fun updateResetIcon() = firstAction.setVisible(
-            binding.appSearchEdit.textToString().isNotBlank() || selectedAppType() != AppFiltersType.ALL || selectedConfigType() != null
+            binding.appSearchEdit.textToString().isNotBlank() || selectedAppType() != AppFiltersType.ALL || selectedConfigTypes().isNotEmpty()
         )
         var confirmedFilters: AppConfigFiltersBean? = null
         val confirm = {
             if (!isCloseRequested) {
                 confirmedFilters = AppConfigFiltersBean(
                     name = if (selectedApp == null) binding.appSearchEdit.textToString().trim() else "",
-                    type = selectedAppType(), app = selectedApp?.copy(), configType = selectedConfigType()
+                    type = selectedAppType(), app = selectedApp?.copy(), configTypes = selectedConfigTypes()
                 )
                 dismiss()
             }

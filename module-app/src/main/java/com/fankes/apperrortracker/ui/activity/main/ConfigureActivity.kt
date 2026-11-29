@@ -503,9 +503,8 @@ class ConfigureActivity : BaseActivity<ActivityConfigBinding>() {
             "category", getString(R.string.filter_summary_category,
                 getString(if (appFilters.type == AppFiltersType.USER) R.string.user_apps else R.string.system_apps))
         ))
-        appFilters.configType?.let { type ->
-            items.add(FilterSummary.Item("configType", getString(R.string.filter_summary_type,
-                getString(configOptions.first { it.second == type }.first))))
+        configOptions.filter { it.second in appFilters.configTypes }.forEach { (label, type) ->
+            items.add(FilterSummary.Item("configType:$type", getString(R.string.filter_summary_type, getString(label))))
         }
         filterSummary.submit(items, scrollToStart)
     }

@@ -770,11 +770,11 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
                     if (issuePage == null) resumeHistoryRefresh()
                     return@fetchReportAppUsers
                 }
-                val userId = app.userId.takeIf { users.size > 1 }
-                val sameApp = conditions.app?.packageName == app.packageName && conditions.userId == userId
+                val userIds = if (users.size > 1) setOf(app.userId) else emptySet()
+                val sameApp = conditions.app?.packageName == app.packageName && conditions.userIds == userIds
                 applyHistoryFilters(query.copy(
                     filters = appFilters.copy(name = ""),
-                    conditions = conditions.copy(app = app, userId = userId, versions = if (sameApp) conditions.versions else emptySet())
+                    conditions = conditions.copy(app = app, userIds = userIds, versions = if (sameApp) conditions.versions else emptySet())
                 ))
             }
         } else if (issuePage == null) resumeHistoryRefresh()
@@ -1266,8 +1266,8 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
         if (app != null || appFilters.name.isNotBlank()) items.add(FilterSummary.Item(
             "app", getString(R.string.filter_summary_app, app?.packageName ?: appFilters.name)
         ))
-        if (app != null) conditions.userId?.let { userId ->
-            items.add(FilterSummary.Item("user", FrameworkTool.appUserName(this, userId)))
+        if (app != null) conditions.userIds.forEach { userId ->
+            items.add(FilterSummary.Item("user:$userId", FrameworkTool.appUserName(this, userId)))
         }
         conditions.versions.forEach { version ->
             items.add(FilterSummary.Item("version:$version", if (version.isUnknown) getString(R.string.history_filter_version_unknown) else version.label))

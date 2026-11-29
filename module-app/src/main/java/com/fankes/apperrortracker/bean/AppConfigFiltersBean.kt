@@ -29,17 +29,17 @@ import com.fankes.apperrortracker.data.enum.AppErrorConfigType
  * @param name 名称或包名子串，仅未明确选择应用时使用
  * @param type 应用类别
  * @param app 明确选择的应用，按包名和用户匹配
- * @param configType 独立配置类型，null 表示不限，GLOBAL 表示未设置独立配置
+ * @param configTypes 独立配置类型集合，空集表示不限，任一类型匹配即可，GLOBAL 表示未设置独立配置
  */
 data class AppConfigFiltersBean(
     val name: String = "",
     val type: AppFiltersType = AppFiltersType.ALL,
     val app: AppInfoBean? = null,
-    val configType: AppErrorConfigType? = null
+    val configTypes: Set<AppErrorConfigType> = emptySet()
 ) {
 
     /** 是否存在有效过滤条件 */
-    val isActive get() = name.isNotBlank() || type != AppFiltersType.ALL || app != null || configType != null
+    val isActive get() = name.isNotBlank() || type != AppFiltersType.ALL || app != null || configTypes.isNotEmpty()
 
     /** 判断应用及其独立配置类型是否同时符合查询条件 */
     fun matches(candidate: AppInfoBean, candidateConfigType: AppErrorConfigType): Boolean {
@@ -50,6 +50,6 @@ data class AppConfigFiltersBean(
             AppFiltersType.SYSTEM -> candidate.isSystemApp
             AppFiltersType.ALL -> true
         }
-        return isAppMatched && isCategoryMatched && (configType == null || configType == candidateConfigType)
+        return isAppMatched && isCategoryMatched && (configTypes.isEmpty() || candidateConfigType in configTypes)
     }
 }

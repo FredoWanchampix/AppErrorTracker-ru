@@ -70,7 +70,7 @@ class HistoryFilterSheet(
     private lateinit var appCandidateInput: AppCandidateInput
 
     private var selectedApp = initialQuery.conditions.app?.copy()
-    private var selectedUserId = initialQuery.conditions.userId
+    private var selectedUserIds = initialQuery.conditions.userIds
     private val selectedVersions = initialQuery.conditions.versions.filterNot { it.isUnknown }.toMutableSet()
     private var category = initialQuery.filters.type
     private var period = initialQuery.timeRange.period
@@ -135,7 +135,7 @@ class HistoryFilterSheet(
             onAppChanged = ::selectApp,
             onCandidateSelected = { app ->
                 if (appUsers == null) pendingCandidateUserId = app.userId
-                else selectUser(app.userId)
+                else selectUsers(selectedUserIds + app.userId)
             }
         )
         listOf(binding.startDateEdit, binding.endDateEdit).forEach { edit ->
@@ -168,7 +168,7 @@ class HistoryFilterSheet(
         val samePackage = selectedApp?.packageName == app?.packageName
         selectedApp = app?.copy()
         if (samePackage) return
-        selectedUserId = null
+        selectedUserIds = emptySet()
         pendingCandidateUserId = null
         loadUsers()
         selectedVersions.clear()
@@ -187,19 +187,20 @@ class HistoryFilterSheet(
             if (users == null) onCandidateFailure(result.status)
             else {
                 appUsers = users
-                val userId = (pendingCandidateUserId ?: selectedUserId).takeIf { hasMultipleUsers }
-                val changed = selectedUserId != userId
-                selectUser(userId)
+                val userIds = (pendingCandidateUserId?.let { selectedUserIds + it } ?: selectedUserIds)
+                    .filterTo(linkedSetOf()) { id -> hasMultipleUsers && users.any { it.userId == id } }
+                val changed = selectedUserIds != userIds
+                selectUsers(userIds)
                 if (!changed) loadVersions()
                 pendingCandidateUserId = null
             }
         }
     }
 
-    private fun selectUser(userId: Int?) {
-        val user = userId.takeIf { hasMultipleUsers }
-        val changed = selectedUserId != user
-        selectedUserId = user
+    private fun selectUsers(userIds: Set<Int>) {
+        val users = if (hasMultipleUsers) userIds else emptySet()
+        val changed = selectedUserIds != users
+        selectedUserIds = users
         renderUsers()
         if (changed) {
             selectedVersions.clear()
@@ -217,9 +218,9 @@ class HistoryFilterSheet(
                 val chip = AdapterHistoryFilterOptionBinding.inflate(context.layoutInflater, this, false).root
                 chip.id = View.generateViewId()
                 chip.text = FrameworkTool.appUserName(context, app.userId)
-                chip.isChecked = selectedUserId == app.userId
+                chip.isChecked = app.userId in selectedUserIds
                 chip.setOnClickListener {
-                    selectUser(app.userId.takeIf { chip.isChecked })
+                    selectUsers(if (chip.isChecked) selectedUserIds + app.userId else selectedUserIds - app.userId)
                 }
                 addView(chip)
             }
@@ -231,7 +232,7 @@ class HistoryFilterSheet(
         val app = selectedApp
         renderVersions()
         if (app == null || appUsers == null) return
-        FrameworkTool.fetchReportVersions(context, ReportHistoryBean.VersionsRequest(app.packageName, selectedUserId.takeIf { hasMultipleUsers })) { result ->
+        FrameworkTool.fetchReportVersions(context, ReportHistoryBean.VersionsRequest(app.packageName, selectedUserIds.takeIf { hasMultipleUsers }.orEmpty())) { result ->
             if (isClosed || sheet.isCloseRequested || generation != versionsGeneration) return@fetchReportVersions
             val page = result.value
             if (page == null) onCandidateFailure(result.status)
@@ -333,7 +334,7 @@ class HistoryFilterSheet(
 
     private fun draftConditions() = ReportFiltersBean(
         app = selectedApp?.copy(),
-        userId = selectedUserId.takeIf { hasMultipleUsers },
+        userIds = selectedUserIds.takeIf { hasMultipleUsers }.orEmpty(),
         versions = selectedVersions.toSet(),
         keyword = binding.keywordEdit.textToString().trim(),
         types = buildSet {
@@ -355,7 +356,7 @@ class HistoryFilterSheet(
     private fun resetDraft() {
         isRendering = true
         selectedApp = null
-        selectedUserId = null
+        selectedUserIds = emptySet()
         pendingCandidateUserId = null
         selectedVersions.clear()
         category = AppFiltersType.ALL

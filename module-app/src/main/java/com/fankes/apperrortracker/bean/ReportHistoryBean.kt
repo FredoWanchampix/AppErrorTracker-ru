@@ -107,12 +107,19 @@ data class ReportHistoryBean(
     data class AppUsersRequest(val packageName: String) : Serializable
 
     /**
-     * 按明确包名读取完整历史中的版本候选，userId 为 null 时不限定用户
+     * 按明确包名读取完整历史中的版本候选，userIds 为空集合时不限定用户
      */
-    data class VersionsRequest(val packageName: String, val userId: Int? = null) : Serializable
+    data class VersionsRequest(
+        val packageName: String,
+        val userIds: Set<Int> = emptySet()
+    ) : Serializable
 
-    /** 完整历史中去重后的版本候选，不受其他筛选条件影响 */
-    data class VersionsPage(val versions: ArrayList<ReportFiltersBean.Version>) : Serializable
+    /**
+     * 完整历史中去重后的版本候选，不受其他筛选条件影响
+     */
+    data class VersionsPage(
+        val versions: ArrayList<ReportFiltersBean.Version>
+    ) : Serializable
 
     /**
      * 普通报告或问题代表，用成员数量代替完整成员列表
