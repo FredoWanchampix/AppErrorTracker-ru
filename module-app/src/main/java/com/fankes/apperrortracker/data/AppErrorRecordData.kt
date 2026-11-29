@@ -633,7 +633,19 @@ object AppErrorRecordData {
         .filter(reportFileNamePattern::matches).map { File(directory, it) }.filter(File::isFile)
 
     private fun readReportFile(file: File) = AppErrorReportBean.fromJson(file.readText())
-        .also { check(it.jsonFileName == file.name) { "Error report ID does not match its filename: $file" } }
+        .also { require(it.jsonFileName == file.name) { "Error report ID does not match its filename: $file" } }
+
+    private fun readReportForInitialization(file: File) = runCatching { readReportFile(file) }.getOrElse {
+        if (it !is IllegalArgumentException) throw it
+        checkActive()
+        var target = File(file.parentFile, "${file.name}.invalid")
+        while (target.exists()) target = File(file.parentFile, "${file.name}.${UUID.randomUUID()}.invalid")
+        // 保留损坏原件，改名后不再参与迁移和索引重建
+        Os.rename(file.path, target.path)
+        syncDirectory(checkNotNull(file.parentFile))
+        YLog.warn("Invalid error report moved to $target", it)
+        null
+    }
 
     private fun migrateOldDataDirectory(): Boolean? {
         if (refreshRecordingPaused()) return null
@@ -643,11 +655,13 @@ object AppErrorRecordData {
         listReportFiles(legacyReportsFolder).forEach { source ->
             checkActive()
             if (refreshRecordingPaused()) return null
-            val report = readReportFile(source)
+            val report = readReportForInitialization(source) ?: return@forEach
             var target = File(errorReportsDataFolder, report.jsonFileName)
             // 将同名但不同的报告分别保留，搬迁中断重试时复用已写入的副本
-            while (target.exists() && readReportFile(target) != report) {
+            while (target.exists()) {
                 checkActive()
+                val existing = readReportForInitialization(target)
+                if (existing == null || existing == report) break
                 report.timestamp++
                 target = File(errorReportsDataFolder, report.jsonFileName)
             }
@@ -701,16 +715,22 @@ object AppErrorRecordData {
         }
         database = buildReportIndex(context)
         if (fileCount > 0) YLog.info("Rebuilding report index from $fileCount report files")
+        var invalidFileCount = 0
         listReportFiles(errorReportsDataFolder).chunked(INDEX_BATCH_SIZE).forEach { files ->
             checkActive()
             if (refreshRecordingPaused()) return false
-            dao.putReports(files.map { ReportIndexRow.fromReport(readReportFile(it)) })
+            val rows = files.mapNotNull { readReportForInitialization(it)?.let(ReportIndexRow::fromReport) }
+            invalidFileCount += files.size - rows.size
+            dao.putReports(rows)
         }
         checkActive()
         if (refreshRecordingPaused()) return false
-        check(dao.count() == fileCount) { "Report files changed while the index was being built" }
+        val validFileCount = fileCount - invalidFileCount
+        check(dao.count() == validFileCount && listReportFiles(errorReportsDataFolder).count() == validFileCount) {
+            "Report files changed while the index was being built"
+        }
         dao.setCompletion(ReportIndexDatabase.Completion(complete = true))
-        if (fileCount > 0) YLog.info("Built report index for $fileCount reports")
+        if (fileCount > 0) YLog.info("Built report index for $validFileCount reports")
         return true
     }
 
