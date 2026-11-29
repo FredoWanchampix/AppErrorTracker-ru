@@ -33,6 +33,7 @@ import com.fankes.apperrortracker.demo.service.BackgroundService
 import com.fankes.apperrortracker.demo.ui.activity.base.BaseActivity
 import com.highcapable.betterandroid.system.extension.component.startService
 import com.highcapable.betterandroid.ui.extension.component.startActivity
+import java.util.concurrent.CountDownLatch
 import kotlin.concurrent.thread
 
 class MainActivity : BaseActivity<ActivityMainBinding>() {
@@ -48,12 +49,33 @@ class MainActivity : BaseActivity<ActivityMainBinding>() {
         binding.throwNativeErrorButton.setOnClickListener { Channel.throwNativeException() }
         binding.throwMultiProcessErrorButton.setOnClickListener { startActivity<SeparateProcessActivity>() }
         binding.throwBackgroundProcessErrorButton.setOnClickListener { startService<BackgroundService>() }
+        binding.blockMainThreadButton.setOnClickListener { SystemClock.sleep(15_000) }
+        binding.blockSeparateProcessButton.setOnClickListener {
+            startActivity<SeparateProcessActivity> { putExtra(SeparateProcessActivity.EXTRA_BLOCK_DURATION, 15_000L) }
+        }
+        binding.blockMainThreadForeverButton.setOnClickListener { CountDownLatch(1).await() }
+        binding.blockSeparateProcessForeverButton.setOnClickListener {
+            startActivity<SeparateProcessActivity> { putExtra(SeparateProcessActivity.EXTRA_BLOCK_DURATION, -1L) }
+        }
     }
 
     class SeparateProcessActivity : BaseActivity<ActivitySeparateProcessBinding>() {
 
+        companion object {
+            const val EXTRA_BLOCK_DURATION = "block_duration"
+        }
+
         override fun onCreate() {
-            thread {
+            if (intent.hasExtra(EXTRA_BLOCK_DURATION)) {
+                binding.errorText.setText(R.string.app_not_responding)
+                val duration = intent.getLongExtra(EXTRA_BLOCK_DURATION, 15_000L)
+                binding.root.postDelayed({
+                    if (duration >= 0) {
+                        SystemClock.sleep(duration)
+                        finish()
+                    } else CountDownLatch(1).await()
+                }, 600)
+            } else thread {
                 SystemClock.sleep(600)
                 error("Throw in separate-process")
             }

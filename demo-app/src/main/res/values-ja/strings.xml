@@ -9,5 +9,12 @@
     <string name="trigger_native_error">ネイティブエラーを発生</string>
     <string name="throw_separate_process_error">別プロセスで例外をスロー</string>
     <string name="throw_background_process_error">バックグラウンドプロセスで例外をスロー</string>
+    <string name="exception_tests">例外テスト</string>
+    <string name="anr_tests">ANR テスト</string>
+    <string name="block_main_thread">15 秒間ブロック</string>
+    <string name="block_separate_process">15 秒間ブロック (別プロセス)</string>
+    <string name="block_main_thread_forever">無期限ブロック</string>
+    <string name="block_separate_process_forever">無期限ブロック (別プロセス)</string>
     <string name="crashing_the_app">まもなくクラッシュします</string>
+    <string name="app_not_responding">まもなくアプリが応答しなくなります</string>
 </resources>

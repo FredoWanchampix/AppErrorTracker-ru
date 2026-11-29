@@ -9,5 +9,12 @@
     <string name="trigger_native_error">觸發原生層異常</string>
     <string name="throw_separate_process_error">拋出獨立進程異常</string>
     <string name="throw_background_process_error">拋出背景進程異常</string>
+    <string name="exception_tests">異常測試</string>
+    <string name="anr_tests">ANR 測試</string>
+    <string name="block_main_thread">阻塞 15 秒</string>
+    <string name="block_separate_process">在獨立進程阻塞 15 秒</string>
+    <string name="block_main_thread_forever">無限阻塞</string>
+    <string name="block_separate_process_forever">在獨立進程無限阻塞</string>
     <string name="crashing_the_app">應用即將閃退</string>
+    <string name="app_not_responding">應用即將沒有回應</string>
 </resources>

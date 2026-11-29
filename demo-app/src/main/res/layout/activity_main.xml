@@ -48,128 +48,222 @@
             app:autoSizeTextType="uniform" />
     </LinearLayout>
 
-    <TextView
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginLeft="15dp"
-        android:layout_marginTop="10dp"
-        android:layout_marginRight="15dp"
-        android:layout_marginBottom="10dp"
-        android:background="@drawable/bg_permotion_round"
-        android:lineSpacingExtra="6dp"
-        android:padding="15dp"
-        android:text="@string/app_description"
-        android:textColor="@color/colorTextDark"
-        android:textSize="13sp" />
-
     <androidx.core.widget.NestedScrollView
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
+        android:layout_height="0dp"
+        android:layout_weight="1"
         android:fadingEdgeLength="10dp"
         android:fillViewport="true"
-        android:paddingBottom="10dp"
         android:requiresFadingEdge="vertical"
         android:scrollbars="none">
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginLeft="15dp"
-            android:layout_marginRight="15dp"
-            android:layout_marginBottom="10dp"
-            android:background="@drawable/bg_permotion_round"
-            android:orientation="vertical"
-            android:padding="15dp">
+            android:orientation="vertical">
 
             <TextView
-                android:id="@+id/throw_runtime_button"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:layout_marginLeft="15dp"
+                android:layout_marginTop="10dp"
+                android:layout_marginRight="15dp"
+                android:background="@drawable/bg_permotion_round"
+                android:lineSpacingExtra="6dp"
+                android:padding="15dp"
+                android:text="@string/app_description"
+                android:textColor="@color/colorTextDark"
+                android:textSize="13sp" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginLeft="25dp"
+                android:layout_marginTop="13dp"
+                android:layout_marginRight="25dp"
+                android:layout_marginBottom="8dp"
+                android:alpha="0.6"
+                android:ellipsize="end"
+                android:singleLine="true"
+                android:text="@string/exception_tests"
+                android:textColor="@color/colorTextGray"
+                android:textSize="13sp" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginLeft="15dp"
+                android:layout_marginRight="15dp"
+                android:background="@drawable/bg_permotion_round"
+                android:orientation="vertical"
+                android:padding="15dp">
+
+                <TextView
+                    android:id="@+id/throw_runtime_button"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="10dp"
+                    android:background="@drawable/bg_button_round"
+                    android:gravity="center"
+                    android:padding="10dp"
+                    android:singleLine="true"
+                    android:text="@string/throw_runtime"
+                    android:textColor="@color/colorTextGray"
+                    android:textSize="15sp" />
+
+                <TextView
+                    android:id="@+id/throw_illegal_state_button"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="10dp"
+                    android:background="@drawable/bg_button_round"
+                    android:gravity="center"
+                    android:padding="10dp"
+                    android:singleLine="true"
+                    android:text="@string/throw_illegalstate"
+                    android:textColor="@color/colorTextGray"
+                    android:textSize="15sp" />
+
+                <TextView
+                    android:id="@+id/throw_null_pointer_button"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="10dp"
+                    android:background="@drawable/bg_button_round"
+                    android:gravity="center"
+                    android:padding="10dp"
+                    android:singleLine="true"
+                    android:text="@string/throw_nullpointer"
+                    android:textColor="@color/colorTextGray"
+                    android:textSize="15sp" />
+
+                <TextView
+                    android:id="@+id/throw_exception_button"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="10dp"
+                    android:background="@drawable/bg_button_round"
+                    android:gravity="center"
+                    android:padding="10dp"
+                    android:singleLine="true"
+                    android:text="@string/throw_exception"
+                    android:textColor="@color/colorTextGray"
+                    android:textSize="15sp" />
+
+                <TextView
+                    android:id="@+id/throw_native_error_button"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="10dp"
+                    android:background="@drawable/bg_button_round"
+                    android:gravity="center"
+                    android:padding="10dp"
+                    android:singleLine="true"
+                    android:text="@string/trigger_native_error"
+                    android:textColor="@color/colorTextGray"
+                    android:textSize="15sp" />
+
+                <TextView
+                    android:id="@+id/throw_multi_process_error_button"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="10dp"
+                    android:background="@drawable/bg_button_round"
+                    android:gravity="center"
+                    android:padding="10dp"
+                    android:singleLine="true"
+                    android:text="@string/throw_separate_process_error"
+                    android:textColor="@color/colorTextGray"
+                    android:textSize="15sp" />
+
+                <TextView
+                    android:id="@+id/throw_background_process_error_button"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:background="@drawable/bg_button_round"
+                    android:gravity="center"
+                    android:padding="10dp"
+                    android:singleLine="true"
+                    android:text="@string/throw_background_process_error"
+                    android:textColor="@color/colorTextGray"
+                    android:textSize="15sp" />
+            </LinearLayout>
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginLeft="25dp"
+                android:layout_marginTop="13dp"
+                android:layout_marginRight="25dp"
+                android:layout_marginBottom="8dp"
+                android:alpha="0.6"
+                android:ellipsize="end"
+                android:singleLine="true"
+                android:text="@string/anr_tests"
+                android:textColor="@color/colorTextGray"
+                android:textSize="13sp" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginLeft="15dp"
+                android:layout_marginRight="15dp"
                 android:layout_marginBottom="10dp"
-                android:background="@drawable/bg_button_round"
-                android:gravity="center"
-                android:padding="10dp"
-                android:singleLine="true"
-                android:text="@string/throw_runtime"
-                android:textColor="@color/colorTextGray"
-                android:textSize="15sp" />
+                android:background="@drawable/bg_permotion_round"
+                android:orientation="vertical"
+                android:padding="15dp">
 
-            <TextView
-                android:id="@+id/throw_illegal_state_button"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginBottom="10dp"
-                android:background="@drawable/bg_button_round"
-                android:gravity="center"
-                android:padding="10dp"
-                android:singleLine="true"
-                android:text="@string/throw_illegalstate"
-                android:textColor="@color/colorTextGray"
-                android:textSize="15sp" />
+                <TextView
+                    android:id="@+id/block_main_thread_button"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="10dp"
+                    android:background="@drawable/bg_button_round"
+                    android:gravity="center"
+                    android:padding="10dp"
+                    android:singleLine="true"
+                    android:text="@string/block_main_thread"
+                    android:textColor="@color/colorTextGray"
+                    android:textSize="15sp" />
 
-            <TextView
-                android:id="@+id/throw_null_pointer_button"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginBottom="10dp"
-                android:background="@drawable/bg_button_round"
-                android:gravity="center"
-                android:padding="10dp"
-                android:singleLine="true"
-                android:text="@string/throw_nullpointer"
-                android:textColor="@color/colorTextGray"
-                android:textSize="15sp" />
+                <TextView
+                    android:id="@+id/block_separate_process_button"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="10dp"
+                    android:background="@drawable/bg_button_round"
+                    android:gravity="center"
+                    android:padding="10dp"
+                    android:singleLine="true"
+                    android:text="@string/block_separate_process"
+                    android:textColor="@color/colorTextGray"
+                    android:textSize="15sp" />
 
-            <TextView
-                android:id="@+id/throw_exception_button"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginBottom="10dp"
-                android:background="@drawable/bg_button_round"
-                android:gravity="center"
-                android:padding="10dp"
-                android:singleLine="true"
-                android:text="@string/throw_exception"
-                android:textColor="@color/colorTextGray"
-                android:textSize="15sp" />
+                <TextView
+                    android:id="@+id/block_main_thread_forever_button"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="10dp"
+                    android:background="@drawable/bg_button_round"
+                    android:gravity="center"
+                    android:padding="10dp"
+                    android:singleLine="true"
+                    android:text="@string/block_main_thread_forever"
+                    android:textColor="@color/colorTextGray"
+                    android:textSize="15sp" />
 
-            <TextView
-                android:id="@+id/throw_native_error_button"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginBottom="10dp"
-                android:background="@drawable/bg_button_round"
-                android:gravity="center"
-                android:padding="10dp"
-                android:singleLine="true"
-                android:text="@string/trigger_native_error"
-                android:textColor="@color/colorTextGray"
-                android:textSize="15sp" />
-
-            <TextView
-                android:id="@+id/throw_multi_process_error_button"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginBottom="10dp"
-                android:background="@drawable/bg_button_round"
-                android:gravity="center"
-                android:padding="10dp"
-                android:singleLine="true"
-                android:text="@string/throw_separate_process_error"
-                android:textColor="@color/colorTextGray"
-                android:textSize="15sp" />
-
-            <TextView
-                android:id="@+id/throw_background_process_error_button"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:background="@drawable/bg_button_round"
-                android:gravity="center"
-                android:padding="10dp"
-                android:singleLine="true"
-                android:text="@string/throw_background_process_error"
-                android:textColor="@color/colorTextGray"
-                android:textSize="15sp" />
+                <TextView
+                    android:id="@+id/block_separate_process_forever_button"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:background="@drawable/bg_button_round"
+                    android:gravity="center"
+                    android:padding="10dp"
+                    android:singleLine="true"
+                    android:text="@string/block_separate_process_forever"
+                    android:textColor="@color/colorTextGray"
+                    android:textSize="15sp" />
+            </LinearLayout>
         </LinearLayout>
     </androidx.core.widget.NestedScrollView>
 </LinearLayout>

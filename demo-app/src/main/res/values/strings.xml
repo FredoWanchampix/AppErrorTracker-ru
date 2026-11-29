@@ -8,5 +8,12 @@
     <string name="trigger_native_error">Trigger Native Error</string>
     <string name="throw_separate_process_error">Throw Separate-Process Exception</string>
     <string name="throw_background_process_error">Throw Background-Process Exception</string>
+    <string name="exception_tests">Exception Tests</string>
+    <string name="anr_tests">ANR Tests</string>
+    <string name="block_main_thread">Block for 15 Seconds</string>
+    <string name="block_separate_process">Block for 15 Seconds (Separate Process)</string>
+    <string name="block_main_thread_forever">Block Indefinitely</string>
+    <string name="block_separate_process_forever">Block Indefinitely (Separate Process)</string>
     <string name="crashing_the_app">App is about to crash</string>
+    <string name="app_not_responding">App is about to become unresponsive</string>
 </resources>
