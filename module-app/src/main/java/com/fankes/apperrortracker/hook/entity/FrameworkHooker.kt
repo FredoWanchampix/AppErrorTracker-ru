@@ -250,7 +250,7 @@ object FrameworkHooker : YukiBaseHooker() {
         /** 系统清理前关联的 Activity 类名，无法确定时为空 */
         val errorActivity: String
 
-        /** 前台使用活动所在屏幕，后台使用默认屏幕，无法确认状态时不创建系统窗口 */
+        /** 前台使用活动所在屏幕，无可见 Activity 时使用默认屏幕，无法确认状态时不创建系统窗口 */
         val displayId: Int?
 
         init {
@@ -328,10 +328,9 @@ object FrameworkHooker : YukiBaseHooker() {
                     }
                 }
             }.onFailure { YLog.warn("Cannot resolve crash activity", it) }.getOrDefault("")
-            displayId = when {
-                uid % 100000 !in 10000 until 100000 -> null
-                isForeground == false -> Display.DEFAULT_DISPLAY
-                isForeground == true -> runCatching {
+            displayId = when (isForeground) {
+                false -> Display.DEFAULT_DISPLAY
+                true -> runCatching {
                     val lock = checkNotNull(activityLock) { "Cannot find crash Activity lock" }
                     synchronized(lock) {
                         val displayAreaMethod = windowController?.asResolver()?.optional(silent = true)?.firstMethodOrNull {
