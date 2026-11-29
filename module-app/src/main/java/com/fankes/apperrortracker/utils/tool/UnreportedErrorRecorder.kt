@@ -280,13 +280,13 @@ class UnreportedErrorRecorder(private val context: Context) {
                 throwLineNumber = frame?.groupValues?.get(4)?.toIntOrNull() ?: -1
                 stackTrace = stack
             }
-            val report = AppErrorReportBean.clone(userContext, error.pid, error.uid / 100000, packageName, info).apply {
+            val report = AppErrorReportBean.cloneError(userContext, error.pid, error.uid / 100000, packageName, info).apply {
                 timestamp = error.timestamp / 1000000
-                isSystemReported = false
+                jvmError.isSystemReported = false
                 processUid = error.uid
-                processStartId = error.processStartId
-                crashLogTimestamp = error.timestamp
-                crashLogThreadId = error.tid
+                jvmError.processStartId = error.processStartId
+                jvmError.crashLogTimestamp = error.timestamp
+                jvmError.crashLogThreadId = error.tid
             }
             synchronized(lock) {
                 if (isCurrent(current)) FrameworkHooker.handleAppErrorReport(context, report, forceSilent = true, processName = processName)

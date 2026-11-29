@@ -23,9 +23,12 @@
 
 package com.fankes.apperrortracker.hook.entity
 
+import android.app.ActivityManager
 import android.app.ApplicationErrorReport
+import android.app.Dialog
 import android.app.PendingIntent
 import android.content.ComponentName
+import android.content.ContentResolver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
@@ -35,8 +38,10 @@ import android.graphics.Bitmap
 import android.os.Handler
 import android.os.Looper
 import android.os.Message
+import android.os.Process
 import android.os.SystemClock
 import android.os.UserManager
+import android.provider.Settings
 import android.util.ArrayMap
 import android.util.Log
 import android.view.Display
@@ -57,6 +62,7 @@ import com.fankes.apperrortracker.data.DebugLogRecordData
 import com.fankes.apperrortracker.data.enum.AppErrorConfigType
 import com.fankes.apperrortracker.ui.activity.error.ErrorReportDetailActivity
 import com.fankes.apperrortracker.ui.activity.error.MutedAppsActivity
+import com.fankes.apperrortracker.ui.dialog.AnrDisplayDialog
 import com.fankes.apperrortracker.ui.dialog.ErrorDisplayDialog
 import com.fankes.apperrortracker.utils.factory.appIconOf
 import com.fankes.apperrortracker.utils.factory.appNameOf
@@ -76,6 +82,7 @@ import com.highcapable.betterandroid.system.extension.component.clipboardManager
 import com.highcapable.betterandroid.system.extension.component.copy
 import com.highcapable.betterandroid.system.extension.component.getInstalledPackagesOrNull
 import com.highcapable.betterandroid.system.extension.component.getPackageInfoOrNull
+import com.highcapable.betterandroid.system.extension.utils.AndroidVersion
 import com.highcapable.betterandroid.ui.component.notification.factory.NotificationAction
 import com.highcapable.betterandroid.ui.component.notification.factory.notificationManager
 import com.highcapable.betterandroid.ui.extension.component.base.getDrawableCompat
@@ -84,19 +91,32 @@ import com.highcapable.kavaref.KavaRef.Companion.resolve
 import com.highcapable.kavaref.extension.VariousClass
 import com.highcapable.kavaref.extension.classOf
 import com.highcapable.yukihookapi.extension.kavaref.hook
+import com.highcapable.yukihookapi.extension.kavaref.hookAll
 import com.highcapable.yukihookapi.extension.kavaref.lazyClass
 import com.highcapable.yukihookapi.extension.kavaref.lazyClassOrNull
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
 import com.highcapable.yukihookapi.hook.log.YLog
 import java.io.ByteArrayOutputStream
+import java.io.File
+import java.lang.ref.WeakReference
+import java.lang.reflect.Proxy
 import java.util.Collections
+import java.util.IdentityHashMap
 import java.util.WeakHashMap
+import java.util.concurrent.Executors
 
 object FrameworkHooker : YukiBaseHooker() {
 
     private const val APP_ERROR_TRACKER_CHANNEL_ID = "APP_ERROR_TRACKER"
     private const val APP_ERROR_TRACKER_NOTIFY_ID = 1000
     private const val APP_ERROR_FORCE_QUIT = 1
+
+    private const val ANR_FORCE_CLOSE = 1
+    private const val ANR_WAIT = 2
+    private const val ANR_NOTIFY_ID = 1
+    private const val ANR_MAX_AUTOMATIC_WAITS = 3
+    private const val ANR_MAX_FAILURE_WAITS = 3
+    private const val ANR_RETRY_DELAY = 5_000L
 
     /** 复制模块自身异常堆栈的广播动作 */
     private const val ACTION_COPY_SELF_CRASH = "${BuildConfigWrapper.APPLICATION_ID}.action.COPY_SELF_CRASH"
@@ -111,6 +131,10 @@ object FrameworkHooker : YukiBaseHooker() {
     private const val EXTRA_PACKAGE_NAME = "package_name"
     private const val EXTRA_USER_ID = "user_id"
     private const val EXTRA_NOTIFICATION_TAG = "notification_tag"
+
+    private const val ACTION_CLOSE_ANR = "${BuildConfigWrapper.APPLICATION_ID}.action.CLOSE_ANR"
+    private const val ACTION_MUTE_ANR = "${BuildConfigWrapper.APPLICATION_ID}.action.MUTE_ANR"
+    private const val EXTRA_ANR_TOKEN = "anr_token"
 
     /**
      * APP 进程异常数据定义类
@@ -285,7 +309,10 @@ object FrameworkHooker : YukiBaseHooker() {
                     val visible = candidates.filter { activityVisibility(it) == true }
                     val selected = topActivity(visible.ifEmpty { candidates }, windowController != null)
                     if (selected == null) {
-                        check(isForeground != true) { "Visible crash process has no resolved Activity (${activities?.size ?: -1} associated, ${candidates.size} active)" }
+                        check(isForeground != true) {
+                            "Visible crash process has no resolved Activity " +
+                                "(${activities?.size ?: -1} associated, ${candidates.size} active)"
+                        }
                         return@runCatching ""
                     }
                     val resolver = selected.asResolver().optional(silent = true)
@@ -415,15 +442,112 @@ object FrameworkHooker : YukiBaseHooker() {
         }
     }
 
+    /**
+     * 无响应事件与对应的系统窗口、模块窗口及重试状态
+     * @param process 系统进程记录
+     * @param report 无响应报告
+     */
+    private class AnrIncident(val process: Any, val report: AppErrorReportBean) {
+
+        /** 事件是否仍在处理 */
+        @Volatile
+        var active = true
+
+        /** 系统当前持有的无响应窗口 */
+        @Volatile
+        var nativeDialog: Dialog? = null
+
+        /** 当前已保存报告的文件名，未保存成功时为空 */
+        var reportFileName = ""
+
+        /** 当前模块窗口 */
+        var renderer: AnrDisplayDialog? = null
+
+        /** 正常静默策略已执行的等待次数，不包含模块展示失败重试 */
+        var automaticWaits = 0
+
+        /** 本轮是否已经执行原生等待 */
+        var waited = false
+
+        /** 当前已处理的系统展示请求，多屏窗口共用一轮 */
+        var presentedRequest: AnrUiRequest? = null
+
+        /** 当前提醒方式，限时忽略时为不提醒 */
+        var showingType = AppErrorConfigType.DIALOG
+
+        /** 当前通知的操作标识，重新发布后旧操作失效 */
+        var notificationToken = 0L
+
+        /** 展示失败后已执行的等待次数 */
+        var failureWaits = 0
+
+        /** 等待重新展示的任务 */
+        var retry: Runnable? = null
+
+        /** 是否正在等待失败重试 */
+        var waitingForRetry = false
+
+        /** 是否已发出主线程恢复探测 */
+        var pingPending = false
+    }
+
+    /**
+     * 公共展示入口的原始请求，准备失败时保留系统数据完成有界重试
+     * @param errors 系统 AppErrors 实例
+     * @param service 系统 ActivityManagerService 实例
+     * @param process 系统进程记录
+     * @param data 系统传入的展示数据，不重建持续 ANR 的取消标识
+     * @param aboveSystem 旧系统窗口层级选项
+     * @param pid 请求对应的进程 ID，避免重试作用于后续进程
+     */
+    private class AnrUiRequest(
+        val errors: Any,
+        val service: Any,
+        val process: Any,
+        val data: Any,
+        val aboveSystem: Boolean,
+        val pid: Int
+    ) {
+
+        /** 请求是否仍待处理 */
+        @Volatile
+        var active = true
+
+        /** 已创建的原生动作窗口，不展示原生内容 */
+        @Volatile
+        var nativeDialog: Dialog? = null
+
+        /** 准备失败后已执行的等待次数 */
+        var failureWaits = 0
+
+        /** 等待重新准备的任务 */
+        var retry: Runnable? = null
+
+        /** 系统延迟控制器是否已完成本次展示决策 */
+        var delayCompleted = false
+
+        /** 系统进程锁内保存的故障包列表 */
+        var packages: List<*>? = null
+
+        /** 本次请求是否已通知系统故障监控 */
+        var watchdogNotified = false
+    }
+
     /** 最近一次模块自身崩溃的用户和堆栈 */
     @Volatile
     private var selfCrash: Pair<Int, String>? = null
 
+    private val ActivityManagerServiceClass by lazyClass("com.android.server.am.ActivityManagerService")
     private val AppErrorsClass by lazyClass("com.android.server.am.AppErrors")
+    private val AppNotRespondingDialogClass by lazyClass("com.android.server.am.AppNotRespondingDialog")
+    private val MetricsLoggerClass by lazyClass("com.android.internal.logging.MetricsLogger")
+    private val PackageWatchdogClass by lazyClassOrNull("com.android.server.PackageWatchdog")
     private val AppErrorDialogClass by lazyClass("com.android.server.am.AppErrorDialog")
     private val AppErrorDialog_DataClass by lazyClass($$"com.android.server.am.AppErrorDialog$Data")
     private val ProcessRecordClass by lazyClass("com.android.server.am.ProcessRecord")
     private val AppErrorResultClass by lazyClass("com.android.server.am.AppErrorResult")
+    private val RemoteCallbackClass by lazyClass("android.os.RemoteCallback")
+    private val RemoteCallback_OnResultListenerClass by lazyClass($$"android.os.RemoteCallback$OnResultListener")
 
     private val PackageListClass by lazyClassOrNull(
         VariousClass(
@@ -446,13 +570,28 @@ object FrameworkHooker : YukiBaseHooker() {
     /** 仅在关联崩溃已交给模块时用一次，阻止系统重复展示错误界面 */
     private val handledCrashes = Collections.synchronizedMap(WeakHashMap<Any, Boolean>())
 
+    /** 主线程维护的无响应事件、诊断文件与展示准备失败次数 */
+    private val anrIncidents = Collections.synchronizedMap(IdentityHashMap<Any, AnrIncident>())
+    private val anrTraceFiles = IdentityHashMap<Any, File>()
+    private val anrPreparationFailures = IdentityHashMap<Dialog, Int>()
+    private val anrUiRequests = IdentityHashMap<Any, AnrUiRequest>()
+    private val anrNotifications = mutableMapOf<Pair<String, Int>, AnrIncident>()
+    private var nextAnrNotificationToken = 0L
+
+    private val anrTraceWorker = Executors.newSingleThreadExecutor { task -> Thread(task, "AppErrorTracker-anr-trace") }
+
     private val crashFloods = CrashFloodTracker()
+
+    @Volatile
     private var isReleased = false
     private val expireCrashFloods = Runnable {
         synchronized(muteLock) { updateCrashFloods(SystemClock.elapsedRealtime()) }
     }
 
     private val hostMainHandler by lazy { Handler(Looper.getMainLooper()) }
+
+    /** 独立维护无响应重试，释放时不清除其他框架任务 */
+    private val anrMainHandler by lazy { Handler(Looper.getMainLooper()) }
 
     /** 由 [muteLock] 保护，释放后不再创建窗口宿主 */
     @Suppress("StaticFieldLeak")
@@ -461,8 +600,9 @@ object FrameworkHooker : YukiBaseHooker() {
     @Suppress("StaticFieldLeak")
     private var unreportedErrorRecorder: UnreportedErrorRecorder? = null
 
-    /** 卸载模块时停止采集并移除持有采集器的引用 */
+    /** 卸载模块时停止采集、关闭窗口并停止重试 */
     fun release() {
+        releaseAnr()
         AppErrorRecordData.release()
         releaseRecorder()
         val dialog = synchronized(muteLock) {
@@ -527,14 +667,7 @@ object FrameworkHooker : YukiBaseHooker() {
             return true
         }
         report.processName = processName
-        val target = if (AppErrorConfigData.isAppShowingType(AppErrorConfigType.GLOBAL, packageName, userId)) "" else packageName
-        val type = when {
-            forceSilent -> AppErrorConfigType.NOTHING
-            AppErrorConfigData.isAppShowingType(AppErrorConfigType.DIALOG, target, userId) -> AppErrorConfigType.DIALOG
-            AppErrorConfigData.isAppShowingType(AppErrorConfigType.NOTIFY, target, userId) -> AppErrorConfigType.NOTIFY
-            AppErrorConfigData.isAppShowingType(AppErrorConfigType.TOAST, target, userId) -> AppErrorConfigType.TOAST
-            else -> AppErrorConfigType.NOTHING
-        }
+        val type = if (forceSilent) AppErrorConfigType.NOTHING else resolveAppShowingType(packageName, userId)
         return AppErrorRecordData.record(report) { recorded ->
             if (recorded?.isNew == true && ConfigData.isAutoPrintErrorStackToLogcatEnabled) {
                 val stackTrace = checkNotNull(recorded.report).stackTrace
@@ -608,11 +741,885 @@ object FrameworkHooker : YukiBaseHooker() {
                     crashingProcesses[proc] = snapshot
             }
         }
+        registerAnrHooks()
+    }
+
+    private fun resolveAppShowingType(packageName: String, userId: Int): AppErrorConfigType {
+        val target = if (AppErrorConfigData.isAppShowingType(AppErrorConfigType.GLOBAL, packageName, userId)) "" else packageName
+        return when {
+            AppErrorConfigData.isAppShowingType(AppErrorConfigType.DIALOG, target, userId) -> AppErrorConfigType.DIALOG
+            AppErrorConfigData.isAppShowingType(AppErrorConfigType.NOTIFY, target, userId) -> AppErrorConfigType.NOTIFY
+            AppErrorConfigData.isAppShowingType(AppErrorConfigType.TOAST, target, userId) -> AppErrorConfigType.TOAST
+            else -> AppErrorConfigType.NOTHING
+        }
     }
 
     private fun releaseRecorder() {
         unreportedErrorRecorder?.release()
         unreportedErrorRecorder = null
+    }
+
+    private fun releaseAnr() {
+        isReleased = true
+        anrMainHandler.post {
+            anrIncidents.values.toList().forEach { incident ->
+                incident.active = false
+                cancelAnrNotification(incident)
+                incident.retry?.let(anrMainHandler::removeCallbacks)
+                incident.renderer?.dismiss()
+                if (!incident.waited) incident.nativeDialog?.let { sendAnrAction(it, ANR_WAIT) }
+            }
+            anrUiRequests.values.forEach { request ->
+                request.active = false
+                request.retry?.let(anrMainHandler::removeCallbacks)
+                if (anrIncidents[request.process]?.nativeDialog == null) runCatching {
+                    request.nativeDialog?.let { sendAnrAction(it, ANR_WAIT) }
+                        ?: completeAnrPreparationAction(request, close = false)
+                }.onFailure { YLog.error("Cannot release common ANR request", it) }
+            }
+            anrUiRequests.clear()
+            anrIncidents.clear()
+            anrTraceFiles.clear()
+            anrPreparationFailures.clear()
+            anrMainHandler.removeCallbacksAndMessages(null)
+        }
+        anrTraceWorker.shutdown()
+    }
+
+    private fun prepareAnrUi(request: AnrUiRequest) {
+        runCatching {
+            val uiHandlerField = checkNotNull(request.service.asResolver().optional().firstFieldOrNull {
+                name = "mUiHandler"
+                superclass()
+            }) { "Cannot find required ANR mUiHandler" }
+            val uiHandler = checkNotNull(uiHandlerField.get<Handler>())
+            check(uiHandler.post {
+                if (isReleased || !request.active) return@post
+                runCatching { handleShowAnrUi(request) }.onFailure {
+                    YLog.error("Cannot prepare common ANR UI", it)
+                    anrMainHandler.post { handleAnrUiFailure(request) }
+                }
+            }) { "Cannot enqueue common ANR UI" }
+        }.onFailure {
+            YLog.error("Cannot schedule common ANR UI", it)
+            handleAnrUiFailure(request)
+        }
+    }
+
+    private fun handleShowAnrUi(request: AnrUiRequest) {
+        val errors = request.errors.asResolver()
+        val service = request.service.asResolver()
+        val contextField = checkNotNull(errors.optional().firstFieldOrNull {
+            name = "mContext"
+            superclass()
+        }) { "Cannot find required ANR mContext" }
+        val context = checkNotNull(contextField.get<Context>())
+        val process = request.process.asResolver()
+        val state = process.optional(silent = true).firstFieldOrNull {
+            name = "mErrorState"
+            superclass()
+        }?.get() ?: request.process
+        val stateResolver = state.asResolver()
+        val controller = stateResolver.optional(silent = true).firstMethodOrNull {
+            name = "getDialogController"
+            emptyParameters()
+            superclass()
+        }?.invoke()
+        val procLock = errors.optional(silent = true).firstFieldOrNull {
+            name = "mProcLock"
+            superclass()
+        }?.get()
+        val lock = procLock ?: request.service
+        var nativeToShow: Dialog? = null
+        var closeProcess = false
+        synchronized(lock) {
+            if (isReleased || !request.active) return
+            val pid = checkNotNull(process.optional().firstFieldOrNull {
+                name { it == "mPid" || it == "pid" }
+                superclass()
+            }) { "Cannot find required ANR field" }.get<Int>()
+            if (pid != request.pid || request.pid <= 0) return
+            stateResolver.optional(silent = true).firstMethodOrNull {
+                name = "setAnrData"
+                parameterCount = 1
+                superclass()
+            }?.invoke(request.data)
+            val duplicate = if (controller != null) checkNotNull(controller.asResolver().optional().firstMethodOrNull {
+                name = "hasAnrDialogs"
+                emptyParameters()
+                superclass()
+            }) { "Cannot find required ANR hasAnrDialogs" }.invoke<Boolean>() == true
+            else checkNotNull(process.optional().firstFieldOrNull {
+                name = "anrDialog"
+                superclass()
+            }) { "Cannot find required ANR anrDialog" }.get() != null
+            if (duplicate) {
+                recordAnrMetric(context, -2)
+                return
+            }
+            val watchdog = errors.optional(silent = true).firstFieldOrNull {
+                name = "mPackageWatchdog"
+                superclass()
+            }?.get()
+            if (watchdog != null) {
+                val isPersistent = checkNotNull(process.optional().firstMethodOrNull {
+                    name = "isPersistent"
+                    superclass()
+                }) { "Cannot find required ANR isPersistent" }.invoke<Boolean>() == true
+                if (!isPersistent) request.packages = checkNotNull(process.optional().firstMethodOrNull {
+                    name = "getPackageListWithVersionCode"
+                    superclass()
+                }) { "Cannot find required ANR getPackageListWithVersionCode" }.invoke<List<*>>()
+            }
+            if (AndroidVersion.isLessThan(AndroidVersion.Q)) broadcastAnr(request.service)
+            val userId = checkNotNull(process.optional().firstFieldOrNull {
+                name = "userId"
+                superclass()
+            }) { "Cannot find required ANR userId" }.get<Int>() ?: 0
+            val visibleUserId = errors.optional(silent = true).firstMethodOrNull {
+                name = "getVisibleUserId"
+                parameters(Int::class)
+                superclass()
+            }?.invoke<Int>(userId) ?: service.optional(silent = true).firstFieldOrNull {
+                name = "mUserController"
+                superclass()
+            }?.get()?.asResolver()?.optional()?.firstMethodOrNull {
+                name = "getCurrentUserId"
+                emptyParameters()
+                superclass()
+            }?.invoke<Int>() ?: userId
+            val policy = service.optional(silent = true).firstFieldOrNull {
+                name = "mAtmInternal"
+                superclass()
+            }?.get() ?: request.service
+            val policyResolver = policy.asResolver()
+            val canShowForUser = policyResolver.optional(silent = true).firstMethodOrNull {
+                name = "canShowErrorDialogs"
+                parameters(Int::class)
+                superclass()
+            }
+            val canShow = if (canShowForUser != null) canShowForUser.invoke<Boolean>(visibleUserId) == true
+            else checkNotNull(policyResolver.optional().firstMethodOrNull {
+                name = "canShowErrorDialogs"
+                emptyParameters()
+                superclass()
+            }) { "Cannot find required ANR canShowErrorDialogs" }.invoke<Boolean>() == true
+            val showBackground = if (procLock != null) {
+                val getIntForUser = checkNotNull(Settings.Secure::class.resolve().optional().firstMethodOrNull {
+                    name = "getIntForUser"
+                    parameters(ContentResolver::class, String::class, Int::class, Int::class)
+                }) { "Cannot find required ANR getIntForUser" }
+                getIntForUser.invoke<Int>(context.contentResolver, "anr_show_background", 0, visibleUserId) != 0
+            } else AndroidVersion.isAtLeast(AndroidVersion.N_MR1) &&
+                Settings.Secure.getInt(context.contentResolver, "anr_show_background", 0) != 0
+            val anrController = controller?.asResolver()?.optional(silent = true)?.firstMethodOrNull {
+                name = "getAnrController"
+                emptyParameters()
+                superclass()
+            }?.invoke()
+            if (canShow || showBackground) {
+                val infoField = checkNotNull(process.optional().firstFieldOrNull {
+                    name = "info"
+                    superclass()
+                }) { "Cannot find required ANR info" }
+                val info = checkNotNull(infoField.get<ApplicationInfo>())
+                val allowed = request.delayCompleted || anrController == null || checkNotNull(
+                    anrController.asResolver().optional().firstMethodOrNull {
+                        name = "onAnrDelayCompleted"
+                        parameters(String::class, Int::class)
+                        superclass()
+                    }
+                ) { "Cannot find required ANR onAnrDelayCompleted" }.invoke<Boolean>(info.packageName, info.uid) == true
+                request.delayCompleted = true
+                if (!allowed) {
+                    checkNotNull(stateResolver.optional().firstMethodOrNull {
+                        name = "setNotResponding"
+                        superclass()
+                    }) { "Cannot find required ANR setNotResponding" }.invoke(false)
+                    checkNotNull(stateResolver.optional().firstMethodOrNull {
+                        name = "setNotRespondingReport"
+                        superclass()
+                    }) { "Cannot find required ANR setNotRespondingReport" }.invoke(null)
+                    checkNotNull(controller.asResolver().optional().firstMethodOrNull {
+                        name = "clearAnrDialogs"
+                        superclass()
+                    }) { "Cannot find required ANR clearAnrDialogs" }.invoke()
+                    anrMainHandler.post { finishAnrIncident(request.process) }
+                } else {
+                    // 复用系统控制器的窗口归属和屏幕选择，只拦截最后的原生展示
+                    if (controller != null) {
+                        checkNotNull(controller.asResolver().optional().firstMethodOrNull {
+                            name = "showAnrDialogs"
+                            parameterCount = 1
+                            superclass()
+                        }) { "Cannot find required ANR showAnrDialogs" }.invoke(request.data)
+                        request.nativeDialog = checkNotNull(controller.asResolver().optional().firstFieldOrNull {
+                            name = "mAnrDialogs"
+                            superclass()
+                        }) { "Cannot find required ANR mAnrDialogs" }.get<List<Dialog>>()?.firstOrNull()
+                    } else {
+                        val native = createAnrActionDialog(request, context)
+                        request.nativeDialog = native
+                        checkNotNull(process.optional().firstFieldOrNull {
+                            name = "anrDialog"
+                            superclass()
+                        }) { "Cannot find required ANR anrDialog" }.set(native)
+                        nativeToShow = native
+                    }
+                }
+            } else {
+                recordAnrMetric(context, -1)
+                closeProcess = true
+            }
+        }
+        // 原生 handler、窗口展示与故障通知都不在系统进程锁内执行
+        if (closeProcess) {
+            completeAnrPreparationAction(request, close = true)
+            anrMainHandler.post { finishAnrIncident(request.process) }
+        } else nativeToShow?.show()
+        if (!request.watchdogNotified) {
+            request.watchdogNotified = true
+            runCatching { notifyAnrWatchdog(request) }
+                .onFailure { YLog.error("Cannot notify ANR package failure", it) }
+        }
+    }
+
+    private fun createAnrActionDialog(request: AnrUiRequest, context: Context): Dialog {
+        val constructor = checkNotNull(AppNotRespondingDialogClass.resolve().optional().firstConstructorOrNull {
+            parameterCount = if (request.data is Map<*, *>) 5 else 3
+        }) { "Cannot find required ANR constructor" }
+        return if (request.data is Map<*, *>) constructor.createAsType(
+            request.service, context, request.process, request.data["activity"], request.aboveSystem
+        ) else constructor.createAsType(request.service, context, request.data)
+    }
+
+    private fun recordAnrMetric(context: Context, action: Int) {
+        checkNotNull(MetricsLoggerClass.resolve().optional().firstMethodOrNull {
+            name = "action"
+            parameters(Context::class, Int::class, Int::class)
+        }) { "Cannot find required ANR action" }.invoke(context, 317, action)
+    }
+
+    private fun broadcastAnr(service: Any) {
+        val resolver = service.asResolver()
+        val intent = Intent("android.intent.action.ANR")
+        val processesReady = checkNotNull(resolver.optional().firstFieldOrNull {
+            name = "mProcessesReady"
+            superclass()
+        }) { "Cannot find required ANR mProcessesReady" }.get<Boolean>() == true
+        if (!processesReady) intent.addFlags(Intent.FLAG_RECEIVER_REGISTERED_ONLY or Intent.FLAG_RECEIVER_FOREGROUND)
+        checkNotNull(resolver.optional().firstMethodOrNull {
+            name = "broadcastIntentLocked"
+            parameterCount = 16
+            superclass()
+        }) { "Cannot find required ANR broadcastIntentLocked" }.invoke(
+            null, null, intent, null, null, 0, null, null, null, -1, null, false, false, Process.myPid(), 1000, 0
+        )
+    }
+
+    private fun notifyAnrWatchdog(request: AnrUiRequest) {
+        val packages = request.packages ?: return
+        val watchdogField = checkNotNull(request.errors.asResolver().optional().firstFieldOrNull {
+            name = "mPackageWatchdog"
+            superclass()
+        }) { "Cannot find required ANR mPackageWatchdog" }
+        val watchdog = checkNotNull(watchdogField.get())
+        val reason = PackageWatchdogClass?.resolve()?.optional(silent = true)?.firstFieldOrNull {
+            name = "FAILURE_REASON_APP_NOT_RESPONDING"
+        }?.get<Int>() ?: 4
+        val method = checkNotNull(watchdog.asResolver().optional().firstMethodOrNull {
+            name { it == "notifyPackageFailure" || it == "onPackageFailure" }
+            parameterCount { it == 1 || it == 2 }
+            superclass()
+        }) { "Cannot find required ANR method" }
+        if (method.self.parameterTypes.size == 1) method.invoke(packages) else method.invoke(packages, reason)
+    }
+
+    private fun handleAnrUiFailure(request: AnrUiRequest) {
+        runCatching {
+            if (isReleased || !request.active || anrUiRequests[request.process] !== request) return
+            val pid = checkNotNull(request.process.asResolver().optional().firstFieldOrNull {
+                name { it == "mPid" || it == "pid" }
+                superclass()
+            }) { "Cannot find required ANR field" }.get<Int>()
+            if (pid != request.pid || request.pid <= 0) return finishAnrIncident(request.process)
+            val context = hostApplication ?: return
+            val close = request.failureWaits >= ANR_MAX_FAILURE_WAITS
+            context.toast(module.resources.getString(if (close) R.string.anr_dialog_failed_close else R.string.anr_dialog_failed_wait))
+            val completed = runCatching {
+                val sent = request.nativeDialog?.let { sendAnrAction(it, if (close) ANR_FORCE_CLOSE else ANR_WAIT) } == true
+                if (!sent) completeAnrPreparationAction(request, close)
+            }.onFailure { YLog.error("Cannot complete common ANR failure action", it) }.isSuccess
+            if (!completed) return
+            request.nativeDialog = null
+            if (close) {
+                finishAnrIncident(request.process)
+                return
+            }
+            request.failureWaits++
+            val retry = Runnable { if (!isReleased && request.active) prepareAnrUi(request) }
+            request.retry = retry
+            anrMainHandler.postAtTime(retry, SystemClock.uptimeMillis() + ANR_RETRY_DELAY)
+        }.onFailure { YLog.error("Cannot handle ANR failure", it) }
+    }
+
+    private fun completeAnrPreparationAction(request: AnrUiRequest, close: Boolean) {
+        // 原生窗口尚未创建时无法取得 mHandler，使用同一框架等待/结束接口完成失败处理
+        val resolver = request.service.asResolver()
+        synchronized(request.service) {
+            if (close) {
+                val kill = checkNotNull(resolver.optional().firstMethodOrNull {
+                    name = "killAppAtUsersRequest"
+                    parameterCount { it == 1 || it == 2 }
+                    superclass()
+                }) { "Cannot find required ANR killAppAtUsersRequest" }
+                if (kill.self.parameterTypes.size == 1) kill.invoke(request.process) else kill.invoke(request.process, null)
+            } else {
+                val procLock = resolver.optional(silent = true).firstFieldOrNull {
+                    name = "mProcLock"
+                    superclass()
+                }?.get() ?: request.service
+                synchronized(procLock) {
+                    val process = request.process.asResolver()
+                    val state = process.optional(silent = true).firstFieldOrNull {
+                        name = "mErrorState"
+                        superclass()
+                    }?.get()
+                    if (state != null) checkNotNull(state.asResolver().optional().firstMethodOrNull {
+                        name = "setNotResponding"
+                        superclass()
+                    }) { "Cannot find required ANR setNotResponding" }.invoke(false)
+                    else checkNotNull(process.optional().firstFieldOrNull {
+                        name = "notResponding"
+                        superclass()
+                    }) { "Cannot find required ANR notResponding" }.set(false)
+                    val controller = (state ?: request.process).asResolver().optional(silent = true).firstMethodOrNull {
+                        name = "getDialogController"
+                        emptyParameters()
+                        superclass()
+                    }?.invoke()
+                    if (controller != null) checkNotNull(controller.asResolver().optional().firstMethodOrNull {
+                        name = "clearAnrDialogs"
+                        superclass()
+                    }) { "Cannot find required ANR clearAnrDialogs" }.invoke()
+                    else {
+                        checkNotNull(process.optional().firstFieldOrNull {
+                            name = "anrDialog"
+                            superclass()
+                        }) { "Cannot find required ANR anrDialog" }.set(null)
+                        checkNotNull(process.optional().firstFieldOrNull {
+                            name = "notRespondingReport"
+                            superclass()
+                        }) { "Cannot find required ANR notRespondingReport" }.set(null)
+                    }
+                }
+                val servicesField = checkNotNull(resolver.optional().firstFieldOrNull {
+                    name = "mServices"
+                    superclass()
+                }) { "Cannot find required ANR mServices" }
+                val services = checkNotNull(servicesField.get())
+                checkNotNull(services.asResolver().optional().firstMethodOrNull {
+                    name = "scheduleServiceTimeoutLocked"
+                    superclass()
+                }) { "Cannot find required ANR scheduleServiceTimeoutLocked" }.invoke(request.process)
+            }
+        }
+    }
+
+    private fun isAnrDialog(dialog: Dialog) = dialog.javaClass.name == AppNotRespondingDialogClass.name
+
+    private fun recordAnrIncident(context: Context, process: Any, reason: String, diagnostics: String, activity: String): AnrIncident {
+        anrIncidents[process]?.let { return it }
+        val resolver = process.asResolver()
+        val info = checkNotNull(resolver.optional().firstFieldOrNull {
+            name = "info"
+            superclass()
+        }) { "Cannot find required ANR info" }.get<ApplicationInfo>()
+        val pid = checkNotNull(resolver.optional().firstFieldOrNull {
+            name { it == "mPid" || it == "pid" }
+            superclass()
+        }) { "Cannot find required ANR field" }.get<Int>() ?: 0
+        val userId = checkNotNull(resolver.optional().firstFieldOrNull {
+            name = "userId"
+            superclass()
+        }) { "Cannot find required ANR userId" }.get<Int>() ?: 0
+        val processName = checkNotNull(resolver.optional().firstFieldOrNull {
+            name = "processName"
+            superclass()
+        }) { "Cannot find required ANR processName" }.get<String>().orEmpty()
+        val report = AppErrorReportBean.cloneAnr(context.forUser(userId), pid, userId, info?.packageName, reason, diagnostics).apply {
+            this.processName = processName
+            processUid = checkNotNull(resolver.optional().firstFieldOrNull {
+                name = "uid"
+                superclass()
+            }) { "Cannot find required ANR uid" }.get<Int>() ?: -1
+            errorActivity = activity
+            val window = resolver.optional(silent = true).firstMethodOrNull {
+                name = "getWindowProcessController"
+                emptyParameters()
+                superclass()
+            }?.invoke()
+            isForeground = window?.asResolver()?.optional(silent = true)?.firstMethodOrNull {
+                name = "hasVisibleActivities"
+                emptyParameters()
+                superclass()
+            }?.invoke<Boolean>()
+        }
+        val incident = AnrIncident(process, report)
+        anrIncidents[process] = incident
+        YLog.error(
+            "Application \"${report.packageName}\" is not responding" +
+                (if (report.packageName != processName) " --process \"$processName\"" else "") +
+                "${if (userId != 0) " --user $userId" else ""} --pid $pid"
+        )
+        val traceFile = anrTraceFiles.remove(process)
+        if (traceFile == null) recordAnrReport(incident)
+        else anrTraceWorker.execute {
+            // 系统 traces 文件可能含有其他进程，只读取目标 PID 的独立段落
+            runCatching { readAnrProcessTrace(traceFile, pid) }
+                .onSuccess { report.anrError.stackTrace = it }
+                .onFailure { YLog.error("Cannot read ANR process trace", it) }
+            if (!isReleased) recordAnrReport(incident)
+        }
+        return incident
+    }
+
+    private fun recordAnrReport(incident: AnrIncident) = AppErrorRecordData.record(incident.report) { recorded ->
+        val report = recorded?.report
+        if (report != null && recorded.isNew && ConfigData.isAutoPrintErrorStackToLogcatEnabled) {
+            val diagnostics = report.diagnosticContent
+            // 使用能拆分长消息的重载，只写入 logcat
+            if (diagnostics.isNotBlank() && diagnostics != "unknown") Log.e(YLog.Config.tag, diagnostics, null)
+        }
+        if (report != null) YLog.info(
+            "Received ANR application data" +
+                "${if (report.userId != 0) " --user ${report.userId}" else ""} --pid ${report.pid}"
+        )
+        anrMainHandler.post {
+            if (!isReleased && incident.active && anrIncidents[incident.process] === incident) {
+                incident.reportFileName = report?.jsonFileName.orEmpty()
+                incident.renderer?.updateReportAvailable(incident.reportFileName.isNotBlank())
+                if (incident.notificationToken != 0L) runCatching {
+                    hostApplication?.forUser(incident.report.userId)?.let { showAnrNotification(it, incident, updateOnly = true) }
+                }.onFailure { YLog.error("Cannot update ANR notification report", it) }
+            }
+        }
+    }
+
+    private fun showAnrIncident(context: Context, native: Dialog) {
+        if (isReleased) return
+        val process = checkNotNull(native.asResolver().optional().firstFieldOrNull {
+            name = "mProc"
+            superclass()
+        }) { "Cannot find required ANR mProc" }.get() ?: error("ANR dialog has no process")
+        val request = anrUiRequests[process] ?: return
+        if (!request.active || request.pid <= 0) return
+        val pid = checkNotNull(process.asResolver().optional().firstFieldOrNull {
+            name { it == "mPid" || it == "pid" }
+            superclass()
+        }) { "Cannot find required ANR pid" }.get<Int>()
+        if (pid != request.pid) return
+        val state = process.asResolver().optional(silent = true).firstFieldOrNull {
+            name = "mErrorState"
+            superclass()
+        }?.get() ?: process
+        val stateResolver = state.asResolver().optional(silent = true)
+        val current = anrIncidents[process]
+        // WAIT 会清除系统窗口归属，仅当前事件绑定的窗口可以继续三轮重试。
+        if (current?.nativeDialog !== native || current.presentedRequest !== request) {
+            val controller = stateResolver.firstMethodOrNull {
+                name = "getDialogController"
+                emptyParameters()
+                superclass()
+            }?.invoke()
+            val dialogs = controller?.asResolver()?.optional()?.firstFieldOrNull {
+                name = "mAnrDialogs"
+                superclass()
+            }?.get<List<Dialog>>()
+            val owned = if (controller != null) dialogs?.any { it === native } == true
+            else process.asResolver().optional().firstFieldOrNull {
+                name = "anrDialog"
+                superclass()
+            }?.get() === native
+            if (!owned) return
+        }
+        val report = stateResolver.firstMethodOrNull {
+            name = "getNotRespondingReport"
+            emptyParameters()
+            superclass()
+        }?.invoke<ActivityManager.ProcessErrorStateInfo>() ?: stateResolver.firstFieldOrNull {
+            name { it == "notRespondingReport" || it == "mNotRespondingReport" }
+            superclass()
+        }?.get<ActivityManager.ProcessErrorStateInfo>()
+        // WAIT 或关闭后系统可能已清空报告，晚到的展示不能凭空创建新事件。
+        val incident = anrIncidents[process] ?: report?.let {
+            recordAnrIncident(context, process, it.shortMsg.orEmpty(), it.longMsg.orEmpty(), it.tag.orEmpty())
+        } ?: return
+        if (!incident.active || !isSameAnrProcess(incident)) return finishAnrIncident(process)
+        val failureRetry = incident.waitingForRetry
+        if (!failureRetry && incident.presentedRequest === request) return
+        incident.retry?.let(anrMainHandler::removeCallbacks)
+        incident.retry = null
+        incident.waitingForRetry = false
+        if (incident.presentedRequest !== request) incident.waited = false
+        incident.presentedRequest = request
+        incident.nativeDialog = native
+        incident.failureWaits = maxOf(
+            incident.failureWaits, anrPreparationFailures.remove(native) ?: 0,
+            anrUiRequests[process]?.failureWaits ?: 0
+        )
+        incident.renderer?.dismiss()
+        incident.renderer = null
+        val userContext = context.forUser(incident.report.userId)
+        val appName = userContext.appNameOf(incident.report.packageName).ifBlank { incident.report.packageName }
+        val timedMuted = synchronized(muteLock) {
+            crashFloods.isMuted(incident.report.packageName, incident.report.userId, SystemClock.elapsedRealtime())
+        }
+        incident.showingType = if (timedMuted) AppErrorConfigType.NOTHING
+        else resolveAppShowingType(incident.report.packageName, incident.report.userId)
+        probeAnrRecovery(incident)
+        if (incident.showingType != AppErrorConfigType.DIALOG) {
+            if (incident.showingType == AppErrorConfigType.NOTIFY) {
+                incident.automaticWaits = 0
+                showAnrNotification(userContext, incident)
+                check(waitAnrIncident(incident)) { "Cannot wait after ANR notification" }
+            } else {
+                cancelAnrNotification(incident)
+                automaticallyWaitAnr(userContext, incident)
+            }
+            return
+        }
+        incident.automaticWaits = 0
+        cancelAnrNotification(incident)
+        val renderer = AnrDisplayDialog(
+            hostClassLoader = requireNotNull(hostClassLoader),
+            userId = incident.report.userId,
+            callbackHandler = anrMainHandler,
+            title = module.resources.getString(R.string.anr_title, appName),
+            resources = module.resources
+        )
+        incident.renderer = renderer
+        renderer.show(
+            packageName = incident.report.packageName,
+            processName = incident.report.processName,
+            isReportAvailable = incident.reportFileName.isNotBlank(),
+            isAllowed = { !isReleased && incident.active && incident.nativeDialog === native && isSameAnrProcess(incident) },
+            onFailure = { handleAnrFailure(context, incident, native) },
+            onAction = { action, expiresAt ->
+                when (action) {
+                    AnrDisplayDialog.Action.WAIT, AnrDisplayDialog.Action.REPORT -> {
+                        val fileName = incident.reportFileName
+                        incident.renderer = null
+                        val waiting = waitAnrIncident(incident)
+                        if (action == AnrDisplayDialog.Action.REPORT && waiting && fileName.isNotBlank()) context.startActivity(
+                            ErrorReportDetailActivity.intent(fileName).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        )
+                        probeAnrRecovery(incident)
+                    }
+                    AnrDisplayDialog.Action.CLOSE -> closeAnrIncident(incident)
+                    AnrDisplayDialog.Action.MUTE_TIMED -> {
+                        incident.renderer = null
+                        addTimedManualMute(userContext, incident.report.packageName, incident.report.userId, expiresAt)
+                    }
+                }
+            }
+        )
+    }
+
+    private fun waitAnrIncident(incident: AnrIncident): Boolean {
+        if (isReleased || !incident.active || anrIncidents[incident.process] !== incident || !isSameAnrProcess(incident)) return false
+        if (incident.waited) return true
+        val native = incident.nativeDialog ?: return false
+        if (!sendAnrAction(native, ANR_WAIT)) return false
+        incident.waited = true
+        return true
+    }
+
+    private fun automaticallyWaitAnr(context: Context, incident: AnrIncident) {
+        if (!incident.waited) {
+            if (incident.automaticWaits >= ANR_MAX_AUTOMATIC_WAITS) {
+                if (closeAnrIncident(incident)) context.toast(module.resources.getString(
+                    R.string.anr_timeout_closed, context.appNameWithUser(
+                        context.appNameOf(incident.report.packageName).ifBlank { incident.report.packageName }, incident.report.userId
+                    )
+                ))
+                return
+            }
+            check(waitAnrIncident(incident)) { "Cannot wait for ANR process" }
+            incident.automaticWaits++
+            if (incident.showingType == AppErrorConfigType.TOAST) context.toast(module.resources.getString(
+                R.string.anr_notify_title, context.appNameWithUser(
+                    context.appNameOf(incident.report.packageName).ifBlank { incident.report.packageName }, incident.report.userId
+                )
+            ))
+        }
+        incident.retry?.let(anrMainHandler::removeCallbacks)
+        incident.waitingForRetry = true
+        val native = incident.nativeDialog ?: return
+        val retry = Runnable {
+            incident.retry = null
+            if (isReleased || anrIncidents[incident.process] !== incident || !incident.waitingForRetry) return@Runnable
+            runCatching {
+                if (!isSameAnrProcess(incident)) return@runCatching finishAnrIncident(incident.process)
+                incident.waited = false
+                showAnrIncident(context, native)
+            }.onFailure {
+                YLog.error("Cannot repeat automatic ANR wait", it)
+                handleAnrFailure(context, incident, native)
+            }
+        }
+        incident.retry = retry
+        anrMainHandler.postAtTime(retry, SystemClock.uptimeMillis() + ANR_RETRY_DELAY)
+    }
+
+    private fun closeAnrIncident(incident: AnrIncident): Boolean {
+        if (isReleased || !incident.active || anrIncidents[incident.process] !== incident) return false
+        if (!isSameAnrProcess(incident)) {
+            finishAnrIncident(incident.process)
+            return false
+        }
+        val native = incident.nativeDialog ?: return false
+        if (!sendAnrAction(native, ANR_FORCE_CLOSE)) return false
+        finishAnrIncident(incident.process)
+        return true
+    }
+
+    private fun cancelAnrNotification(incident: AnrIncident) {
+        val report = incident.report
+        val key = report.packageName to report.userId
+        incident.notificationToken = 0L
+        if (anrNotifications[key] !== incident) return
+        anrNotifications.remove(key)
+        hostApplication?.forUser(report.userId)?.notificationManager?.cancel("${report.userId}:${report.packageName}", ANR_NOTIFY_ID)
+    }
+
+    private fun showAnrNotification(context: Context, incident: AnrIncident, updateOnly: Boolean = false) {
+        val report = incident.report
+        val key = report.packageName to report.userId
+        if (updateOnly && (anrNotifications[key] !== incident || incident.notificationToken == 0L)) return
+        if (!updateOnly) {
+            anrNotifications[key]?.notificationToken = 0L
+            anrNotifications[key] = incident
+            incident.notificationToken = ++nextAnrNotificationToken
+        }
+        val token = incident.notificationToken
+        val tag = "${report.userId}:${report.packageName}"
+        val fileName = incident.reportFileName.takeIf { it.isNotBlank() }
+        fun action(action: String, title: Int, icon: Int) = NotificationAction(
+            IconCompat.createWithBitmap(module.resources.getDrawableCompat(icon).toBitmap()), module.resources.getString(title),
+            PendingIntent.getBroadcast(
+                context, 0,
+                Intent(action).setPackage(context.packageName).apply {
+                    data = "apperrortracker://anr/$token".toUri()
+                    putExtra(EXTRA_PACKAGE_NAME, report.packageName)
+                    putExtra(EXTRA_USER_ID, report.userId)
+                    putExtra(EXTRA_ANR_TOKEN, token)
+                },
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+            )
+        )
+        context.pushNotify(
+            channelId = APP_ERROR_TRACKER_CHANNEL_ID,
+            channelName = module.resources.getString(R.string.app_name),
+            title = module.resources.getString(R.string.anr_notify_title, context.appNameWithUser(
+                context.appNameOf(report.packageName).ifBlank { report.packageName }, report.userId
+            )),
+            content = module.resources.getString(
+                if (fileName == null && AppErrorRecordData.isRecordingPaused) R.string.anr_storage_paused_tip else R.string.anr_tip
+            ),
+            icon = IconCompat.createWithBitmap(module.resources.getDrawableCompat(R.drawable.ic_notify).toBitmap()),
+            largeIcon = context.appIconOf(report.packageName)?.toBitmap(),
+            color = 0xFFFF6200.toInt(),
+            intent = fileName?.let { ErrorReportDetailActivity.intent(it).apply { data = "apperrortracker://anr/report/$it".toUri() } },
+            notificationId = ANR_NOTIFY_ID,
+            actions = listOf(
+                action(ACTION_CLOSE_ANR, R.string.notify_close_now, R.drawable.ic_baseline_close),
+                action(ACTION_MUTE_ANR, R.string.notify_mute_timed, R.drawable.ic_baseline_eject)
+            ),
+            notificationTag = tag,
+            onlyAlertOnce = updateOnly
+        )
+    }
+
+    private fun silenceAnrApp(packageName: String, userId: Int) {
+        anrIncidents.values.filter { it.report.packageName == packageName && it.report.userId == userId }.forEach { incident ->
+            runCatching {
+                if (!isSameAnrProcess(incident)) return@runCatching finishAnrIncident(incident.process)
+                incident.retry?.let(anrMainHandler::removeCallbacks)
+                incident.retry = null
+                incident.waitingForRetry = false
+                incident.renderer?.dismiss()
+                incident.renderer = null
+                cancelAnrNotification(incident)
+                incident.showingType = AppErrorConfigType.NOTHING
+                automaticallyWaitAnr((hostApplication ?: return@runCatching).forUser(userId), incident)
+                probeAnrRecovery(incident)
+            }.onFailure { YLog.error("Cannot silence ANR reminder", it) }
+        }
+    }
+
+    private fun handleAnrPreparationFailure(context: Context, native: Dialog) {
+        runCatching {
+            val waits = anrPreparationFailures[native] ?: 0
+            if (waits >= ANR_MAX_FAILURE_WAITS) {
+                anrPreparationFailures.remove(native)
+                context.toast(module.resources.getString(R.string.anr_dialog_failed_close))
+                sendAnrAction(native, ANR_FORCE_CLOSE)
+                return
+            }
+            anrPreparationFailures[native] = waits + 1
+            context.toast(module.resources.getString(R.string.anr_dialog_failed_wait))
+            sendAnrAction(native, ANR_WAIT)
+            // 准备阶段失败时还没有 AnrIncident，同样执行有界的三轮等待
+            anrMainHandler.postAtTime({
+                if (!isReleased && anrPreparationFailures.containsKey(native)) runCatching { showAnrIncident(context, native) }
+                    .onFailure {
+                        YLog.error("Cannot prepare ANR dialog after waiting", it)
+                        handleAnrPreparationFailure(context, native)
+                    }
+            }, native, SystemClock.uptimeMillis() + ANR_RETRY_DELAY)
+        }.onFailure { YLog.error("Cannot handle ANR failure", it) }
+    }
+
+    private fun handleAnrFailure(context: Context, incident: AnrIncident, native: Dialog) {
+        runCatching {
+            if (isReleased || anrIncidents[incident.process] !== incident || incident.nativeDialog !== native) return
+            incident.renderer?.dismiss()
+            incident.renderer = null
+            if (incident.failureWaits >= ANR_MAX_FAILURE_WAITS) {
+                context.toast(module.resources.getString(R.string.anr_dialog_failed_close))
+                sendAnrAction(native, ANR_FORCE_CLOSE)
+                finishAnrIncident(incident.process)
+                return
+            }
+            incident.failureWaits++
+            context.toast(module.resources.getString(R.string.anr_dialog_failed_wait))
+            waitAnrIncident(incident)
+            // 非持续 ANR 的系统等待分支不会重排提示，模块失败仍需完成三轮重试
+            incident.waitingForRetry = true
+            probeAnrRecovery(incident)
+            val retry = Runnable {
+                incident.retry = null
+                if (!isReleased && anrIncidents[incident.process] === incident && incident.waitingForRetry) {
+                    runCatching {
+                        if (isSameAnrProcess(incident)) showAnrIncident(context, native) else finishAnrIncident(incident.process)
+                    }.onFailure {
+                        YLog.error("Cannot retry ANR dialog", it)
+                        handleAnrFailure(context, incident, native)
+                    }
+                }
+            }
+            incident.retry = retry
+            anrMainHandler.postAtTime(retry, SystemClock.uptimeMillis() + ANR_RETRY_DELAY)
+        }.onFailure { YLog.error("Cannot handle ANR failure", it) }
+    }
+
+    private fun readAnrProcessTrace(file: File, pid: Int): String {
+        val content = StringBuilder()
+        var inside = false
+        file.bufferedReader().use { reader ->
+            while (true) {
+                val line = reader.readLine() ?: break
+                if (line.startsWith("----- pid ")) {
+                    if (inside) break
+                    inside = line.startsWith("----- pid $pid ")
+                }
+                if (!inside) continue
+                content.appendLine(line)
+                if (line.startsWith("----- end $pid -----") || content.length >= 1_048_576) break
+            }
+        }
+        return content.toString().trimEnd()
+    }
+
+    private fun isSameAnrProcess(incident: AnrIncident) = incident.process.asResolver().optional().firstFieldOrNull {
+        name { it == "mPid" || it == "pid" }
+        superclass()
+    }?.get<Int>() == incident.report.pid && incident.report.pid > 0
+
+    private fun probeAnrRecovery(incident: AnrIncident) {
+        if (incident.pingPending || !isSameAnrProcess(incident) ||
+            !incident.report.anrError.reason.contains("Input dispatching", ignoreCase = true)) return
+        val process = incident.process.asResolver().optional(silent = true)
+        val thread = process.firstMethodOrNull {
+            name = "getThread"
+            emptyParameters()
+            superclass()
+        }?.invoke() ?: process.firstFieldOrNull {
+            name = "thread"
+            superclass()
+        }?.get() ?: return
+        val ping = thread.asResolver().optional(silent = true).firstMethodOrNull {
+            name = "schedulePing"
+            superclass()
+        } ?: return
+        // schedulePing 在应用主线程回复，Binder 线程仍活着不能说明应用已恢复
+        val reference = WeakReference(incident)
+        incident.pingPending = true
+        val listenerClass = RemoteCallback_OnResultListenerClass
+        val listener = Proxy.newProxyInstance(listenerClass.classLoader, arrayOf(listenerClass)) { proxy, method, args ->
+            when (method.name) {
+                "onResult" -> {
+                    runCatching {
+                        val current = reference.get()
+                        if (current != null && anrIncidents[current.process] === current) {
+                            val native = current.nativeDialog
+                            val request = anrUiRequests[current.process]
+                            val service = native?.asResolver()?.optional()?.firstFieldOrNull {
+                                name = "mService"
+                                superclass()
+                            }?.get() ?: request?.service
+                            val errors = service?.asResolver()?.optional()?.firstFieldOrNull {
+                                name = "mAppErrors"
+                                superclass()
+                            }?.get()
+                            val dismiss = errors?.asResolver()?.optional(silent = true)?.firstMethodOrNull {
+                                name = "handleDismissAnrDialogs"
+                                superclass()
+                            }
+                            if (dismiss != null) dismiss.invoke(current.process)
+                            else if (native != null) sendAnrAction(native, ANR_WAIT)
+                            finishAnrIncident(current.process)
+                        }
+                    }.onFailure { YLog.error("Cannot handle ANR recovery", it) }
+                    null
+                }
+                "hashCode" -> System.identityHashCode(proxy)
+                "equals" -> proxy === args?.firstOrNull()
+                "toString" -> "ANR recovery callback"
+                else -> null
+            }
+        }
+        val callback = checkNotNull(RemoteCallbackClass.resolve().optional().firstConstructorOrNull {
+            parameters(listenerClass, Handler::class)
+        }) { "Cannot find ANR recovery callback constructor" }.create(listener, anrMainHandler)
+        ping.invoke(callback)
+    }
+
+    private fun sendAnrAction(native: Dialog, action: Int) = runCatching {
+        val handlerField = checkNotNull(native.asResolver().optional().firstFieldOrNull {
+            name = "mHandler"
+            superclass()
+        }) { "Cannot find required ANR mHandler" }
+        val handler = checkNotNull(handlerField.get<Handler>()) { "ANR dialog has no action handler" }
+        check(handler.sendEmptyMessage(action)) { "Cannot enqueue ANR action" }
+    }.onFailure { YLog.error("Cannot execute ANR action", it) }.isSuccess
+
+    private fun finishAnrIncident(process: Any) {
+        anrUiRequests.remove(process)?.let {
+            it.active = false
+            it.retry?.let(anrMainHandler::removeCallbacks)
+        }
+        anrTraceFiles.remove(process)
+        val incident = anrIncidents.remove(process) ?: return
+        incident.active = false
+        cancelAnrNotification(incident)
+        incident.retry?.let(anrMainHandler::removeCallbacks)
+        incident.renderer?.dismiss()
+        incident.nativeDialog?.let {
+            anrPreparationFailures.remove(it)
+            anrMainHandler.removeCallbacksAndMessages(it)
+        }
     }
 
     private fun isManuallyMuted(packageName: String, userId: Int): Boolean {
@@ -624,9 +1631,8 @@ object FrameworkHooker : YukiBaseHooker() {
         synchronized(muteLock) {
             val apps = if (untilUnlock) mutedErrorsIfUnlockApps else mutedErrorsIfRestartApps
             val changed = apps.add(packageName to userId)
-            val timed = crashFloods.resetApp(packageName, userId)
-            if (timed != null) onTimedMutesRemoved(listOf(timed))
-            else if (changed) hostMainHandler.post { FrameworkTool.Host.notifyMutedAppsChanged() }
+            crashFloods.clearCrashHistory(packageName, userId)
+            if (changed) hostMainHandler.post { FrameworkTool.Host.notifyMutedAppsChanged() }
             scheduleFloodCleanup(SystemClock.elapsedRealtime())
         }
         val message = if (untilUnlock) R.string.mute_if_unlock_tip else R.string.mute_if_restart_tip
@@ -637,7 +1643,8 @@ object FrameworkHooker : YukiBaseHooker() {
         val context = (hostApplication ?: error("Host application is unavailable")).forUser(app.userId)
         synchronized(muteLock) {
             check(!isReleased) { "Host is released" }
-            if (isManuallyMuted(app.packageName, app.userId) || crashFloods.isMuted(app.packageName, app.userId, SystemClock.elapsedRealtime())) return
+            if (crashFloods.isMuted(app.packageName, app.userId, SystemClock.elapsedRealtime()) ||
+                (app.type != MutedAppBean.MuteType.TIMED && isManuallyMuted(app.packageName, app.userId))) return
             when (app.type) {
                 MutedAppBean.MuteType.TIMED -> addTimedManualMute(
                     context, app.packageName, app.userId, SystemClock.elapsedRealtime() + CrashFloodTracker.MUTE_DURATION_MS
@@ -661,6 +1668,7 @@ object FrameworkHooker : YukiBaseHooker() {
             scheduleFloodCleanup(now)
             app
         }
+        anrMainHandler.post { if (!isReleased) silenceAnrApp(packageName, userId) }
         context.toast(context.timedMuteText(
             muted.expiresAt, context.appNameOf(packageName).ifBlank { packageName }, module.resources
         ))
@@ -796,15 +1804,203 @@ object FrameworkHooker : YukiBaseHooker() {
         }.onFailure { YLog.error("Cannot show crash flood notification", it) }
     }
 
+    private fun registerAnrHooks() {
+        val showAnrUi = AppErrorsClass.resolve().optional().firstMethodOrNull {
+            name = "handleShowAnrUi"
+            parameters(Message::class)
+            superclass()
+        }
+        val showDialog = Dialog::class.resolve().optional().firstMethodOrNull {
+            name = "show"
+            emptyParameters()
+            superclass()
+        }
+        val dismissDialog = Dialog::class.resolve().optional().firstMethodOrNull {
+            name = "dismiss"
+            emptyParameters()
+            superclass()
+        }
+        if (showAnrUi == null || showDialog == null || dismissDialog == null) {
+            YLog.error("Cannot install ANR takeover: required entry or dialog method is unavailable")
+            return
+        }
+        ActivityManagerServiceClass.resolve().optional().method {
+            name = "addErrorToDropBox"
+        }.forEach { method ->
+            val fileIndex = method.self.parameterTypes.indexOf(classOf<File>())
+            if (fileIndex >= 0) method.hook {
+                before {
+                    if (firstArg().get<String>() != "anr") return@before
+                    val process = arg(1).get() ?: return@before
+                    val file = arg(fileIndex).get<File>() ?: return@before
+                    anrMainHandler.post { if (!isReleased) anrTraceFiles[process] = file }
+                }
+            }
+        }
+        AppErrorsClass.resolve().optional().firstMethodOrNull {
+            name = "generateProcessError"
+            superclass()
+        }?.hook {
+            after {
+                if (hasThrowable || arg(1).get<Int>() != ActivityManager.ProcessErrorStateInfo.NOT_RESPONDING) return@after
+                val process = firstArg().get() ?: return@after
+                val info = result<ActivityManager.ProcessErrorStateInfo>() ?: return@after
+                val context = hostApplication ?: return@after
+                val reason = info.shortMsg.orEmpty()
+                val diagnostics = info.longMsg.orEmpty()
+                val activity = info.tag.orEmpty()
+                anrMainHandler.post {
+                    runCatching {
+                        if (!isReleased) {
+                            val previous = anrIncidents[process]
+                            if (previous != null && (!previous.waitingForRetry || !isSameAnrProcess(previous)))
+                                finishAnrIncident(process)
+                            recordAnrIncident(context, process, reason, diagnostics, activity)
+                        }
+                    }.onFailure { YLog.error("Cannot record ANR", it) }
+                }
+            }
+        }
+        showDialog.hook {
+            before {
+                val native = instance<Dialog>()
+                if (!isAnrDialog(native)) return@before
+                // 原生对象仍由系统持有，只接管它的展示
+                result = null
+                val context = hostApplication ?: native.context
+                anrMainHandler.post {
+                    runCatching { if (!isReleased) showAnrIncident(context, native) }
+                        .onFailure {
+                            YLog.error("Cannot prepare ANR dialog", it)
+                            val incident = anrIncidents.values.firstOrNull { current -> current.nativeDialog === native }
+                            if (incident != null) handleAnrFailure(context, incident, native)
+                            else handleAnrPreparationFailure(context, native)
+                        }
+                }
+            }
+        }
+        dismissDialog.hook {
+            before {
+                val native = instance<Dialog>()
+                if (!isAnrDialog(native)) return@before
+                anrMainHandler.post {
+                    anrIncidents.values.filter { it.nativeDialog === native }.forEach {
+                        it.renderer?.dismiss()
+                        it.renderer = null
+                    }
+                }
+            }
+        }
+        AppErrorsClass.resolve().optional().firstMethodOrNull {
+            name = "handleDismissAnrDialogs"
+            superclass()
+        }?.hook {
+            before {
+                val process = firstArg().get() ?: return@before
+                val incident = anrIncidents[process]
+                anrMainHandler.post {
+                    if (incident != null && anrIncidents[process] === incident) finishAnrIncident(process)
+                }
+            }
+        }
+        ActivityManagerServiceClass.resolve().optional().method {
+            name = "handleAppDiedLocked"
+        }.hookAll {
+            before {
+                val process = firstArg().get() ?: return@before
+                val incident = anrIncidents[process]
+                anrMainHandler.post {
+                    if (incident != null && anrIncidents[process] === incident) finishAnrIncident(process)
+                }
+            }
+        }
+        showAnrUi.hook {
+            before {
+                // 接管后所有准备错误都由模块报告，不交回厂商展示分支
+                result = null
+                runCatching {
+                    val message = firstArg().get<Message>() ?: return@before
+                    val data = message.obj ?: return@before
+                    val process = if (data is Map<*, *>) data["app"]
+                    else checkNotNull(data.asResolver().optional().firstFieldOrNull {
+                        name = "proc"
+                        superclass()
+                    }) { "Cannot find required ANR proc" }.get()
+                    if (process == null || isReleased) return@before
+                    val errors = instance<Any>()
+                    val serviceField = checkNotNull(errors.asResolver().optional().firstFieldOrNull {
+                        name = "mService"
+                        superclass()
+                    }) { "Cannot find required ANR mService" }
+                    val service = checkNotNull(serviceField.get())
+                    val pid = checkNotNull(process.asResolver().optional().firstFieldOrNull {
+                        name { it == "mPid" || it == "pid" }
+                        superclass()
+                    }) { "Cannot find required ANR field" }.get<Int>() ?: 0
+                    val request = AnrUiRequest(errors, service, process, data, message.arg1 != 0, pid)
+                    anrMainHandler.post {
+                        if (isReleased) return@post
+                        anrUiRequests.put(process, request)?.let {
+                            request.failureWaits = it.failureWaits
+                            it.active = false
+                            it.retry?.let(anrMainHandler::removeCallbacks)
+                        }
+                        runCatching {
+                            anrIncidents[process]?.let(::probeAnrRecovery)
+                            prepareAnrUi(request)
+                        }.onFailure {
+                            YLog.error("Cannot start common ANR UI", it)
+                            handleAnrUiFailure(request)
+                        }
+                    }
+                }.onFailure {
+                    YLog.error("Cannot decode common ANR request", it)
+                    runCatching { hostApplication?.toast(module.resources.getString(R.string.anr_dialog_failed_wait)) }
+                        .onFailure { error -> YLog.error("Cannot report common ANR preparation failure", error) }
+                }
+            }
+        }
+    }
+
     /** 注册生命周期 */
     private fun registerLifecycle() {
         registerAppLifecycle(throwToHostOnFailure = false) {
+            @Suppress("DEPRECATION")
+            registerReceiver(Intent.ACTION_CLOSE_SYSTEM_DIALOGS, exported = false) { _, _ ->
+                anrMainHandler.post {
+                    anrIncidents.values.toList().filter { it.renderer != null }.forEach(::closeAnrIncident)
+                }
+            }
             registerReceiver(ACTION_COPY_SELF_CRASH, exported = false) { context, _ ->
                 val (userId, stackTrace) = selfCrash ?: return@registerReceiver
                 val userContext = context.forUser(userId)
                 userContext.clipboardManager.copy(stackTrace, module.resources.getString(R.string.copy_error_stack))
                 context.notificationManager.cancel(APP_ERROR_TRACKER_NOTIFY_ID)
                 context.toast(module.resources.getString(R.string.copied))
+            }
+            registerReceiver(IntentFilter().apply {
+                addAction(ACTION_CLOSE_ANR)
+                addAction(ACTION_MUTE_ANR)
+                addDataScheme("apperrortracker")
+            }, exported = false) { context, intent ->
+                val packageName = intent.getStringExtra(EXTRA_PACKAGE_NAME) ?: return@registerReceiver
+                val userId = intent.getIntExtra(EXTRA_USER_ID, 0)
+                val token = intent.getLongExtra(EXTRA_ANR_TOKEN, 0L)
+                anrMainHandler.post {
+                    runCatching {
+                        val incident = anrNotifications[packageName to userId] ?: return@runCatching
+                        if (isReleased || !incident.active || token == 0L || incident.notificationToken != token ||
+                            anrIncidents[incident.process] !== incident) return@runCatching
+                        if (!isSameAnrProcess(incident)) return@runCatching finishAnrIncident(incident.process)
+                        when (intent.action) {
+                            ACTION_CLOSE_ANR -> closeAnrIncident(incident)
+                            ACTION_MUTE_ANR -> addTimedManualMute(
+                                context.forUser(userId), packageName, userId,
+                                SystemClock.elapsedRealtime() + CrashFloodTracker.MUTE_DURATION_MS
+                            )
+                        }
+                    }.onFailure { YLog.error("Cannot handle ANR notification action", it) }
+                }
             }
             registerReceiver(IntentFilter().apply {
                 addAction(ACTION_REOPEN_APP)
@@ -828,12 +2024,18 @@ object FrameworkHooker : YukiBaseHooker() {
                     }
                     ACTION_MUTE_UNTIL_UNLOCK -> {
                         if (!AppErrorRecordData.canHandleReports) return@registerReceiver
-                        addManualMute(context, packageName, userId, untilUnlock = true, context.appNameOf(packageName).ifBlank { packageName })
+                        addManualMute(
+                            context, packageName, userId, untilUnlock = true,
+                            context.appNameOf(packageName).ifBlank { packageName }
+                        )
                         YLog.info("Muted \"$packageName\" --user $userId until unlocks")
                     }
                     ACTION_MUTE_UNTIL_RESTART -> {
                         if (!AppErrorRecordData.canHandleReports) return@registerReceiver
-                        addManualMute(context, packageName, userId, untilUnlock = false, context.appNameOf(packageName).ifBlank { packageName })
+                        addManualMute(
+                            context, packageName, userId, untilUnlock = false,
+                            context.appNameOf(packageName).ifBlank { packageName }
+                        )
                         YLog.info("Muted \"$packageName\" --user $userId until restarts")
                     }
                 }
@@ -929,7 +2131,9 @@ object FrameworkHooker : YukiBaseHooker() {
                                             AppFiltersType.USER -> result.filter {
                                                 context.isSystemAppOf(it.packageName, it.applicationInfo).not()
                                             }
-                                            AppFiltersType.SYSTEM -> result.filter { context.isSystemAppOf(it.packageName, it.applicationInfo) }
+                                            AppFiltersType.SYSTEM -> result.filter {
+                                                context.isSystemAppOf(it.packageName, it.applicationInfo)
+                                            }
                                             AppFiltersType.ALL -> result
                                         }
                                     }.sortedByDescending { it.lastUpdateTime }.forEach {
@@ -1179,9 +2383,9 @@ object FrameworkHooker : YukiBaseHooker() {
      * @param info 系统错误报告数据实例
      */
     private fun AppErrorProcessData.handleAppErrorReport(context: Context, info: ApplicationErrorReport.CrashInfo?): Boolean {
-        val report = AppErrorReportBean.clone(context, pid, userId, appInfo?.packageName, info).apply {
+        val report = AppErrorReportBean.cloneError(context, pid, userId, appInfo?.packageName, info).apply {
             processUid = uid
-            processStartId = unreportedErrorRecorder?.processStartId(pid).orEmpty()
+            jvmError.processStartId = unreportedErrorRecorder?.processStartId(pid).orEmpty()
             isForeground = this@handleAppErrorReport.isForeground
             errorActivity = this@handleAppErrorReport.errorActivity
         }

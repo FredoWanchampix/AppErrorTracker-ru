@@ -62,7 +62,7 @@ interface ReportIndexDao {
                 OR (:versionUnknown AND $UNKNOWN_VERSION)
                 OR (NOT $UNKNOWN_VERSION AND r.${ReportIndexSchema.VERSION_NAME} || ':' || r.${ReportIndexSchema.VERSION_CODE} IN (:versionKeys)))
               AND (:keyword = '' OR instr(r.${ReportIndexSchema.SEARCH_SUMMARY}, :keyword) > 0)
-              AND (:typeMask = 0 OR (:typeMask & CASE WHEN r.${ReportIndexSchema.IS_NATIVE_CRASH} THEN 2 ELSE 1 END) != 0)
+              AND (:typeMask = 0 OR (:typeMask & CASE r.${ReportIndexSchema.TYPE} WHEN 'JVM' THEN 1 WHEN 'NATIVE' THEN 2 WHEN 'ANR' THEN 4 ELSE 0 END) != 0)
               AND (:stateMask = 0
                 OR ((:stateMask & 1) != 0 AND r.${ReportIndexSchema.IS_FOREGROUND} = 1)
                 OR ((:stateMask & 2) != 0 AND r.${ReportIndexSchema.IS_FOREGROUND} = 0))
@@ -190,6 +190,7 @@ interface ReportIndexDao {
     @Query("""
         SELECT ${ReportIndexSchema.FILE_NAME} FROM ${ReportIndexSchema.REPORTS_TABLE}
         WHERE ${ReportIndexSchema.PROCESS_UID} = :uid AND ${ReportIndexSchema.PID} = :pid
+          AND ${ReportIndexSchema.TYPE} = 'JVM'
           AND ${ReportIndexSchema.CRASH_LOG_TIMESTAMP} = :logTime AND ${ReportIndexSchema.CRASH_LOG_THREAD_ID} = :tid
         ORDER BY $NEWEST_REPORT_FIRST LIMIT 1
     """)
@@ -201,7 +202,7 @@ interface ReportIndexDao {
         WHERE ${ReportIndexSchema.PROCESS_UID} = :uid AND ${ReportIndexSchema.PID} = :pid
           AND ${ReportIndexSchema.USER_ID} = :user AND ${ReportIndexSchema.PACKAGE_NAME} = :pkg
           AND ${ReportIndexSchema.IS_SYSTEM_REPORTED} != :system AND (:system OR ${ReportIndexSchema.CRASH_LOG_TIMESTAMP} < 0)
-          AND NOT ${ReportIndexSchema.IS_NATIVE_CRASH}
+          AND ${ReportIndexSchema.TYPE} = 'JVM'
           AND CASE
               WHEN ${ReportIndexSchema.PROCESS_START_ID} != '' AND :start != '' THEN ${ReportIndexSchema.PROCESS_START_ID} = :start
               ELSE ${ReportIndexSchema.TIMESTAMP} BETWEEN :earliest AND :latest

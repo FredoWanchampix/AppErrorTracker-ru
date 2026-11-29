@@ -61,22 +61,31 @@ data class ReportIndexRow(
 
     companion object {
 
-        /** 从原始报告提取可重建索引数据 */
+        /**
+         * 从原始报告提取可重建索引数据
+         * @param report 原始报告
+         * @return [ReportIndexRow]
+         */
         fun fromReport(report: AppErrorReportBean) = report.toSummary().let { summary ->
             ReportIndexRow(
                 summary = summary,
                 pid = report.pid,
                 processUid = report.processUid,
-                processStartId = report.processStartId,
-                isSystemReported = report.isSystemReported,
-                crashLogTimestamp = report.crashLogTimestamp,
-                crashLogThreadId = report.crashLogThreadId,
-                searchSummary = buildSearchSummary(summary, report.throwFileName)
+                processStartId = report.jvmError.processStartId,
+                isSystemReported = report.jvmError.isSystemReported,
+                crashLogTimestamp = report.jvmError.crashLogTimestamp,
+                crashLogThreadId = report.jvmError.crashLogThreadId,
+                searchSummary = buildSearchSummary(
+                    summary, report.jvmError.throwFileName, report.jvmError.exceptionMessage,
+                    report.nativeError.exceptionMessage, report.anrError.reason
+                )
             )
         }
 
         private fun buildSearchSummary(summary: AppErrorReportBean.SummaryBean, vararg extra: String) =
-            (listOf(summary.exceptionClassName, summary.exceptionMessage, summary.throwLocation) + extra)
-                .joinToString("\n").map { it.uppercaseChar().lowercaseChar() }.joinToString("")
+            (listOf(
+                summary.jvmExceptionClassName, summary.jvmExceptionMessage, summary.nativeExceptionMessage,
+                summary.throwLocation, summary.anrReason, summary.type.name
+            ) + extra).joinToString("\n").map { it.uppercaseChar().lowercaseChar() }.joinToString("")
     }
 }

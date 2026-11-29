@@ -11,12 +11,15 @@
     <string name="mute_until_tomorrow">明日の %1$s までミュート</string>
     <string name="notify_mute_timed">3 分間ミュート</string>
     <string name="notify_reopen">再起動</string>
+    <string name="notify_close_now">今すぐ閉じる</string>
     <string name="notify_mute_until_unlock">ロック解除までミュート</string>
     <string name="notify_mute_until_restart">再起動までミュート</string>
     <string name="close_app">アプリを閉じる</string>
     <string name="aerr_title">%1$s が停止しました</string>
     <string name="aerr_repeated_title">%1$s が繰り返し停止しています</string>
     <string name="system_dialog_creation_failed">システムダイアログの作成に失敗</string>
+    <string name="anr_notify_title">「%1$s」は応答していません</string>
+    <string name="anr_timeout_closed">「%1$s」は制限時間内に応答しなかったため終了しました</string>
     <string name="aerr_notify_title">「%1$s」が停止しました</string>
     <string name="aerr_notify_repeated_title">「%1$s」が繰り返し停止しています</string>
     <string name="crash_flood_muted_title">「%1$s」のエラー通知をミュート中</string>
@@ -141,6 +144,8 @@
     <string name="show_errors_notify">通知で知らせる</string>
     <string name="app_errors_tip">未処理の例外でアプリが停止しました。タップで詳細の確認やアプリ開発者への報告ができます。</string>
     <string name="app_errors_storage_paused_tip">未処理の例外でアプリが停止しました。ストレージの空き容量が不足しているため、記録を一時停止しました。</string>
+    <string name="anr_tip">アプリは応答していません。タップで詳細の確認やアプリ開発者への報告ができます。</string>
+    <string name="anr_storage_paused_tip">アプリは応答していません。ストレージの空き容量が不足しているため、記録を一時停止しました。</string>
     <string name="batch_operations">一括操作</string>
     <plurals name="are_you_sure_apply_site_apps">
         <item quantity="other">%1$d 個のアプリに設定を一括適用しますか？</item>
@@ -271,8 +276,7 @@
     <string name="history_filter_foreground">フォアグラウンド</string>
     <string name="history_filter_background">バックグラウンド</string>
     <string name="history_filter_version_unknown">バージョン不明</string>
-    <string name="history_filter_jvm">JVM</string>
-    <string name="history_filter_native">Native</string>
+    <string name="anr_type">アプリが応答しません (ANR)</string>
     <string name="history_filter_active">絞り込み中</string>
     <string name="history_reset_filters">リセット</string>
     <string name="history_apply_filters">適用</string>
@@ -281,7 +285,7 @@
     <string name="history_start_date_title">開始日</string>
     <string name="history_end_date_title">終了日</string>
     <string name="history_date_order_error">終了日は開始日以降にしてください</string>
-    <string name="history_keyword_scope_hint">エラーメッセージ・クラス名・発生位置で絞り込みます。レポート全体は対象外です。</string>
+    <string name="history_keyword_scope_hint">エラーメッセージ・クラス名・発生位置・ANR の原因で絞り込みます。レポート全体は対象外です。</string>
     <string name="history_start_date_required">開始日を選択してください</string>
     <string name="history_end_date_required">終了日を選択してください</string>
     <string name="sort">並び替え方法</string>
@@ -292,4 +296,8 @@
     <string name="sort_last_update">最終更新</string>
     <string name="sort_ascending">昇順</string>
     <string name="sort_descending">降順</string>
+    <string name="anr_title">%1$s は応答していません</string>
+    <string name="anr_wait">待機</string>
+    <string name="anr_dialog_failed_wait">AppErrorTracker が ANR ダイアログを表示できませんでした。アプリを待機して再試行します。このモジュールのエラーをご報告ください。</string>
+    <string name="anr_dialog_failed_close">3 回待機しても AppErrorTracker が ANR ダイアログを表示できないため、アプリを終了します。このモジュールのエラーをご報告ください。</string>
 </resources>

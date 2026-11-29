@@ -98,7 +98,8 @@ abstract class BaseSystemDialog<VB : ViewBinding>(
     protected val binding get() = baseBinding ?: error("The binding is only available while the dialog is being prepared or shown.")
 
     /** 当前窗口使用的模块主题上下文 */
-    protected val displayContext get() = baseDisplayContext ?: error("The display context is only available while the dialog is being prepared or shown.")
+    protected val displayContext
+        get() = baseDisplayContext ?: error("The display context is only available while the dialog is being prepared or shown.")
 
     /** 系统 UI 线程的 Handler，供当前弹窗提交和撤销任务 */
     protected val uiHandler by lazy {
@@ -141,12 +142,16 @@ abstract class BaseSystemDialog<VB : ViewBinding>(
         return false
     }
 
+    /** 是否允许使用返回键或点击窗口外取消 */
+    protected open val isCancelable get() = true
+
     /** 直接构造子类布局中的自定义控件 */
     protected open fun createView(name: String, context: Context, attrs: AttributeSet): View? = null
 
     /**
      * 在系统 UI 线程替换并显示窗口，回调在 [callbackHandler] 所属线程复查请求后执行
      * @param closeAction 只关闭窗口的操作
+     * @param cancelAction 用户取消窗口时执行的操作，为空时只关闭窗口
      * @param isAllowed 检查当前用户和屏幕状态是否允许显示此弹窗
      * @param onFailure 当无法显示弹窗时回调
      * @param onAction 当用户操作弹窗时回调
@@ -155,6 +160,7 @@ abstract class BaseSystemDialog<VB : ViewBinding>(
     @Synchronized
     protected fun <A : Any> showDialog(
         closeAction: A? = null,
+        cancelAction: A? = null,
         isAllowed: () -> Boolean,
         onFailure: () -> Unit,
         onAction: (A) -> Unit,
@@ -170,24 +176,41 @@ abstract class BaseSystemDialog<VB : ViewBinding>(
             runCatching {
                 if (!isCurrent()) return@post
                 dismissWindow()
-                if (!canShow()) return@post
+                if (!canShow()) {
+                    postCallback(onFailure)
+                    return@post
+                }
+                fun postAction(action: A, allowed: Boolean) {
+                    if (action != closeAction) postCallback {
+                        if (allowed && canShow()) onAction(action)
+                        else if (cancelAction != null || !isCancelable) onFailure()
+                    }
+                }
                 val handleAction: (A) -> Unit = { action ->
                     runCatching handleAction@{
                         if (dialog?.isShowing != true || !isCurrent()) return@handleAction
                         val allowed = canShow()
                         // 按钮关窗后，宿主线程仍可检查并执行当前操作
                         dismissWindow()
-                        if (allowed && action != closeAction) postCallback {
-                            if (canShow()) onAction(action)
-                        }
+                        postAction(action, allowed)
                     }.onFailure { YLog.error("Cannot run system dialog action", it) }
                 }
                 val windowDialog = createDialog { bindContent(handleAction) }
+                if (cancelAction != null) windowDialog.setOnCancelListener {
+                    runCatching {
+                        if (dialog === windowDialog && isCurrent()) {
+                            val allowed = canShow()
+                            clearWindowReferences()
+                            postAction(cancelAction, allowed)
+                        }
+                    }.onFailure { YLog.error("Cannot cancel system dialog", it) }
+                }
                 windowDialog.setOnDismissListener {
                     if (dialog === windowDialog) clearWindowReferences()
                 }
                 if (!isCurrent() || !canShow()) {
                     clearWindowReferences()
+                    if (isCurrent()) postCallback(onFailure)
                     return@post
                 }
                 dialog = windowDialog
@@ -202,6 +225,16 @@ abstract class BaseSystemDialog<VB : ViewBinding>(
         if (!scheduled && isCurrent()) {
             YLog.error("Cannot enqueue system dialog")
             postCallback(onFailure)
+        }
+    }
+
+    /** 在系统 UI 线程更新当前仍显示的窗口内容，不重建窗口 */
+    protected fun updateContent(update: (VB) -> Unit) {
+        val id = requestId.get()
+        uiHandler.post {
+            runCatching {
+                if (requestId.get() == id && dialog?.isShowing == true) baseBinding?.let(update)
+            }.onFailure { YLog.error("Cannot update system dialog content", it) }
         }
     }
 
@@ -273,7 +306,8 @@ abstract class BaseSystemDialog<VB : ViewBinding>(
             )
             window.setBackgroundDrawable(MaterialDialogs.insetDrawable(background, insets))
             window.decorView.setOnTouchListener(InsetDialogOnTouchListener(this, insets))
-            setCanceledOnTouchOutside(true)
+            setCancelable(isCancelable)
+            setCanceledOnTouchOutside(isCancelable)
         }
     }
 

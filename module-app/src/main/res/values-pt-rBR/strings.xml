@@ -11,12 +11,15 @@
     <string name="mute_until_tomorrow">Silenciar até amanhã às %1$s</string>
     <string name="notify_mute_timed">Silenciar por 3 minutos</string>
     <string name="notify_reopen">Reabrir</string>
+    <string name="notify_close_now">Fechar agora</string>
     <string name="notify_mute_until_unlock">Silenciar até desbloquear</string>
     <string name="notify_mute_until_restart">Silenciar até reiniciar</string>
     <string name="close_app">Fechar app</string>
     <string name="aerr_title">%1$s parou</string>
     <string name="aerr_repeated_title">%1$s continua parando</string>
     <string name="system_dialog_creation_failed">Falha ao criar o diálogo do sistema</string>
+    <string name="anr_notify_title">\"%1$s\" não está respondendo</string>
+    <string name="anr_timeout_closed">\"%1$s\" foi fechado por não responder dentro do tempo limite</string>
     <string name="aerr_notify_title">\"%1$s\" parou</string>
     <string name="aerr_notify_repeated_title">\"%1$s\" continua parando</string>
     <string name="crash_flood_muted_title">Alertas de erro de \"%1$s\" silenciados</string>
@@ -142,6 +145,8 @@
     <string name="show_errors_notify">Notificação</string>
     <string name="app_errors_tip">O app parou por uma exceção não tratada. Toque para ver detalhes ou avisar o desenvolvedor do app.</string>
     <string name="app_errors_storage_paused_tip">O app parou por uma exceção não tratada. O registro foi pausado por falta de espaço de armazenamento.</string>
+    <string name="anr_tip">O app não está respondendo. Toque para ver detalhes ou avisar o desenvolvedor do app.</string>
+    <string name="anr_storage_paused_tip">O app não está respondendo. O registro foi pausado por falta de espaço de armazenamento.</string>
     <string name="batch_operations">Operações em lote</string>
     <plurals name="are_you_sure_apply_site_apps">
         <item quantity="one">Aplicar as configurações a %1$d app?</item>
@@ -281,8 +286,7 @@
     <string name="history_filter_foreground">Primeiro plano</string>
     <string name="history_filter_background">Segundo plano</string>
     <string name="history_filter_version_unknown">Versão desconhecida</string>
-    <string name="history_filter_jvm">JVM</string>
-    <string name="history_filter_native">Native</string>
+    <string name="anr_type">App não está respondendo (ANR)</string>
     <string name="history_filter_active">Filtrado</string>
     <string name="history_reset_filters">Redefinir</string>
     <string name="history_apply_filters">Aplicar</string>
@@ -291,7 +295,7 @@
     <string name="history_start_date_title">Data inicial</string>
     <string name="history_end_date_title">Data final</string>
     <string name="history_date_order_error">A data final não pode ser anterior à inicial</string>
-    <string name="history_keyword_scope_hint">Filtra por mensagem de erro, classe ou local de origem. Não inclui o relatório completo.</string>
+    <string name="history_keyword_scope_hint">Filtra por mensagem de erro, classe, local de origem ou motivo do ANR. Não inclui o relatório completo.</string>
     <string name="history_start_date_required">Selecione a data inicial</string>
     <string name="history_end_date_required">Selecione a data final</string>
     <string name="sort">Ordenar por</string>
@@ -302,4 +306,8 @@
     <string name="sort_last_update">Última atualização</string>
     <string name="sort_ascending">Crescente</string>
     <string name="sort_descending">Decrescente</string>
+    <string name="anr_title">%1$s não está respondendo</string>
+    <string name="anr_wait">Aguardar</string>
+    <string name="anr_dialog_failed_wait">O AppErrorTracker não conseguiu exibir a caixa de diálogo de ANR. Aguardando o app para tentar novamente. Relate este erro do módulo.</string>
+    <string name="anr_dialog_failed_close">O AppErrorTracker não conseguiu exibir a caixa de diálogo de ANR após três tentativas de espera. O app será encerrado. Relate este erro do módulo.</string>
 </resources>

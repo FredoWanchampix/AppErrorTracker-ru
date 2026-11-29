@@ -35,6 +35,7 @@ import com.fankes.apperrortracker.bean.ReportHistoryBean
 import com.fankes.apperrortracker.bean.ReportStorageResult
 import com.fankes.apperrortracker.bean.ReportTimeRangeBean
 import com.fankes.apperrortracker.bean.enum.AppFiltersType
+import com.fankes.apperrortracker.data.enum.AppErrorType
 import com.fankes.apperrortracker.databinding.AdapterHistoryFilterOptionBinding
 import com.fankes.apperrortracker.databinding.SheetHistoryFilterBinding
 import com.fankes.apperrortracker.ui.widget.AppCandidateInput
@@ -93,8 +94,12 @@ class HistoryFilterSheet(
         isRendering = true
         binding.appSearchEdit.updateText(selectedApp?.packageName ?: initialQuery.filters.name)
         binding.keywordEdit.updateText(initialQuery.conditions.keyword)
-        binding.typeJvm.isChecked = ReportFiltersBean.Type.JVM in initialQuery.conditions.types
-        binding.typeNative.isChecked = ReportFiltersBean.Type.NATIVE in initialQuery.conditions.types
+        binding.typeJvm.text = AppErrorType.JVM.explicitName
+        binding.typeNative.text = AppErrorType.NATIVE.explicitName
+        binding.typeAnr.text = AppErrorType.ANR.explicitName
+        binding.typeJvm.isChecked = AppErrorType.JVM in initialQuery.conditions.types
+        binding.typeNative.isChecked = AppErrorType.NATIVE in initialQuery.conditions.types
+        binding.typeAnr.isChecked = AppErrorType.ANR in initialQuery.conditions.types
         binding.stateForeground.isChecked = ReportFiltersBean.State.FOREGROUND in initialQuery.conditions.states
         binding.stateBackground.isChecked = ReportFiltersBean.State.BACKGROUND in initialQuery.conditions.states
         renderCategoryAndTime()
@@ -338,8 +343,9 @@ class HistoryFilterSheet(
         versions = selectedVersions.toSet(),
         keyword = binding.keywordEdit.textToString().trim(),
         types = buildSet {
-            if (binding.typeJvm.isChecked) add(ReportFiltersBean.Type.JVM)
-            if (binding.typeNative.isChecked) add(ReportFiltersBean.Type.NATIVE)
+            if (binding.typeJvm.isChecked) add(AppErrorType.JVM)
+            if (binding.typeNative.isChecked) add(AppErrorType.NATIVE)
+            if (binding.typeAnr.isChecked) add(AppErrorType.ANR)
         },
         states = buildSet {
             if (binding.stateForeground.isChecked) add(ReportFiltersBean.State.FOREGROUND)

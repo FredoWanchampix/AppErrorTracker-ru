@@ -11,12 +11,15 @@
     <string name="mute_until_tomorrow">忽略 (直到明天 %1$s)</string>
     <string name="notify_mute_timed">忽略 3 分鐘</string>
     <string name="notify_reopen">再次開啟</string>
+    <string name="notify_close_now">立即關閉</string>
     <string name="notify_mute_until_unlock">忽略至解鎖</string>
     <string name="notify_mute_until_restart">忽略至重新啟動</string>
     <string name="close_app">關閉應用</string>
     <string name="aerr_title">%1$s 已停止運作</string>
     <string name="aerr_repeated_title">%1$s 屢次停止運作</string>
     <string name="system_dialog_creation_failed">系統對話方塊建立失敗</string>
+    <string name="anr_notify_title">「%1$s」沒有回應</string>
+    <string name="anr_timeout_closed">「%1$s」逾時沒有回應已被關閉</string>
     <string name="aerr_notify_title">「%1$s」已停止運作</string>
     <string name="aerr_notify_repeated_title">「%1$s」屢次停止運作</string>
     <string name="crash_flood_muted_title">已忽略「%1$s」的異常提醒</string>
@@ -141,19 +144,21 @@
     <string name="show_errors_notify">通知提醒</string>
     <string name="app_errors_tip">應用發生了未處理的異常而當機，輕觸查看詳情或回報給應用開發者。</string>
     <string name="app_errors_storage_paused_tip">應用發生了未處理的異常而當機，由於儲存空間不足，已暫停紀錄。</string>
+    <string name="anr_tip">應用沒有回應，輕觸查看詳情或回報給應用開發者。</string>
+    <string name="anr_storage_paused_tip">應用沒有回應，由於儲存空間不足，已暫停紀錄。</string>
     <string name="batch_operations">批次操作</string>
     <plurals name="are_you_sure_apply_site_apps">
         <item quantity="other">你確定要一次性應用設定給 %1$d 個應用嗎？</item>
     </plurals>
     <string name="crash_dialog_always_show_reopen">始終顯示「再次開啟應用」選項</string>
     <string name="crash_dialog_always_show_reopen_tip">啟用後，在使用對話方塊或通知顯示應用異常時，非首次異常時也將顯示「再次開啟應用」選項，若當前異常非主處理程序或應用無法開啟則依然不會顯示此選項。</string>
-    <string name="crash_dialog_prevent_accidental_taps">防止誤觸當機對話方塊</string>
-    <string name="crash_dialog_prevent_accidental_taps_tip">啟用後，當機對話方塊彈出 0.5 秒內將不會回應輕觸事件。</string>
+    <string name="crash_dialog_prevent_accidental_taps">防止誤觸錯誤對話方塊</string>
+    <string name="crash_dialog_prevent_accidental_taps_tip">啟用後，錯誤對話方塊彈出 0.5 秒內將不會回應輕觸事件。</string>
     <string name="developer_notice">使用說明</string>
     <string name="developer_notice_tip">此模組專為 Android 開發者而打造。\n\n在無法連接電腦、不能進行 ADB 偵錯的時候，可透過此模組快速捕獲任意已安裝應用的任意異常，以便快速定位問題。\n\n應用當機時產生的錯誤日誌對開發者來說是無價的財富，若你不是開發者，你依然可以安裝此模組，以便為開發者提供更多異常資訊，快速解決問題。</string>
     <string name="warning">警告</string>
     <string name="fast_restart_problem">部分客製化系統使用快速重新啟動後可能會發生錯誤，仍然要繼續嗎？</string>
-    <string name="enable_md3_crash_dialog">啟用 Material 3 風格當機對話方塊</string>
+    <string name="enable_md3_crash_dialog">啟用 Material 3 風格錯誤對話方塊</string>
     <string name="enable_md3_crash_dialog_tip">此功能在 Android 目標版本為 12 及以上時預設啟用，動態主題色功能僅會在 Android 12 及以上版本生效。</string>
     <string name="use_markdown_report">使用 Markdown 處理報告</string>
     <string name="use_markdown_report_tip">啟用後，匯出、分享錯誤報告時，將自動處理異常資訊和堆疊為 Markdown 風格文字，方便顯示在即時聊天對話或技術文件中。</string>
@@ -271,8 +276,7 @@
     <string name="history_filter_foreground">前景</string>
     <string name="history_filter_background">背景</string>
     <string name="history_filter_version_unknown">版本未知</string>
-    <string name="history_filter_jvm">JVM</string>
-    <string name="history_filter_native">Native</string>
+    <string name="anr_type">應用沒有回應 (ANR)</string>
     <string name="history_filter_active">已篩選</string>
     <string name="history_reset_filters">重設</string>
     <string name="history_apply_filters">套用</string>
@@ -281,7 +285,7 @@
     <string name="history_start_date_title">開始日期</string>
     <string name="history_end_date_title">結束日期</string>
     <string name="history_date_order_error">結束日期不能早於開始日期</string>
-    <string name="history_keyword_scope_hint">快速篩選異常的訊息、類別名稱或拋出位置，不包含完整的錯誤報告。</string>
+    <string name="history_keyword_scope_hint">快速篩選異常的訊息、類別名稱、拋出位置或沒有回應的原因，不包含完整的錯誤報告。</string>
     <string name="history_start_date_required">請選擇開始日期</string>
     <string name="history_end_date_required">請選擇結束日期</string>
     <string name="sort">排序方式</string>
@@ -292,4 +296,8 @@
     <string name="sort_last_update">最後更新</string>
     <string name="sort_ascending">正序</string>
     <string name="sort_descending">倒序</string>
+    <string name="anr_title">%1$s 沒有回應</string>
+    <string name="anr_wait">等待</string>
+    <string name="anr_dialog_failed_wait">異常追蹤無法顯示沒有回應對話方塊，正在等待應用並重試。請回報此模組異常。</string>
+    <string name="anr_dialog_failed_close">等待三輪後，異常追蹤仍無法顯示沒有回應對話方塊，將結束應用。請回報此模組異常。</string>
 </resources>

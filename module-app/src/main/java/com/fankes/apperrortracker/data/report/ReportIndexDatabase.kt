@@ -26,6 +26,7 @@ import androidx.room.Database
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 import androidx.room.RoomDatabase
+import androidx.room.TypeConverters
 
 /**
  * 仅存放可从 JSON 重建的报告索引
@@ -35,6 +36,7 @@ import androidx.room.RoomDatabase
     version = 1,
     exportSchema = false
 )
+@TypeConverters(ReportTypeConverter::class)
 abstract class ReportIndexDatabase : RoomDatabase() {
 
     /**

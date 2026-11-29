@@ -307,6 +307,7 @@ fun Context.snake(msg: String, actionText: String = "", callback: () -> Unit = {
  * @param actions 通知操作按钮 - 默认无
  * @param notificationTag 通知标签 - 默认空
  * @param timeoutAfter 通知自动关闭的等待时间，单位毫秒
+ * @param onlyAlertOnce 更新已有通知时不再次提醒
  */
 @Suppress("MissingPermission")
 fun Context.pushNotify(
@@ -322,7 +323,8 @@ fun Context.pushNotify(
     notificationId: Int = (0..999).random(),
     actions: List<NotificationCompat.Action> = emptyList(),
     notificationTag: String = "",
-    timeoutAfter: Long? = null
+    timeoutAfter: Long? = null,
+    onlyAlertOnce: Boolean = false
 ) {
     createNotification(
         channel = NotificationChannel(channelId, importance = NotificationImportance.HIGH) {
@@ -336,6 +338,7 @@ fun Context.pushNotify(
         smallIcon = icon
         largeIconBitmap = largeIcon
         this.timeoutAfter = timeoutAfter
+        isOnlyAlertOnce = onlyAlertOnce
         intent?.let { contentIntent = PendingIntent.getActivity(this@pushNotify, (0..999).random(), it, PendingIntent.FLAG_IMMUTABLE) }
         bigText?.let { style = NotificationCompat.BigTextStyle().bigText(it) }
         actions.forEach { addAction(it) }

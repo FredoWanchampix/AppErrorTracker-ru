@@ -117,14 +117,17 @@
         <com.fankes.apperrortracker.ui.widget.AppChip
             android:id="@+id/type_jvm"
             android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="@string/history_filter_jvm" />
+            android:layout_height="wrap_content" />
 
         <com.fankes.apperrortracker.ui.widget.AppChip
             android:id="@+id/type_native"
             android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="@string/history_filter_native" />
+            android:layout_height="wrap_content" />
+
+        <com.fankes.apperrortracker.ui.widget.AppChip
+            android:id="@+id/type_anr"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content" />
     </com.google.android.material.chip.ChipGroup>
 
     <TextView

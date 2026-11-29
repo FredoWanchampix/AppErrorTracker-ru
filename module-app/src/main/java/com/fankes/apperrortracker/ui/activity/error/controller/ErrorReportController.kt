@@ -24,12 +24,16 @@ package com.fankes.apperrortracker.ui.activity.error.controller
 import android.animation.ValueAnimator
 import android.content.Intent
 import android.content.res.ColorStateList
+import android.graphics.Rect
 import android.os.SystemClock
+import android.text.Layout
+import android.text.StaticLayout
 import android.widget.ImageButton
 import android.widget.TextView
 import androidx.core.content.FileProvider
 import androidx.core.text.PrecomputedTextCompat
 import androidx.core.view.ViewCompat
+import androidx.core.view.doOnPreDraw
 import androidx.core.view.isGone
 import androidx.core.view.isVisible
 import androidx.core.widget.TextViewCompat
@@ -42,6 +46,7 @@ import com.fankes.apperrortracker.bean.MutedAppBean
 import com.fankes.apperrortracker.bean.ReportStorageResult
 import com.fankes.apperrortracker.const.MimeType
 import com.fankes.apperrortracker.data.ConfigData
+import com.fankes.apperrortracker.data.enum.AppErrorType
 import com.fankes.apperrortracker.data.enum.ReportShareField
 import com.fankes.apperrortracker.data.factory.bind
 import com.fankes.apperrortracker.databinding.ActivityErrorReportDetailBinding
@@ -61,6 +66,7 @@ import com.highcapable.betterandroid.ui.extension.component.launch
 import com.highcapable.betterandroid.ui.extension.component.runDelayed
 import com.highcapable.betterandroid.ui.extension.view.textColor
 import com.highcapable.yukihookapi.hook.log.YLog
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.withContext
@@ -96,10 +102,14 @@ class ErrorReportController(
     private var appInfoRequestId = 0
     private var isAppNameReady = false
     private var isAppIconReady = false
-    private var isStackTraceReady = false
+    private var isStackPreviewReady = false
+    private var stackReport: AppErrorReportBean? = null
+    private var stackRequestId = 0
     private var stackJob: Job? = null
+    private var stackOpened: CompletableDeferred<Unit>? = null
     private var onReady: (() -> Unit)? = null
     private var reportTimestamp = 0L
+    private var reportType = AppErrorType.JVM
     private var muteRequestId = 0
     private var mutePending = false
     private var muteExpiryJob: Job? = null
@@ -118,29 +128,20 @@ class ErrorReportController(
         binding.titleBackIcon.setOnClickListener { onBack() }
         binding.filterAppIcon.isVisible = onFilterApp != null
         binding.autoWrapErrorStackTraceSwitch.bind(ConfigData.ENABLE_AUTO_WRAP_ERROR_STACK_TRACE) {
-            onInitialize {
-                binding.errorStackTraceScrollView.isGone = it
-                binding.errorStackTraceFixedText.isVisible = it
-            }
-            onChanged {
-                reinitialize()
-                resetScrollView()
-            }
+            onInitialize { updateStackTraceMode(it) }
+            onChanged { stackReport?.let { bindStackTrace(it, waitForSwitch = true) } }
         }
         binding.detailTitleText.setOnClickListener { binding.appPanelScrollView.smoothScrollTo(0, 0) }
     }
 
-    private fun getString(id: Int, vararg args: Any) = if (args.isEmpty())
-        activity.getString(id)
-    else activity.getString(id, *args)
-
-    /** 绑定完整报告；需要转场时，在名称、图标和堆栈就绪后回调 */
+    /** 绑定报告；名称、图标和首屏堆栈就绪后转场，展开后加载完整正文 */
     fun show(appErrorReport: AppErrorReportBean, onReady: (() -> Unit)? = null) {
         reportVersion++
         isAppNameReady = false
         isAppIconReady = false
-        isStackTraceReady = false
+        isStackPreviewReady = false
         this.onReady = onReady
+        stackOpened = if (onReady != null) CompletableDeferred() else null
         binding.appPanelScrollView.isVisible = true
         val app = appErrorReport.packageName to appErrorReport.userId
         if (reportApp != app) {
@@ -150,15 +151,11 @@ class ErrorReportController(
         }
         reportApp = app
         reportTimestamp = appErrorReport.timestamp
+        reportType = appErrorReport.type
         mutePending = false
         setMuteActionVisible(false)
         refreshMuteAction()
         binding.muteAppIcon.setOnClickListener { showMuteMenu() }
-        printStackAction.bind {
-            YLog.error(msg = appErrorReport.stackTrace)
-            true
-        }
-        copyStackAction.bind { activity.copyToClipboard(appErrorReport.stackTrace, showSuccessToast = false) }
         /**
          * 选择要包含的内容后生成错误报告
          * @param title 对话框标题
@@ -223,27 +220,86 @@ class ErrorReportController(
         binding.appCpuAbiText.text = appErrorReport.cpuAbi.ifBlank { getString(R.string.no_cpu_abi) }
         binding.appTargetSdkText.text = getString(R.string.app_target_sdk, appErrorReport.targetSdk.toString())
         binding.appMinSdkText.text = getString(R.string.app_min_sdk, appErrorReport.minSdk.toString())
-        binding.jvmErrorPanel.isGone = appErrorReport.isNativeCrash
-        binding.errorTypeIcon.setImageResource(if (appErrorReport.isNativeCrash) R.drawable.ic_cpp else R.drawable.ic_java)
+        binding.jvmErrorPanel.isGone = appErrorReport.type != AppErrorType.JVM
+        binding.errorTypeItem.isVisible = appErrorReport.type != AppErrorType.NATIVE
+        binding.errorTypeIcon.setImageResource(when (appErrorReport.type) {
+            AppErrorType.ANR -> R.drawable.ic_anr
+            AppErrorType.NATIVE -> R.drawable.ic_cpp
+            AppErrorType.JVM -> R.drawable.ic_java
+        })
         binding.errorProcessItem.isVisible = appErrorReport.processName.isNotBlank() && appErrorReport.processName != appErrorReport.packageName
         binding.errorProcessText.text = appErrorReport.processName
         binding.errorActivityItem.isVisible = appErrorReport.errorActivity.isNotEmpty()
         binding.errorActivityText.text = appErrorReport.errorActivity
         binding.errorProcessDivider.isVisible = binding.errorProcessItem.isVisible || binding.errorActivityItem.isVisible
-        binding.errorInfoText.text = appErrorReport.exceptionMessage
-        binding.errorTypeText.text = appErrorReport.exceptionClassName
-        binding.errorFileNameText.text = appErrorReport.throwFileName
-        binding.errorThrowClassText.text = appErrorReport.throwClassName
-        binding.errorThrowMethodText.text = appErrorReport.throwMethodName
-        binding.errorLineNumberText.text = appErrorReport.throwLineNumber.toString()
+        binding.errorInfoText.text = when (appErrorReport.type) {
+            AppErrorType.JVM -> appErrorReport.jvmError.exceptionMessage
+            AppErrorType.NATIVE -> appErrorReport.nativeError.exceptionMessage
+            AppErrorType.ANR -> appErrorReport.anrError.reason
+        }
+        binding.errorTypeText.text = if (appErrorReport.type == AppErrorType.ANR) getString(R.string.anr_type) else appErrorReport.jvmError.exceptionClassName
+        binding.errorFileNameText.text = appErrorReport.jvmError.throwFileName
+        binding.errorThrowClassText.text = appErrorReport.jvmError.throwClassName
+        binding.errorThrowMethodText.text = appErrorReport.jvmError.throwMethodName
+        binding.errorLineNumberText.text = appErrorReport.jvmError.throwLineNumber.toString()
         binding.errorRecordTimeText.text = appErrorReport.dateTime
-        bindStackTrace(appErrorReport.stackTrace)
+        stackReport = appErrorReport
+        bindStackTrace(appErrorReport)
         binding.appPanelScrollView.setOnScrollChangeListener { _, _, y, _, _ ->
             binding.detailTitleText.text = if (y >= titleScrollThreshold)
                 reportAppName
             else getString(R.string.error_report)
         }
     }
+
+    /** 容器展开完成后，在下一帧开始加载堆栈 */
+    fun onOpened() {
+        val opened = stackOpened ?: return
+        binding.rootView.postOnAnimation {
+            if (stackOpened === opened) opened.complete(Unit)
+        }
+    }
+
+    /** 更新主题配色，并在从系统应用设置返回时刷新安装状态 */
+    fun onResume() {
+        val alwaysDark = ConfigData.getBoolean(ConfigData.ALWAYS_USE_DARK_STACK_TRACE)
+        val backgroundTint = ColorStateList.valueOf(activity.getColorCompat(if (alwaysDark) R.color.colorStackBackgroundDark else R.color.colorStackBackground))
+        val textColor = activity.getColorCompat(if (alwaysDark) R.color.colorStackTextDark else R.color.colorStackText)
+        val headerTextColor = activity.getColorCompat(if (alwaysDark) R.color.white else R.color.colorTextGray)
+        binding.errorStackTracePanel.backgroundTintList = backgroundTint
+        binding.autoWrapErrorStackTraceSwitch.textColor = headerTextColor
+        binding.autoWrapErrorStackTraceSwitch.useDarkTrackColors(alwaysDark)
+        binding.errorStackTraceDivider.setBackgroundColor(headerTextColor)
+        binding.printIcon.isActivated = alwaysDark
+        binding.copyStackIcon.isActivated = alwaysDark
+        binding.errorStackTraceMovableText.textColor = textColor
+        binding.errorStackTraceFixedText.textColor = textColor
+        updateAppInfoItem()
+        refreshUserName()
+        refreshMuteAction()
+    }
+
+    /** 关闭嵌入报告或销毁页面时忽略尚未返回的结果 */
+    fun release() {
+        reportVersion++
+        appInfoRequestId++
+        onReady = null
+        stackRequestId++
+        stackJob?.cancel()
+        stackOpened?.cancel()
+        stackOpened = null
+        stackReport = null
+        muteRequestId++
+        mutedAppsJob.cancel()
+        setMuteActionVisible(false)
+        printStackAction.cancelFeedback()
+        copyStackAction.cancelFeedback()
+        iconLoader.release()
+    }
+
+    private fun getString(id: Int, vararg args: Any) = if (args.isEmpty())
+        activity.getString(id)
+    else activity.getString(id, *args)
 
     private fun refreshUserName() {
         val userId = reportApp?.second ?: return
@@ -256,24 +312,109 @@ class ErrorReportController(
         }
     }
 
-    private fun bindStackTrace(text: String) {
+    private fun updateStackTraceMode(autoWrap: Boolean) {
+        binding.errorStackTraceScrollView.isGone = autoWrap
+        binding.errorStackTraceFixedText.isVisible = autoWrap
+    }
+
+    private fun bindStackTrace(report: AppErrorReportBean, waitForSwitch: Boolean = false) {
         stackJob?.cancel()
-        isStackTraceReady = false
-        val requestId = reportVersion
-        val movableParams = TextViewCompat.getTextMetricsParams(binding.errorStackTraceMovableText)
-        val fixedParams = TextViewCompat.getTextMetricsParams(binding.errorStackTraceFixedText)
+        val requestId = ++stackRequestId
+        val opened = stackOpened
         stackJob = activity.launch {
-            // 长堆栈的字形测量不能占用页面进入动画的主线程
-            val (movable, fixed) = withContext(Dispatchers.Default) {
-                PrecomputedTextCompat.create(text, movableParams) to PrecomputedTextCompat.create(text, fixedParams)
-            }
-            if (requestId != reportVersion) return@launch
-            TextViewCompat.setPrecomputedText(binding.errorStackTraceMovableText, movable)
-            TextViewCompat.setPrecomputedText(binding.errorStackTraceFixedText, fixed)
-            isStackTraceReady = true
+            if (waitForSwitch) binding.autoWrapErrorStackTraceSwitch.awaitThumbSettled()
+            if (requestId != stackRequestId) return@launch
+            printStackAction.cancelFeedback()
+            copyStackAction.cancelFeedback()
+            binding.printIcon.isEnabled = false
+            binding.copyStackIcon.isEnabled = false
+            binding.errorStackTraceMovableText.text = ""
+            binding.errorStackTraceFixedText.text = ""
+            binding.errorStackTraceLoading.isVisible = true
+            val autoWrap = ConfigData.getBoolean(ConfigData.ENABLE_AUTO_WRAP_ERROR_STACK_TRACE)
+            updateStackTraceMode(autoWrap)
+            val target = if (autoWrap) binding.errorStackTraceFixedText else binding.errorStackTraceMovableText
+            val params = TextViewCompat.getTextMetricsParams(target)
             resetScrollView()
-            notifyReady()
+            isStackPreviewReady = false
+            val laidOut = CompletableDeferred<Unit>()
+            binding.errorStackTraceContent.doOnPreDraw { laidOut.complete(Unit) }
+            binding.errorStackTraceContent.invalidate()
+            laidOut.await()
+            if (requestId != stackRequestId) return@launch
+            val viewport = binding.appPanelScrollView
+            val bounds = Rect(0, 0, target.width, target.height)
+            viewport.offsetDescendantRectToMyCoords(target, bounds)
+            val height = (viewport.height - viewport.paddingBottom - bounds.top - target.compoundPaddingTop).coerceAtLeast(0)
+            val width = if (autoWrap) (target.width - target.compoundPaddingLeft - target.compoundPaddingRight).coerceAtLeast(1)
+            else 1024 * 1024 // TextView 不换行布局使用的宽度
+            val spacingExtra = target.lineSpacingExtra
+            val spacingMultiplier = target.lineSpacingMultiplier
+            val includePad = target.includeFontPadding
+            val (content, preview) = withContext(Dispatchers.Default) {
+                val content = report.diagnosticContent
+                val preview = createStackPreview(content, params, width, height, spacingExtra, spacingMultiplier, includePad)
+                content to PrecomputedTextCompat.create(preview, params)
+            }
+            if (requestId != stackRequestId) return@launch
+            TextViewCompat.setPrecomputedText(target, preview)
+            val previewLaidOut = CompletableDeferred<Unit>()
+            binding.errorStackTraceContent.doOnPreDraw {
+                if (requestId == stackRequestId) {
+                    binding.errorStackTraceLoading.isVisible = false
+                    isStackPreviewReady = true
+                    notifyReady()
+                }
+                previewLaidOut.complete(Unit)
+            }
+            binding.errorStackTraceContent.invalidate()
+            previewLaidOut.await()
+            opened?.await()
+            // 展开结束后才准备并提交全文，保留首屏预览直到替换完成
+            val text = withContext(Dispatchers.Default) {
+                PrecomputedTextCompat.create(content, params)
+            }
+            if (requestId != stackRequestId) return@launch
+            TextViewCompat.setPrecomputedText(target, text)
+            printStackAction.bind {
+                YLog.error(msg = text.toString())
+                true
+            }
+            copyStackAction.bind { activity.copyToClipboard(text.toString(), showSuccessToast = false) }
         }
+    }
+
+    private fun createStackPreview(
+        content: String,
+        params: PrecomputedTextCompat.Params,
+        width: Int,
+        height: Int,
+        spacingExtra: Float,
+        spacingMultiplier: Float,
+        includePad: Boolean
+    ): String {
+        if (height <= 0 || content.isEmpty()) return ""
+        var end = 0
+        while (end < content.length) {
+            // 逐段测量有限前缀，单段过长时分批读取，不能先排版整份报告
+            val limit = (end + 1_024).coerceAtMost(content.length)
+            val newline = (end until limit).firstOrNull { content[it] == '\n' }
+            end = newline?.plus(1) ?: limit
+            if (end < content.length && content[end - 1].isHighSurrogate() && content[end].isLowSurrogate()) end++
+            val layout = StaticLayout.Builder.obtain(content, 0, end, params.textPaint, width)
+                .setAlignment(Layout.Alignment.ALIGN_NORMAL)
+                .setTextDirection(checkNotNull(params.textDirection))
+                .setBreakStrategy(params.breakStrategy)
+                .setHyphenationFrequency(params.hyphenationFrequency)
+                .setLineSpacing(spacingExtra, spacingMultiplier)
+                .setIncludePad(includePad)
+                .build()
+            if (layout.height >= height || end == content.length) {
+                val line = layout.getLineForVertical(height - 1)
+                return content.substring(0, layout.getLineEnd(line))
+            }
+        }
+        return content
     }
 
     /** 修复在一些小屏设备上设置了 [TextView.setTextIsSelectable] 后布局自动上滑问题 */
@@ -306,25 +447,6 @@ class ErrorReportController(
         }
     }
 
-    /** 更新主题配色，并在从系统应用设置返回时刷新安装状态 */
-    fun onResume() {
-        val alwaysDark = ConfigData.getBoolean(ConfigData.ALWAYS_USE_DARK_STACK_TRACE)
-        val backgroundTint = ColorStateList.valueOf(activity.getColorCompat(if (alwaysDark) R.color.colorStackBackgroundDark else R.color.colorStackBackground))
-        val textColor = activity.getColorCompat(if (alwaysDark) R.color.colorStackTextDark else R.color.colorStackText)
-        val headerTextColor = activity.getColorCompat(if (alwaysDark) R.color.white else R.color.colorTextGray)
-        binding.errorStackTracePanel.backgroundTintList = backgroundTint
-        binding.autoWrapErrorStackTraceSwitch.textColor = headerTextColor
-        binding.autoWrapErrorStackTraceSwitch.useDarkTrackColors(alwaysDark)
-        binding.errorStackTraceDivider.setBackgroundColor(headerTextColor)
-        binding.printIcon.isActivated = alwaysDark
-        binding.copyStackIcon.isActivated = alwaysDark
-        binding.errorStackTraceMovableText.textColor = textColor
-        binding.errorStackTraceFixedText.textColor = textColor
-        updateAppInfoItem()
-        refreshUserName()
-        refreshMuteAction()
-    }
-
     private fun muteActionRemaining(): Long {
         val age = System.currentTimeMillis() - reportTimestamp
         return if (reportTimestamp > 0 && age in 0 until MUTE_REPORT_MAX_AGE) MUTE_REPORT_MAX_AGE - age else 0L
@@ -354,6 +476,7 @@ class ErrorReportController(
             val now = SystemClock.elapsedRealtime()
             val muted = result.value?.any {
                 it.packageName == app.first && it.userId == app.second &&
+                    (reportType != AppErrorType.ANR || it.type == MutedAppBean.MuteType.TIMED) &&
                     (it.type != MutedAppBean.MuteType.TIMED || now < it.expiresAt)
             } ?: true
             setMuteActionVisible(result.status == ReportStorageResult.Status.READY && !muted && !mutePending && muteActionRemaining() > 0L)
@@ -367,11 +490,14 @@ class ErrorReportController(
         }
         muteMenu?.dismiss()
         val timedText = activity.timedMuteText(SystemClock.elapsedRealtime() + CrashFloodTracker.MUTE_DURATION_MS)
-        muteMenu = AppPopupMenu(activity, listOf(
+        val items = if (reportType == AppErrorType.ANR)
+            listOf(R.string.notify_mute_timed to MutedAppBean.MuteType.TIMED)
+        else listOf(
             R.string.notify_mute_timed to MutedAppBean.MuteType.TIMED,
             R.string.mute_if_unlock to MutedAppBean.MuteType.UNTIL_UNLOCKS,
             R.string.mute_if_restart to MutedAppBean.MuteType.UNTIL_REBOOTS
-        ), minWidthDp = 0, itemText = { type ->
+        )
+        muteMenu = AppPopupMenu(activity, items, minWidthDp = 0, itemText = { type ->
             when (type) {
                 MutedAppBean.MuteType.TIMED -> timedText
                 MutedAppBean.MuteType.UNTIL_UNLOCKS -> getString(R.string.mute_if_unlock)
@@ -396,24 +522,10 @@ class ErrorReportController(
     }
 
     private fun notifyReady() {
-        if (!isAppNameReady || !isAppIconReady || !isStackTraceReady) return
+        if (!isAppNameReady || !isAppIconReady || !isStackPreviewReady) return
         val callback = onReady
         onReady = null
         callback?.invoke()
-    }
-
-    /** 关闭嵌入报告或销毁页面时忽略尚未返回的结果 */
-    fun release() {
-        reportVersion++
-        appInfoRequestId++
-        onReady = null
-        stackJob?.cancel()
-        muteRequestId++
-        mutedAppsJob.cancel()
-        setMuteActionVisible(false)
-        printStackAction.cancelFeedback()
-        copyStackAction.cancelFeedback()
-        iconLoader.release()
     }
 
     private inner class StackActionFeedback(

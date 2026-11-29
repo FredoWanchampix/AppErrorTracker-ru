@@ -103,12 +103,9 @@ class CrashFloodTracker {
         return true
     }
 
-    /** 手动忽略接管时清除该应用的计数及限时忽略 */
-    fun resetApp(packageName: String, userId: Int): MutedAppBean? {
-        val key = packageName to userId
-        crashes.remove(key)
-        manuallyMuted.remove(key)
-        return muted.remove(key)
+    /** 清除该应用已累计的崩溃次数，保留共用的限时忽略 */
+    fun clearCrashHistory(packageName: String, userId: Int) {
+        crashes.remove(packageName to userId)
     }
 
     /** 清除限时忽略和已有累计次数，返回需要撤销通知的条目 */

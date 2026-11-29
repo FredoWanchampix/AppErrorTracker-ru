@@ -44,10 +44,10 @@ import com.fankes.apperrortracker.bean.ReportFiltersBean
 import com.fankes.apperrortracker.bean.ReportHistoryBean
 import com.fankes.apperrortracker.bean.ReportStorageResult
 import com.fankes.apperrortracker.bean.enum.AppFiltersType
+import com.fankes.apperrortracker.data.enum.AppErrorType
 import com.fankes.apperrortracker.data.report.ReportIndexDatabase
 import com.fankes.apperrortracker.data.report.ReportIndexRow
 import com.fankes.apperrortracker.data.report.ReportIndexSchema
-import com.fankes.apperrortracker.utils.factory.toEntity
 import com.fankes.apperrortracker.utils.factory.toJson
 import com.fankes.apperrortracker.utils.tool.FrameworkTool
 import com.highcapable.betterandroid.system.extension.component.registerReceiver
@@ -632,9 +632,8 @@ object AppErrorRecordData {
     private fun listReportFiles(directory: File) = checkNotNull(directory.list()) { "Cannot list reports in $directory" }.asSequence()
         .filter(reportFileNamePattern::matches).map { File(directory, it) }.filter(File::isFile)
 
-    private fun readReportFile(file: File): AppErrorReportBean = checkNotNull(file.readText().toEntity<AppErrorReportBean>()) {
-        "Empty error report: $file"
-    }.also { check(it.jsonFileName == file.name) { "Error report ID does not match its filename: $file" } }
+    private fun readReportFile(file: File) = AppErrorReportBean.fromJson(file.readText())
+        .also { check(it.jsonFileName == file.name) { "Error report ID does not match its filename: $file" } }
 
     private fun migrateOldDataDirectory(): Boolean? {
         if (refreshRecordingPaused()) return null
@@ -767,25 +766,29 @@ object AppErrorRecordData {
     }
 
     private fun add(bean: AppErrorReportBean): AddResult {
-        if (bean.crashLogTimestamp >= 0)
-            dao.findLogReportFileName(bean.processUid, bean.pid, bean.crashLogTimestamp, bean.crashLogThreadId)
+        if (bean.type == AppErrorType.JVM && bean.jvmError.crashLogTimestamp >= 0)
+            dao.findLogReportFileName(bean.processUid, bean.pid, bean.jvmError.crashLogTimestamp, bean.jvmError.crashLogThreadId)
                 ?.let { return AddResult(readReportFile(File(errorReportsDataFolder, it)), isNew = false) }
-        val previous = if (bean.processUid >= 0 && !bean.isNativeCrash) findMatchingReport(bean) else null
+        val previous = if (bean.processUid >= 0 && bean.type == AppErrorType.JVM) findMatchingReport(bean) else null
         if (previous != null) {
-            val merged = if (bean.isSystemReported) bean.copy(
-                stackTrace = previous.stackTrace,
+            val merged = if (bean.jvmError.isSystemReported) bean.copy(
+                jvmError = bean.jvmError.copy(
+                    stackTrace = previous.jvmError.stackTrace,
+                    crashLogTimestamp = previous.jvmError.crashLogTimestamp,
+                    crashLogThreadId = previous.jvmError.crashLogThreadId,
+                    processStartId = bean.jvmError.processStartId.ifBlank { previous.jvmError.processStartId }
+                ),
                 timestamp = previous.timestamp,
-                crashLogTimestamp = previous.crashLogTimestamp,
-                crashLogThreadId = previous.crashLogThreadId,
-                processStartId = bean.processStartId.ifBlank { previous.processStartId },
                 processName = bean.processName.ifBlank { previous.processName },
                 isForeground = bean.isForeground ?: previous.isForeground,
                 errorActivity = bean.errorActivity.ifBlank { previous.errorActivity }
             ) else previous.copy(
-                stackTrace = bean.stackTrace,
-                crashLogTimestamp = bean.crashLogTimestamp,
-                crashLogThreadId = bean.crashLogThreadId,
-                processStartId = previous.processStartId.ifBlank { bean.processStartId },
+                jvmError = previous.jvmError.copy(
+                    stackTrace = bean.jvmError.stackTrace,
+                    crashLogTimestamp = bean.jvmError.crashLogTimestamp,
+                    crashLogThreadId = bean.jvmError.crashLogThreadId,
+                    processStartId = previous.jvmError.processStartId.ifBlank { bean.jvmError.processStartId }
+                ),
                 processName = previous.processName.ifBlank { bean.processName },
                 isForeground = previous.isForeground ?: bean.isForeground,
                 errorActivity = previous.errorActivity.ifBlank { bean.errorActivity }
@@ -809,7 +812,7 @@ object AppErrorRecordData {
         var offset = 0
         while (true) {
             val candidates = dao.mergeCandidates(
-                bean.processUid, bean.pid, bean.userId, bean.packageName, bean.isSystemReported, bean.processStartId,
+                bean.processUid, bean.pid, bean.userId, bean.packageName, bean.jvmError.isSystemReported, bean.jvmError.processStartId,
                 bean.timestamp - 5000, bean.timestamp + 5000, INDEX_BATCH_SIZE, offset
             )
             for (name in candidates) {
@@ -826,8 +829,8 @@ object AppErrorRecordData {
     }
 
     private fun sameStack(first: AppErrorReportBean, second: AppErrorReportBean): Boolean {
-        val system = (if (first.isSystemReported) first.stackTrace else second.stackTrace).trimEnd()
-        val log = (if (first.isSystemReported) second.stackTrace else first.stackTrace).trimEnd()
+        val system = (if (first.jvmError.isSystemReported) first.jvmError.stackTrace else second.jvmError.stackTrace).trimEnd()
+        val log = (if (first.jvmError.isSystemReported) second.jvmError.stackTrace else first.jvmError.stackTrace).trimEnd()
         if (system == log) return true
         // CrashInfo 会截去长堆栈的中段，保留它实际报告的前后内容进行关联
         val truncation = "\\n\\[TRUNCATED (\\d+) CHARS]\\n".toRegex().find(system) ?: return false
@@ -866,9 +869,10 @@ object AppErrorRecordData {
         isAppMetadataDirty = false
     }
 
-    private fun ReportFiltersBean.Type.filterMask() = when (this) {
-        ReportFiltersBean.Type.JVM -> 1
-        ReportFiltersBean.Type.NATIVE -> 2
+    private fun AppErrorType.filterMask() = when (this) {
+        AppErrorType.JVM -> 1
+        AppErrorType.NATIVE -> 2
+        AppErrorType.ANR -> 4
     }
 
     private fun ReportFiltersBean.State.filterMask() = when (this) {

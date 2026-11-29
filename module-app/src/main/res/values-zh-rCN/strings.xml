@@ -11,12 +11,15 @@
     <string name="mute_until_tomorrow">忽略 (直到明天 %1$s)</string>
     <string name="notify_mute_timed">忽略 3 分钟</string>
     <string name="notify_reopen">重新打开</string>
+    <string name="notify_close_now">立即关闭</string>
     <string name="notify_mute_until_unlock">忽略至解锁</string>
     <string name="notify_mute_until_restart">忽略至重启</string>
     <string name="close_app">关闭应用</string>
     <string name="aerr_title">%1$s 已停止运行</string>
     <string name="aerr_repeated_title">%1$s 屡次停止运行</string>
     <string name="system_dialog_creation_failed">系统对话框创建失败</string>
+    <string name="anr_notify_title">“%1$s” 没有响应</string>
+    <string name="anr_timeout_closed">“%1$s” 超时没有响应已被关闭</string>
     <string name="aerr_notify_title">“%1$s” 已停止运行</string>
     <string name="aerr_notify_repeated_title">“%1$s” 屡次停止运行</string>
     <string name="crash_flood_muted_title">已忽略 “%1$s” 的异常提醒</string>
@@ -142,18 +145,20 @@
     <string name="show_errors_notify">通知提醒</string>
     <string name="app_errors_tip">应用发生了未处理的异常而崩溃，点击查看详情或反馈给应用开发者。</string>
     <string name="app_errors_storage_paused_tip">应用发生了未处理的异常而崩溃，由于存储空间不足，已暂停记录。</string>
+    <string name="anr_tip">应用没有响应，点击查看详情或反馈给应用开发者。</string>
+    <string name="anr_storage_paused_tip">应用没有响应，由于存储空间不足，已暂停记录。</string>
     <string name="batch_operations">批量操作</string>
     <plurals name="are_you_sure_apply_site_apps">
         <item quantity="other">你确定要一次性应用设置给 %1$d 个应用吗？</item>
     </plurals>
     <string name="crash_dialog_always_show_reopen">始终显示 “重新打开应用” 选项</string>
     <string name="crash_dialog_always_show_reopen_tip">启用后，在使用对话框或通知显示应用异常时，非首次异常时也将显示 “重新打开应用” 选项，若当前异常非主进程或应用无法打开则依然不会显示此选项。</string>
-    <string name="crash_dialog_prevent_accidental_taps">防止误触崩溃对话框</string>
-    <string name="crash_dialog_prevent_accidental_taps_tip">启用后，崩溃对话框弹出 0.5 秒内将不会响应点击事件。</string>
+    <string name="crash_dialog_prevent_accidental_taps">防止误触错误对话框</string>
+    <string name="crash_dialog_prevent_accidental_taps_tip">启用后，错误对话框弹出 0.5 秒内将不会响应点击事件。</string>
     <string name="developer_notice_tip">此模块专为 Android 开发者而打造。\n\n在无法连接电脑、不能进行 ADB 调试的时候，可通过此模块快速捕获任意已安装应用的任意异常，以便快速定位问题。\n\n应用发生崩溃的错误日志对开发者来说是无价的财富，若你不是开发者，你依然可以安装此模块，以便为开发者提供更多异常信息，快速解决问题。</string>
     <string name="developer_notice">使用说明</string>
     <string name="fast_restart_problem">部分定制系统使用快速重启后可能会发生错误，仍然要继续吗？</string>
-    <string name="enable_md3_crash_dialog">启用 Material 3 风格崩溃对话框</string>
+    <string name="enable_md3_crash_dialog">启用 Material 3 风格错误对话框</string>
     <string name="enable_md3_crash_dialog_tip">此功能在 Android 目标版本为 12 及以上时默认启用，动态主题色功能仅会在 Android 12 及以上版本生效。</string>
     <string name="use_markdown_report">使用 Markdown 处理报告</string>
     <string name="use_markdown_report_tip">启用后，导出、分享错误报告时，将自动处理异常信息和堆栈为 Markdown 风格文本，方便展示在即时聊天对话或技术文档中。</string>
@@ -271,8 +276,7 @@
     <string name="history_filter_foreground">前台</string>
     <string name="history_filter_background">后台</string>
     <string name="history_filter_version_unknown">版本未知</string>
-    <string name="history_filter_jvm">JVM</string>
-    <string name="history_filter_native">Native</string>
+    <string name="anr_type">应用没有响应 (ANR)</string>
     <string name="history_filter_active">已筛选</string>
     <string name="history_reset_filters">重置</string>
     <string name="history_apply_filters">应用</string>
@@ -281,7 +285,7 @@
     <string name="history_start_date_title">开始日期</string>
     <string name="history_end_date_title">结束日期</string>
     <string name="history_date_order_error">结束日期不能早于开始日期</string>
-    <string name="history_keyword_scope_hint">快速过滤异常的信息、类名或抛出位置，不包含完整的错误报告。</string>
+    <string name="history_keyword_scope_hint">快速过滤异常的信息、类名、抛出位置或没有响应的原因，不包含完整的错误报告。</string>
     <string name="history_start_date_required">请选择开始日期</string>
     <string name="history_end_date_required">请选择结束日期</string>
     <string name="sort">排序方式</string>
@@ -292,4 +296,8 @@
     <string name="sort_last_update">最后更新</string>
     <string name="sort_ascending">正序</string>
     <string name="sort_descending">倒序</string>
+    <string name="anr_title">%1$s 没有响应</string>
+    <string name="anr_wait">等待</string>
+    <string name="anr_dialog_failed_wait">异常跟踪无法显示没有响应对话框，正在等待应用并重试。请反馈此模块异常。</string>
+    <string name="anr_dialog_failed_close">等待三轮后，异常跟踪仍无法显示没有响应对话框，将结束应用。请反馈此模块异常。</string>
 </resources>

@@ -52,6 +52,7 @@ import com.fankes.apperrortracker.bean.ReportStorageResult
 import com.fankes.apperrortracker.bean.ReportTimeRangeBean
 import com.fankes.apperrortracker.bean.enum.AppFiltersType
 import com.fankes.apperrortracker.data.ConfigData
+import com.fankes.apperrortracker.data.enum.AppErrorType
 import com.fankes.apperrortracker.data.enum.ReportShareField
 import com.fankes.apperrortracker.databinding.ActivityErrorReportDetailBinding
 import com.fankes.apperrortracker.databinding.ActivityErrorReportHistoryBinding
@@ -460,7 +461,7 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
             reportAdapter = bindAdapter<RecordItem>(RecyclerCosmetic.from(layout, decoration).preserveItemOffsets()) {
                 onBindData { displayedItems }
                 onBindItemView<AdapterErrorReportListBinding> { header, item, position ->
-                    bindRecordHeader(header, item, if (item.isIssue) item.issueSummary() else item.errors.exceptionMessage)
+                    bindRecordHeader(header, item, if (item.isIssue) item.issueSummary() else item.errors.summaryMessage())
                     if (header.root.isAttachedToWindow && header.itemCheck.isVisible != selection.isActive) {
                         // 卡片和内部内容一起过渡，保持右侧图标与文字对齐
                         TransitionManager.beginDelayedTransition(header.root, TransitionSet().apply {
@@ -538,8 +539,23 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
         iconLoader.release()
     }
 
-    private fun AppErrorReportBean.SummaryBean.errorTypeLabel() = if (isNativeCrash) "Native crash" else exceptionClassName.simpleThwName()
-    private fun AppErrorReportBean.SummaryBean.errorTypeIcon() = if (isNativeCrash) R.drawable.ic_cpp else R.drawable.ic_java
+    private fun AppErrorReportBean.SummaryBean.summaryMessage() = when (type) {
+        AppErrorType.JVM -> jvmExceptionMessage
+        AppErrorType.NATIVE -> nativeExceptionMessage
+        AppErrorType.ANR -> anrReason
+    }
+
+    private fun AppErrorReportBean.SummaryBean.errorTypeLabel() = when (type) {
+        AppErrorType.ANR -> type.explicitName
+        AppErrorType.NATIVE -> "Native crash"
+        AppErrorType.JVM -> jvmExceptionClassName.simpleThwName()
+    }
+
+    private fun AppErrorReportBean.SummaryBean.errorTypeIcon() = when (type) {
+        AppErrorType.ANR -> R.drawable.ic_anr
+        AppErrorType.NATIVE -> R.drawable.ic_cpp
+        AppErrorType.JVM -> R.drawable.ic_java
+    }
 
     private fun bindRecordHeader(header: AdapterErrorReportListBinding, item: RecordItem, message: String, showErrorType: Boolean = true) {
         val bean = item.errors
@@ -701,7 +717,7 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
                 onBindData { reports }
                 onBindItemView<AdapterErrorReportListBinding> { header, report, _ ->
                     val record = RecordItem(report, report.versionBrand, report.crossTime(this@ErrorReportListActivity))
-                    bindRecordHeader(header, record, report.exceptionMessage, showErrorType = false)
+                    bindRecordHeader(header, record, report.summaryMessage(), showErrorType = false)
                     page.root.onSourceChanged(header.root)
                 }
                 onItemViewClick { view, report, _ -> openReport(report.fileName, view) }
@@ -745,7 +761,7 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
         val detailBinding = ActivityErrorReportDetailBinding.inflate(layoutInflater, container, false)
         val controller = ErrorReportController(this, detailBinding, reportLogExport, onFilterApp) { container.close() }
         reportController = controller
-        container.prepare(detailBinding.root, onClosed = ::onReportClosed)
+        container.prepare(detailBinding.root, onOpened = controller::onOpened, onClosed = ::onReportClosed)
         controller.onResume()
         FrameworkTool.fetchAppErrorReportsDetail(this, listOf(fileName)) { reports ->
             if (isDestroyed || reportController !== controller) return@fetchAppErrorReportsDetail
@@ -1352,11 +1368,7 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
         ))
         if (conditions.keyword.isNotBlank()) items.add(FilterSummary.Item("keyword", getString(R.string.filter_summary_keyword, conditions.keyword)))
         conditions.types.forEach { type ->
-            val label = getString(when (type) {
-                ReportFiltersBean.Type.JVM -> R.string.history_filter_jvm
-                ReportFiltersBean.Type.NATIVE -> R.string.history_filter_native
-            })
-            items.add(FilterSummary.Item("type:$type", getString(R.string.filter_summary_type, label)))
+            items.add(FilterSummary.Item("type:$type", getString(R.string.filter_summary_type, type.explicitName)))
         }
         conditions.states.forEach { state ->
             val label = getString(when (state) {
@@ -1384,7 +1396,7 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
 
     private fun RecordItem.issueSummary(): String {
         val versionText = if (firstVersion != lastVersion) "$firstVersion ~ $lastVersion" else firstVersion
-        return listOf(errors.throwLocation, versionText).filter { it.isNotBlank() }.joinToString(" · ")
+        return listOf(if (errors.type == AppErrorType.ANR) errors.anrReason else errors.throwLocation, versionText).filter { it.isNotBlank() }.joinToString(" · ")
     }
 
     private fun showDeleteReportsDialog(fileNames: List<String>) = showDialog {

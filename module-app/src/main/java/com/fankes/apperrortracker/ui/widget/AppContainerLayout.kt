@@ -88,6 +88,7 @@ class AppContainerLayout(context: Context, attrs: AttributeSet? = null) : FrameL
     private var elapsed = 0f
     private var opening = false
     private var reversing = false
+    private var onOpened: (() -> Unit)? = null
     private var onClosed: (() -> Unit)? = null
     private var contentInsets = Insets.NONE
 
@@ -103,9 +104,10 @@ class AppContainerLayout(context: Context, attrs: AttributeSet? = null) : FrameL
         else setInsetsPadding(this@AppContainerLayout.contentInsets)
     }
 
-    /** 添加待展开的前景视图，展开前继续显示原内容 */
-    fun prepare(view: View, onClosed: () -> Unit) {
+    /** 添加待展开的前景视图，展开完成后通知调用方，展开前继续显示原内容 */
+    fun prepare(view: View, onOpened: (() -> Unit)? = null, onClosed: () -> Unit) {
         foregroundContent = view
+        this.onOpened = onOpened
         this.onClosed = onClosed
         view.isInvisible = true
         view.applyContentInsets()
@@ -146,6 +148,7 @@ class AppContainerLayout(context: Context, attrs: AttributeSet? = null) : FrameL
 
     /** 取消动画并恢复来源视图，不执行关闭回调 */
     fun release() {
+        onOpened = null
         onClosed = null
         animator?.removeAllListeners()
         animator?.cancel()
@@ -194,7 +197,12 @@ class AppContainerLayout(context: Context, attrs: AttributeSet? = null) : FrameL
         anchor?.let { it.view.alpha = it.alpha }
         backgroundContent.isInvisible = showForeground
         foregroundContent?.isVisible = showForeground
-        if (!showForeground) {
+        if (showForeground) {
+            val callback = onOpened
+            onOpened = null
+            callback?.invoke()
+        } else {
+            onOpened = null
             foregroundContent?.let(::removeView)
             foregroundContent = null
             anchor = null

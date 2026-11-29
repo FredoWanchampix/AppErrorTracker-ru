@@ -21,6 +21,7 @@
  */
 package com.fankes.apperrortracker.bean
 
+import com.fankes.apperrortracker.data.enum.AppErrorType
 import java.io.Serializable
 
 /**
@@ -31,7 +32,7 @@ data class ReportFiltersBean(
     val app: AppInfoBean? = null,
     val versions: Set<Version> = emptySet(),
     val keyword: String = "",
-    val types: Set<Type> = emptySet(),
+    val types: Set<AppErrorType> = emptySet(),
     val states: Set<State> = emptySet(),
     val userIds: Set<Int> = emptySet()
 ) : Serializable {
@@ -47,11 +48,6 @@ data class ReportFiltersBean(
         /** 已知版本的展示文字，未知版本由界面提供本地化名称 */
         val label get() = if (isUnknown) "" else "$name ($code)"
     }
-
-    /**
-     * 可筛选的异常类型
-     */
-    enum class Type { JVM, NATIVE }
 
     /**
      * 可筛选的崩溃时进程前后台状态

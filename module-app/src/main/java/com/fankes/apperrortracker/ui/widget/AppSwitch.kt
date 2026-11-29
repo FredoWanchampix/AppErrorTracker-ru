@@ -34,6 +34,7 @@ import androidx.core.widget.TextViewCompat
 import com.fankes.apperrortracker.R
 import com.highcapable.betterandroid.ui.extension.component.base.DisplayDensity
 import com.highcapable.betterandroid.ui.extension.component.base.getColorCompat
+import kotlinx.coroutines.android.awaitFrame
 import top.defaults.drawabletoolbox.DrawableBuilder
 
 class AppSwitch(context: Context, attrs: AttributeSet?) : SwitchCompat(context, attrs), DisplayDensity {
@@ -80,6 +81,13 @@ class AppSwitch(context: Context, attrs: AttributeSet?) : SwitchCompat(context, 
         // Material3 主题的开关样式自带 48dp 最小高度，会把一行撑高，这里去掉让高度跟随内容
         minHeight = 0
         minimumHeight = 0
+    }
+
+    /** 等待当前滑块到达选中位置，取消调用协程时停止等待 */
+    suspend fun awaitThumbSettled() {
+        // checked 回调先于 SwitchCompat 启动动画，至少等待一帧后再检查位置
+        awaitFrame()
+        while (isAttachedToWindow && thumbPosition != if (isChecked) 1f else 0f) awaitFrame()
     }
 
     /** 在深色面板上使用夜间轨道配色，否则跟随应用主题 */
