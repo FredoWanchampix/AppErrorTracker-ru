@@ -22,6 +22,7 @@
 package com.fankes.apperrortracker.utils.tool
 
 import android.content.Context
+import android.content.res.Resources
 import com.fankes.apperrortracker.R
 import com.fankes.apperrortracker.bean.AppErrorReportBean
 import com.fankes.apperrortracker.bean.AppFiltersBean
@@ -63,7 +64,6 @@ import java.util.zip.GZIPOutputStream
 import kotlin.concurrent.thread
 import kotlin.coroutines.resume
 import kotlin.time.Duration.Companion.milliseconds
-import android.R as Android_R
 
 /**
  * 系统框架控制工具
@@ -353,7 +353,7 @@ object FrameworkTool {
     private val appIconCallbacks = mutableMapOf<String, (ByteArray?) -> Unit>()
     private val historyCallbacks = mutableMapOf<String, (ArrayList<Any>) -> Unit>()
     private val requestLocks = mutableMapOf<String, Mutex>()
-    private var appUserNames = emptyMap<Int, String?>()
+    private var appUsers = emptyList<AppUserBean>()
 
     private val reportsVersion = MutableStateFlow(0L)
     private val mutedAppsVersion = MutableStateFlow(0L)
@@ -557,7 +557,7 @@ object FrameworkTool {
      */
     fun fetchAppUsers(context: Context, result: (ArrayList<AppUserBean>?) -> Unit) =
         request(context, CALL_APP_USERS_RESULT.key, { users ->
-            if (users != null) appUserNames = users.associate { it.id to it.name }
+            if (users != null) appUsers = users.toList()
             result(users)
         }) { receive ->
             context.systemDataChannel().with {
@@ -566,9 +566,18 @@ object FrameworkTool {
             }
         }
 
-    /** 获取最近一次系统查询中的用户名称，名称缺失或用户已删除时显示本地化的未知名称 */
-    fun appUserName(context: Context, userId: Int) =
-        appUserNames[userId]?.takeIf { it.isNotBlank() } ?: context.getString(Android_R.string.unknownName)
+    /**
+     * 获取用户显示名称，仅系统列表内重名时追加用户 ID，名称缺失或用户已删除时显示本地化的用户编号
+     * @param context 实例
+     * @param userId 用户 ID
+     * @param users 完整系统用户列表，默认使用最近一次系统查询结果
+     * @param resources 模块资源，默认使用当前实例的资源
+     */
+    fun appUserName(context: Context, userId: Int, users: List<AppUserBean> = appUsers, resources: Resources = context.resources): String {
+        val name = users.firstOrNull { it.id == userId }?.name?.takeIf { it.isNotBlank() }
+            ?: return resources.getString(R.string.user_id, userId.toString())
+        return if (users.any { it.id != userId && it.name == name }) "$name · $userId" else name
+    }
 
     /**
      * 从系统框架查询当前应用信息，按批发送且不包含图标

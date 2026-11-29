@@ -91,7 +91,6 @@ import com.highcapable.yukihookapi.hook.log.YLog
 import java.io.ByteArrayOutputStream
 import java.util.Collections
 import java.util.WeakHashMap
-import android.R as Android_R
 
 object FrameworkHooker : YukiBaseHooker() {
 
@@ -976,8 +975,7 @@ object FrameworkHooker : YukiBaseHooker() {
 
     private fun Context.appNameWithUser(appName: String, userId: Int): String {
         if (userId == 0) return appName
-        val userName = queryAppUsers().firstOrNull { it.id == userId }?.name?.takeIf { it.isNotBlank() }
-            ?: getString(Android_R.string.unknownName)
+        val userName = FrameworkTool.appUserName(this, userId, queryAppUsers(), module.resources)
         return "$appName ($userName)"
     }
 
