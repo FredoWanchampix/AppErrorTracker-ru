@@ -206,6 +206,8 @@ class BottomSheetBuilder<VB : ViewBinding>(val context: Context, bindingClass: C
         sheet.setContentView(baseBinding.root)
         // 键盘由滚动内容底部留白避让，不按键盘高度整体抬升面板
         baseBinding.contentScroll.handleOnWindowInsetsChanged(animated = true, requestApplyOnLayout = true) { scroll, insets ->
+            // Material 的左右 margin 已避让系统栏，标题与内容只补剩余安全间距
+            baseBinding.root.setInsetsPadding(insets.safeDrawing - insets.systemBars, vertical = false)
             scroll.setInsetsPadding(insets.safeDrawing, left = false, top = false, right = false)
             if (scroll.isLaidOut) updatePeekHeight()
         }
