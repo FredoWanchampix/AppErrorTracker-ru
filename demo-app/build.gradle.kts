@@ -21,7 +21,7 @@ android {
     }
     defaultConfig {
         applicationId = gropify.project.demo.app.packageName
-        minSdk = gropify.project.android.minSdk
+        minSdk = gropify.project.android.legacy.minSdk
         targetSdk = gropify.project.android.targetSdk
         versionName = gropify.project.demo.app.versionName +
             gropify.github.ci.commit.id.let { if (it.isNotBlank()) "-$it" else "" }
