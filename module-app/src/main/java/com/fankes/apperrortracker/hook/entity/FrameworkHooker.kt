@@ -1896,7 +1896,7 @@ object FrameworkHooker : YukiBaseHooker() {
                 }
             }
         }
-        AppErrorsClass.resolve().optional().firstMethodOrNull {
+        AppErrorsClass.resolve().optional(silent = true).firstMethodOrNull {
             name = "handleDismissAnrDialogs"
             superclass()
         }?.hook {
