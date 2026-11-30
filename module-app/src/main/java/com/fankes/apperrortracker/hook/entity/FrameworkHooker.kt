@@ -1548,11 +1548,16 @@ object FrameworkHooker : YukiBaseHooker() {
             name = "thread"
             superclass()
         }?.get() ?: return
-        val ping = thread.asResolver().optional(silent = true).firstMethodOrNull {
+        val probe = thread.asResolver().optional(silent = true).firstMethodOrNull {
             name = "schedulePing"
+            parameters(RemoteCallbackClass)
+            superclass()
+        } ?: thread.asResolver().optional(silent = true).firstMethodOrNull {
+            name = "requestDirectActions"
+            parameterCount = 4
             superclass()
         } ?: return
-        // schedulePing 在应用主线程回复，Binder 线程仍活着不能说明应用已恢复
+        // 旧系统没有 schedulePing，空 Activity token 的 direct actions 请求同样在主线程回调，不执行应用操作
         val reference = WeakReference(incident)
         incident.pingPending = true
         val listenerClass = RemoteCallback_OnResultListenerClass
@@ -1561,7 +1566,8 @@ object FrameworkHooker : YukiBaseHooker() {
                 "onResult" -> {
                     runCatching {
                         val current = reference.get()
-                        if (current != null && anrIncidents[current.process] === current) {
+                        if (!isReleased && current != null && current.active &&
+                            anrIncidents[current.process] === current && isSameAnrProcess(current)) {
                             val native = current.nativeDialog
                             val request = anrUiRequests[current.process]
                             val service = native?.asResolver()?.optional()?.firstFieldOrNull {
@@ -1592,7 +1598,7 @@ object FrameworkHooker : YukiBaseHooker() {
         val callback = checkNotNull(RemoteCallbackClass.resolve().optional().firstConstructorOrNull {
             parameters(listenerClass, Handler::class)
         }) { "Cannot find ANR recovery callback constructor" }.create(listener, anrMainHandler)
-        ping.invoke(callback)
+        if (probe.self.parameterTypes.size == 1) probe.invoke(callback) else probe.invoke(null, null, null, callback)
     }
 
     private fun sendAnrAction(native: Dialog, action: Int) = runCatching {
