@@ -118,14 +118,12 @@ class MainActivity : BaseActivity<ActivityMainBinding>() {
         initListeners()
         launch {
             repeatOnLifecycle(Lifecycle.State.RESUMED) {
-                FrameworkTool.mutedErrorAppsVersion.collect {
-                    if (isModuleValied) refreshMutedAppsCount()
-                }
+                FrameworkTool.mutedErrorAppsVersion.collect { refreshMutedAppsCount() }
             }
         }
         launch {
             repeatOnLifecycle(Lifecycle.State.RESUMED) {
-                FrameworkTool.appErrorReportsVersion.collect { if (isModuleValied) refreshHistoryCount() }
+                FrameworkTool.appErrorReportsVersion.collect { refreshHistoryCount() }
             }
         }
         if (YukiHook.Status.runtime == YukiHookRuntime.LIBXPOSED) {
@@ -398,30 +396,20 @@ class MainActivity : BaseActivity<ActivityMainBinding>() {
         FrameworkTool.checkingActivated(context = this) { isValied ->
             isModuleValied = isValied
             refreshModuleStatus()
-            refreshEntryCounts()
+            refreshHistoryCount()
         }
-    }
-
-    /** 刷新主页入口卡片上的数量，模块未完全激活时无法获取，显示未激活 */
-    private fun refreshEntryCounts() {
-        if (isModuleValied.not()) {
-            historyStatus = null
-            homeBinding.errorsRecordCountText.text = getString(R.string.module_not_activated)
-            homeBinding.mutedErrorAppsCountText.text = getString(R.string.module_not_activated)
-            return
-        }
-        refreshHistoryCount()
     }
 
     private fun refreshHistoryCount() {
         val requestId = ++historyCountRequestId
         FrameworkTool.fetchAppErrorCount(context = this) { result ->
-            if (isDestroyed || !isModuleValied || requestId != historyCountRequestId) return@fetchAppErrorCount
+            if (isDestroyed || requestId != historyCountRequestId) return@fetchAppErrorCount
             historyStatus = result.status
             val count = result.value
             homeBinding.errorsRecordCountText.text = when {
                 count != null -> resources.getQuantityString(R.plurals.main_entry_record_count, count, count)
                 result.status == ReportStorageResult.Status.BUSY -> getString(R.string.history_optimizing)
+                result.status == ReportStorageResult.Status.TIMEOUT && !isModuleValied -> getString(R.string.module_not_activated)
                 else -> getString(result.status.storageStatusMessageRes())
             }
             if (result.status == ReportStorageResult.Status.BUSY)
@@ -433,11 +421,12 @@ class MainActivity : BaseActivity<ActivityMainBinding>() {
     private fun refreshMutedAppsCount() {
         if (historyStatus == ReportStorageResult.Status.BUSY) return
         FrameworkTool.fetchMutedErrorAppsCount(context = this) { result ->
-            if (isDestroyed || !isModuleValied || historyStatus == ReportStorageResult.Status.BUSY) return@fetchMutedErrorAppsCount
+            if (isDestroyed || historyStatus == ReportStorageResult.Status.BUSY) return@fetchMutedErrorAppsCount
             val count = result.value
             homeBinding.mutedErrorAppsCountText.text = when {
                 count != null -> resources.getQuantityString(R.plurals.main_entry_muted_count, count, count)
                 result.status == ReportStorageResult.Status.BUSY -> getString(R.string.history_optimizing)
+                result.status == ReportStorageResult.Status.TIMEOUT && !isModuleValied -> getString(R.string.module_not_activated)
                 else -> getString(result.status.storageStatusMessageRes())
             }
         }
