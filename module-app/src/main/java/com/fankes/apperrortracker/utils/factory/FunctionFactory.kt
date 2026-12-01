@@ -28,6 +28,7 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.ComponentName
 import android.content.Context
+import android.content.ContextWrapper
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
@@ -308,6 +309,7 @@ fun Context.snake(msg: String, actionText: String = "", callback: () -> Unit = {
  * @param notificationTag 通知标签 - 默认空
  * @param timeoutAfter 通知自动关闭的等待时间，单位毫秒
  * @param onlyAlertOnce 更新已有通知时不再次提醒
+ * @param notificationResources 通知构建所用资源，默认使用当前上下文的资源
  */
 @Suppress("MissingPermission")
 fun Context.pushNotify(
@@ -324,9 +326,15 @@ fun Context.pushNotify(
     actions: List<NotificationCompat.Action> = emptyList(),
     notificationTag: String = "",
     timeoutAfter: Long? = null,
-    onlyAlertOnce: Boolean = false
+    onlyAlertOnce: Boolean = false,
+    notificationResources: Resources = resources
 ) {
-    createNotification(
+    // Android 8.0 及更早版本的 AndroidX 大图标缩放需要模块资源，保留宿主的通知身份与用户
+    val notificationContext = object : ContextWrapper(this) {
+        override fun getResources() = notificationResources
+        override fun getAssets() = notificationResources.assets
+    }
+    notificationContext.createNotification(
         channel = NotificationChannel(channelId, importance = NotificationImportance.HIGH) {
             name = channelName
         }

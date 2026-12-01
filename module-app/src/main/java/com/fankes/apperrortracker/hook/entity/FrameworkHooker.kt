@@ -663,6 +663,7 @@ object FrameworkHooker : YukiBaseHooker() {
             )
             context.pushNotify(
                 channelId = APP_ERROR_TRACKER_CHANNEL_ID,
+                notificationResources = module.resources,
                 channelName = module.resources.getString(R.string.app_name),
                 title = module.resources.getString(R.string.app_self_crash_title),
                 content = module.resources.getString(R.string.app_self_crash_content),
@@ -1436,6 +1437,7 @@ object FrameworkHooker : YukiBaseHooker() {
         )
         context.pushNotify(
             channelId = APP_ERROR_TRACKER_CHANNEL_ID,
+            notificationResources = module.resources,
             channelName = module.resources.getString(R.string.app_name),
             title = module.resources.getString(R.string.anr_notify_title, context.appNameWithUser(
                 context.appNameOf(report.packageName).ifBlank { report.packageName }, report.userId
@@ -1847,6 +1849,7 @@ object FrameworkHooker : YukiBaseHooker() {
             context.notificationManager.cancel("${app.userId}:${app.packageName}", 0)
             context.pushNotify(
                 channelId = APP_ERROR_TRACKER_CHANNEL_ID,
+                notificationResources = module.resources,
                 channelName = module.resources.getString(R.string.app_name),
                 title = module.resources.getString(R.string.crash_flood_muted_title, titleName),
                 content = content,
@@ -2350,6 +2353,7 @@ object FrameworkHooker : YukiBaseHooker() {
             }
             context.pushNotify(
                 channelId = APP_ERROR_TRACKER_CHANNEL_ID,
+                notificationResources = module.resources,
                 channelName = module.resources.getString(R.string.app_name),
                 title = errorNotifyTitle,
                 content = module.resources.getString(
