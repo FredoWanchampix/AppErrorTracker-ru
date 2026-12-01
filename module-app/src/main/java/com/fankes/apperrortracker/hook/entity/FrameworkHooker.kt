@@ -35,7 +35,10 @@ import android.content.IntentFilter
 import android.content.pm.ActivityInfo
 import android.content.pm.ApplicationInfo
 import android.graphics.Bitmap
+import android.os.Binder
 import android.os.Handler
+import android.os.IBinder
+import android.os.IInterface
 import android.os.Looper
 import android.os.Message
 import android.os.Process
@@ -488,6 +491,17 @@ object FrameworkHooker : YukiBaseHooker() {
 
         /** 是否已发出主线程恢复探测 */
         var pingPending = false
+
+        /** 旧系统主线程探测的当前请求 */
+        var recoveryToken: AnrRecoveryToken? = null
+    }
+
+    private class AnrRecoveryToken(incident: AnrIncident, request: AnrUiRequest?, val thread: IBinder) : Binder() {
+        val pid = incident.report.pid
+        val uid = incident.report.processUid
+        val native = WeakReference(incident.nativeDialog)
+        val incident = WeakReference(incident)
+        val request = WeakReference(request)
     }
 
     /**
@@ -576,6 +590,7 @@ object FrameworkHooker : YukiBaseHooker() {
     private val anrUiRequests = IdentityHashMap<Any, AnrUiRequest>()
     private val anrNotifications = mutableMapOf<Pair<String, Int>, AnrIncident>()
     private var nextAnrNotificationToken = 0L
+    private var legacyAnrRecoveryAvailable = false
 
     private val anrTraceWorker = Executors.newSingleThreadExecutor { task -> Thread(task, "AppErrorTracker-anr-trace") }
 
@@ -763,6 +778,7 @@ object FrameworkHooker : YukiBaseHooker() {
         anrMainHandler.post {
             anrIncidents.values.toList().forEach { incident ->
                 incident.active = false
+                incident.recoveryToken = null
                 cancelAnrNotification(incident)
                 incident.retry?.let(anrMainHandler::removeCallbacks)
                 incident.renderer?.dismiss()
@@ -882,8 +898,8 @@ object FrameworkHooker : YukiBaseHooker() {
             }?.invoke<Int>(userId) ?: service.optional(silent = true).firstFieldOrNull {
                 name = "mUserController"
                 superclass()
-            }?.get()?.asResolver()?.optional()?.firstMethodOrNull {
-                name = "getCurrentUserId"
+            }?.get()?.asResolver()?.optional(silent = true)?.firstMethodOrNull {
+                name { it == "getCurrentUserId" || it == "getCurrentUserIdLocked" }
                 emptyParameters()
                 superclass()
             }?.invoke<Int>() ?: userId
@@ -1540,15 +1556,7 @@ object FrameworkHooker : YukiBaseHooker() {
     private fun probeAnrRecovery(incident: AnrIncident) {
         if (incident.pingPending || !isSameAnrProcess(incident) ||
             !incident.report.anrError.reason.contains("Input dispatching", ignoreCase = true)) return
-        val process = incident.process.asResolver().optional(silent = true)
-        val thread = process.firstMethodOrNull {
-            name = "getThread"
-            emptyParameters()
-            superclass()
-        }?.invoke() ?: process.firstFieldOrNull {
-            name = "thread"
-            superclass()
-        }?.get() ?: return
+        val thread = anrApplicationThread(incident) ?: return
         val probe = thread.asResolver().optional(silent = true).firstMethodOrNull {
             name = "schedulePing"
             parameters(RemoteCallbackClass)
@@ -1557,7 +1565,7 @@ object FrameworkHooker : YukiBaseHooker() {
             name = "requestDirectActions"
             parameterCount = 4
             superclass()
-        } ?: return
+        } ?: return probeLegacyAnrRecovery(incident, thread)
         // 旧系统没有 schedulePing，空 Activity token 的 direct actions 请求同样在主线程回调，不执行应用操作
         val reference = WeakReference(incident)
         incident.pingPending = true
@@ -1602,6 +1610,49 @@ object FrameworkHooker : YukiBaseHooker() {
         if (probe.self.parameterTypes.size == 1) probe.invoke(callback) else probe.invoke(null, null, null, callback)
     }
 
+    private fun anrApplicationThread(incident: AnrIncident): Any? {
+        val process = incident.process.asResolver().optional(silent = true)
+        return process.firstMethodOrNull {
+            name = "getThread"
+            emptyParameters()
+            superclass()
+        }?.invoke() ?: process.firstFieldOrNull {
+            name = "thread"
+            superclass()
+        }?.get()
+    }
+
+    private fun probeLegacyAnrRecovery(incident: AnrIncident, thread: Any) {
+        if (!legacyAnrRecoveryAvailable || incident.nativeDialog == null ||
+            incident.presentedRequest !== anrUiRequests[incident.process]) return
+        val probe = thread.asResolver().optional(silent = true).firstMethodOrNull {
+            name = "scheduleCancelVisibleBehind"
+            parameters(IBinder::class)
+            superclass()
+        } ?: return
+        val binder = (thread as? IInterface)?.asBinder() ?: return
+        val token = AnrRecoveryToken(incident, anrUiRequests[incident.process], binder)
+        incident.recoveryToken = token
+        incident.pingPending = true
+        // 旧系统对不存在的 Activity token 只在主线程回传，不执行 Activity 回调
+        runCatching { probe.invoke(token) }.onFailure {
+            incident.recoveryToken = null
+            incident.pingPending = false
+            YLog.error("Cannot request legacy ANR recovery probe", it)
+        }
+    }
+
+    private fun completeLegacyAnrRecovery(token: AnrRecoveryToken) {
+        val incident = token.incident.get() ?: return
+        if (isReleased || !incident.active || incident.recoveryToken !== token ||
+            anrIncidents[incident.process] !== incident || anrUiRequests[incident.process] !== token.request.get() ||
+            incident.presentedRequest !== token.request.get() || incident.nativeDialog !== token.native.get()) return
+        incident.recoveryToken = null
+        incident.pingPending = false
+        if (!isSameAnrProcess(incident) || (anrApplicationThread(incident) as? IInterface)?.asBinder() != token.thread) return
+        if (waitAnrIncident(incident)) finishAnrIncident(incident.process)
+    }
+
     private fun sendAnrAction(native: Dialog, action: Int) = runCatching {
         val handlerField = checkNotNull(native.asResolver().optional().firstFieldOrNull {
             name = "mHandler"
@@ -1619,6 +1670,7 @@ object FrameworkHooker : YukiBaseHooker() {
         anrTraceFiles.remove(process)
         val incident = anrIncidents.remove(process) ?: return
         incident.active = false
+        incident.recoveryToken = null
         cancelAnrNotification(incident)
         incident.retry?.let(anrMainHandler::removeCallbacks)
         incident.renderer?.dismiss()
@@ -1830,6 +1882,25 @@ object FrameworkHooker : YukiBaseHooker() {
             YLog.error("Cannot install ANR takeover: required entry or dialog method is unavailable")
             return
         }
+        if (AndroidVersion.isLessThan(AndroidVersion.Q)) runCatching {
+            val released = ActivityManagerServiceClass.resolve().optional(silent = true).firstMethodOrNull {
+                name = "backgroundResourcesReleased"
+                parameters(IBinder::class)
+                superclass()
+            } ?: return@runCatching
+            released.hook {
+                before {
+                    val token = firstArg().getOrNull<AnrRecoveryToken>() ?: return@before
+                    result = null
+                    if (Binder.getCallingPid() != token.pid || Binder.getCallingUid() != token.uid) return@before
+                    anrMainHandler.post {
+                        runCatching { completeLegacyAnrRecovery(token) }
+                            .onFailure { YLog.error("Cannot handle legacy ANR recovery", it) }
+                    }
+                }
+            }
+            legacyAnrRecoveryAvailable = true
+        }.onFailure { YLog.error("Cannot install legacy ANR recovery probe", it) }
         ActivityManagerServiceClass.resolve().optional().method {
             name = "addErrorToDropBox"
         }.forEach { method ->
@@ -1952,7 +2023,13 @@ object FrameworkHooker : YukiBaseHooker() {
                             it.retry?.let(anrMainHandler::removeCallbacks)
                         }
                         runCatching {
-                            anrIncidents[process]?.let(::probeAnrRecovery)
+                            anrIncidents[process]?.let { incident ->
+                                if (incident.recoveryToken != null) {
+                                    incident.recoveryToken = null
+                                    incident.pingPending = false
+                                }
+                                probeAnrRecovery(incident)
+                            }
                             prepareAnrUi(request)
                         }.onFailure {
                             YLog.error("Cannot start common ANR UI", it)
