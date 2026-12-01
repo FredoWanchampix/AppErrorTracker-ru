@@ -50,11 +50,12 @@ import android.R as Android_R
 class ErrorDisplayDialog(
     override val hostClassLoader: ClassLoader,
     override val userId: Int,
+    override val systemContext: Context,
     override val callbackHandler: Handler,
     override val title: String,
     override val resources: Resources
 ) : BaseSystemDialog<DiaErrorDisplayBinding>(
-        hostClassLoader, userId, callbackHandler, title, resources,
+        hostClassLoader, userId, systemContext, callbackHandler, title, resources,
         useMaterial3 = ConfigData.isEnableMaterial3StyleAppErrorsDialog
     ) {
 

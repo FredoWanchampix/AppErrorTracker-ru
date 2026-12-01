@@ -70,6 +70,7 @@ import com.google.android.material.R as Material_R
  * 在 system_server UI 线程创建 Material 样式的系统弹窗
  * @param hostClassLoader 宿主类加载器
  * @param userId 弹窗所属用户 ID
+ * @param systemContext 系统上下文，供没有独立系统 UI 上下文的旧系统使用
  * @param callbackHandler 投递失败和操作回调的 Handler
  * @param title 窗口标题
  * @param resources 模块资源
@@ -78,6 +79,7 @@ import com.google.android.material.R as Material_R
 abstract class BaseSystemDialog<VB : ViewBinding>(
     protected open val hostClassLoader: ClassLoader,
     open val userId: Int,
+    protected open val systemContext: Context,
     protected open val callbackHandler: Handler,
     protected open val title: CharSequence,
     protected open val resources: Resources,
@@ -115,10 +117,12 @@ abstract class BaseSystemDialog<VB : ViewBinding>(
             name = "currentActivityThread"
             emptyParameters()
         }.invoke())
-        checkNotNull(thread.asResolver().firstMethod {
+        val context = thread.asResolver().optional(silent = true).firstMethodOrNull {
             name = "getSystemUiContext"
             emptyParameters()
-        }.invoke<Context>())
+        }
+        // 没有独立的系统 UI 上下文则沿用系统弹窗使用的系统上下文
+        if (context != null) checkNotNull(context.invoke<Context>()) else systemContext
     }
 
     /** 检查当前用户和屏幕状态是否允许显示此弹窗 */

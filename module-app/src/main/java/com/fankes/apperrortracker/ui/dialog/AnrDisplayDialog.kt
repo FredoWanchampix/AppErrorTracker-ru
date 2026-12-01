@@ -48,13 +48,14 @@ import android.R as Android_R
  * 在 system_server UI 线程显示无响应弹窗
  */
 class AnrDisplayDialog(
-    hostClassLoader: ClassLoader,
-    userId: Int,
-    callbackHandler: Handler,
-    title: String,
-    resources: Resources
+    override val hostClassLoader: ClassLoader,
+    override val userId: Int,
+    override val systemContext: Context,
+    override val callbackHandler: Handler,
+    override val title: String,
+    override val resources: Resources
 ) : BaseSystemDialog<DiaAnrDisplayBinding>(
-        hostClassLoader, userId, callbackHandler, title, resources,
+        hostClassLoader, userId, systemContext, callbackHandler, title, resources,
         useMaterial3 = ConfigData.isEnableMaterial3StyleAppErrorsDialog
     ) {
 

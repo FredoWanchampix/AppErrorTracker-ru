@@ -1293,6 +1293,7 @@ object FrameworkHooker : YukiBaseHooker() {
         val renderer = AnrDisplayDialog(
             hostClassLoader = requireNotNull(hostClassLoader),
             userId = incident.report.userId,
+            systemContext = systemContext,
             callbackHandler = anrMainHandler,
             title = module.resources.getString(R.string.anr_title, appName),
             resources = module.resources
@@ -2348,6 +2349,7 @@ object FrameworkHooker : YukiBaseHooker() {
             val dialog = ErrorDisplayDialog(
                 hostClassLoader = requireNotNull(hostClassLoader),
                 userId = userId,
+                systemContext = systemContext,
                 callbackHandler = hostMainHandler,
                 title = display.title,
                 resources = resources
