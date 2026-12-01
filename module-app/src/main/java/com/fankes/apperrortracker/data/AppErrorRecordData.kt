@@ -26,6 +26,7 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
 import android.content.IntentFilter
+import android.database.DatabaseErrorHandler
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteDatabaseCorruptException
 import android.os.CancellationSignal
@@ -678,10 +679,18 @@ object AppErrorRecordData {
     }
 
     private fun buildReportIndex(context: Context, allowDestructiveMigration: Boolean = true): ReportIndexDatabase {
-        // system_server 没有应用私有缓存目录，锁文件按数据库名放在报告存储目录
+        // SQLite 用数据库名拼接锁文件路径，保留短名并将数据库打开路径适配到报告目录
         val hostContext = object : ContextWrapper(context) {
             override fun getCacheDir() = reportStorageFolder
             override fun getDatabasePath(name: String) = if (name == reportIndexFile.name) reportIndexFile else super.getDatabasePath(name)
+
+            override fun openOrCreateDatabase(name: String, mode: Int, factory: SQLiteDatabase.CursorFactory?) =
+                openOrCreateDatabase(name, mode, factory, null)
+
+            // Android 8.0 及更早版本通过此入口打开数据库，不经过包装上下文的 getDatabasePath
+            override fun openOrCreateDatabase(
+                name: String, mode: Int, factory: SQLiteDatabase.CursorFactory?, errorHandler: DatabaseErrorHandler?
+            ) = super.openOrCreateDatabase(getDatabasePath(name).path, mode, factory, errorHandler)
         }
         val builder = Room.databaseBuilder<ReportIndexDatabase>(hostContext, reportIndexFile.name)
             .setQueryExecutor(indexWorker)
