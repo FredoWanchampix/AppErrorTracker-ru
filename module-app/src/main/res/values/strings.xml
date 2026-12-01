@@ -110,6 +110,9 @@
     <string name="only_show_errors_in_main_process_tip">After enabling, errors are only shown when they occur in the main process of the app (the first Application instance).</string>
     <string name="auto_mute_crash_floods">Auto-mute frequent errors</string>
     <string name="auto_mute_crash_floods_tip">After enabling, error alerts are muted for 3 minutes when the same app crashes 5 times within 10 seconds. Errors during this time are still saved in the error history.</string>
+    <string name="allow_anr_process_hang">Keep ANR processes waiting</string>
+    <string name="allow_anr_process_hang_tip">After enabling, apps whose ANR alerts you manually mute or configure as silent can keep waiting
+        instead of being closed after the module’s safety waiting rounds. Deadlocks may cause them to wait indefinitely.</string>
     <string name="record_unreported_errors">Record unreported errors</string>
     <string name="record_unreported_errors_tip">After enabling, thread errors in system crash logs are also recorded, even if an app has its own error handler. The records are saved in Error History, while the app remains responsible for presenting the errors. The module does not issue any additional alerts.</string>
     <string name="auto_print_error_stack_to_logcat">Auto-print stack traces</string>
@@ -166,9 +169,10 @@
     <string name="enable_md3_crash_dialog">Enable Material 3 style error dialog</string>
     <string name="enable_md3_crash_dialog_tip">Enabled by default when the target Android version is 12 or above. Dynamic theme colors only take effect on Android 12 or above.</string>
     <string name="use_markdown_report">Markdown reports</string>
-    <string name="use_markdown_report_tip">When enabled, error information and stack traces in exported or shared reports are automatically formatted as Markdown for display in chats or technical documents.</string>
+    <string name="use_markdown_report_tip">After enabling, error information and stack traces in exported or shared reports are automatically
+        formatted as Markdown for display in chats or technical documents.</string>
     <string name="always_use_dark_stack_trace">Always dark stack traces</string>
-    <string name="always_use_dark_stack_trace_tip">When enabled, stack traces always use the dark background and colors of night mode.</string>
+    <string name="always_use_dark_stack_trace_tip">After enabling, stack traces always use the dark background and colors of night mode.</string>
     <string name="project_promotion">Project Promotion</string>
     <string name="show_project_promotion_at_launch">Show “Project Promotion” at launch</string>
     <string name="show_project_promotion_at_launch_tip">Project promotion is shown at launch every time after the module is first installed and after each version update. You can turn it off permanently here until the module is uninstalled and reinstalled.</string>

@@ -111,6 +111,8 @@
     <string name="only_show_errors_in_main_process_tip">啟用後，只有應用位於主處理程序 (第一個 Application 實例物件) 時才會顯示其發生的異常。</string>
     <string name="auto_mute_crash_floods">自動忽略高頻異常的應用</string>
     <string name="auto_mute_crash_floods_tip">啟用後，當同一應用在 10 秒內連續發生 5 次異常時，將暫時忽略該應用的異常提醒 3 分鐘。期間發生的異常不會發出任何提醒，但仍會紀錄到異常歷史中。</string>
+    <string name="allow_anr_process_hang">允許 ANR 處理程序持續掛起</string>
+    <string name="allow_anr_process_hang_tip">啟用後，主動忽略 ANR 異常提醒的應用處理程序將允許持續掛起等待，不再於模組安全計數輪次結束後主動將其結束，這可能導致應用在發生死結時無限等待。</string>
     <string name="record_unreported_errors">記錄應用未回報的異常</string>
     <string name="record_unreported_errors_tip">啟用後，將同時記錄系統當機日誌中的執行緒異常，即使應用設定了自己的異常處理常式。記錄會進入異常歷史，顯示方式仍交由應用本身處理，模組不會額外發出提醒。</string>
     <string name="auto_print_error_stack_to_logcat">自動輸出異常堆疊至主控台</string>

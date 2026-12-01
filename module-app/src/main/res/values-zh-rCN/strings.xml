@@ -112,6 +112,8 @@
     <string name="only_show_errors_in_main_process_tip">启用后，只有应用位于主进程 (第一个 Application 实例对象) 时才会显示其发生的异常。</string>
     <string name="auto_mute_crash_floods">自动忽略高频异常的应用</string>
     <string name="auto_mute_crash_floods_tip">启用后，当同一应用在 10 秒内连续发生 5 次异常时，将临时忽略该应用的异常提醒 3 分钟。期间发生的异常虽然不会有任何提醒信息，但是它们都会被记录到异常历史中。</string>
+    <string name="allow_anr_process_hang">允许 ANR 进程持续挂起</string>
+    <string name="allow_anr_process_hang_tip">启用后，主动忽略 ANR 异常提醒的应用进程将允许其持续挂起等待，不再在模块安全计数轮次结束后主动将其结束，这可能导致应用在发生死锁时无限等待。</string>
     <string name="record_unreported_errors">记录应用未上报的异常</string>
     <string name="record_unreported_errors_tip">启用后，将同时记录系统崩溃日志中的线程异常，即使应用设置了自己的异常处理器。记录会进入异常历史，展示方案仍交由应用自身处理，模块不会额外发出提醒。</string>
     <string name="auto_print_error_stack_to_logcat">自动打印异常堆栈到控制台</string>

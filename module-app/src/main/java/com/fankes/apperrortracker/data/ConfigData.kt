@@ -56,6 +56,9 @@ object ConfigData {
     /** 自动忽略高频异常的应用 */
     val ENABLE_AUTO_MUTE_CRASH_FLOODS = PreferenceData("_enable_auto_mute_crash_floods", false)
 
+    /** 允许 ANR 进程持续挂起 */
+    val ALLOW_ANR_PROCESS_HANG = PreferenceData("_allow_anr_process_hang", false)
+
     /** 记录应用未上报的异常 */
     val ENABLE_RECORD_UNREPORTED_ERRORS = PreferenceData("_enable_record_unreported_errors", false)
 
@@ -274,6 +277,16 @@ object ConfigData {
         get() = getBoolean(ENABLE_AUTO_MUTE_CRASH_FLOODS)
         set(value) {
             putBoolean(ENABLE_AUTO_MUTE_CRASH_FLOODS, value)
+        }
+
+    /**
+     * 是否允许主动忽略提醒的 ANR 进程持续挂起
+     * @return [Boolean]
+     */
+    var isAnrProcessHangAllowed
+        get() = getBoolean(ALLOW_ANR_PROCESS_HANG)
+        set(value) {
+            putBoolean(ALLOW_ANR_PROCESS_HANG, value)
         }
 
     /**

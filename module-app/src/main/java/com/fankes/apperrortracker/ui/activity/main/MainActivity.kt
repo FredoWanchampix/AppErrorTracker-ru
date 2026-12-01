@@ -245,6 +245,9 @@ class MainActivity : BaseActivity<ActivityMainBinding>() {
         configBinding.autoMuteCrashFloodsSwitch.bind(ConfigData.ENABLE_AUTO_MUTE_CRASH_FLOODS) {
             onChanged { FrameworkTool.refreshFrameworkPrefsData(this@MainActivity) }
         }
+        configBinding.allowAnrProcessHangSwitch.bind(ConfigData.ALLOW_ANR_PROCESS_HANG) {
+            onChanged { FrameworkTool.refreshFrameworkPrefsData(this@MainActivity) }
+        }
         configBinding.recordUnreportedErrorsSwitch.bind(ConfigData.ENABLE_RECORD_UNREPORTED_ERRORS) {
             onChanged { FrameworkTool.refreshFrameworkPrefsData(this@MainActivity) }
         }

@@ -1353,8 +1353,19 @@ object FrameworkHooker : YukiBaseHooker() {
     }
 
     private fun automaticallyWaitAnr(context: Context, incident: AnrIncident) {
+        val allowHang = ConfigData.isAnrProcessHangAllowed && synchronized(muteLock) {
+            val now = SystemClock.elapsedRealtime()
+            val report = incident.report
+            crashFloods.isManuallyMuted(report.packageName, report.userId, now) ||
+                !crashFloods.isMuted(report.packageName, report.userId, now)
+        }
+        if (allowHang) {
+            // 新请求可能还在准备窗口，不能用上一轮的等待结果清除它
+            val request = incident.presentedRequest ?: return
+            if (!request.active || anrUiRequests[incident.process] !== request || incident.nativeDialog == null) return
+        }
         if (!incident.waited) {
-            if (incident.automaticWaits >= ANR_MAX_AUTOMATIC_WAITS) {
+            if (!allowHang && incident.automaticWaits >= ANR_MAX_AUTOMATIC_WAITS) {
                 if (closeAnrIncident(incident)) context.toast(module.resources.getString(
                     R.string.anr_timeout_closed, context.appNameWithUser(
                         context.appNameOf(incident.report.packageName).ifBlank { incident.report.packageName }, incident.report.userId
@@ -1363,13 +1374,15 @@ object FrameworkHooker : YukiBaseHooker() {
                 return
             }
             check(waitAnrIncident(incident)) { "Cannot wait for ANR process" }
-            incident.automaticWaits++
+            if (!allowHang) incident.automaticWaits++
             if (incident.showingType == AppErrorConfigType.TOAST) context.toast(module.resources.getString(
                 R.string.anr_notify_title, context.appNameWithUser(
                     context.appNameOf(incident.report.packageName).ifBlank { incident.report.packageName }, incident.report.userId
                 )
             ))
         }
+        // 原生等待已交回系统，只释放本轮跟踪状态，不再重排模块的计数重试
+        if (allowHang) return finishAnrIncident(incident.process)
         incident.retry?.let(anrMainHandler::removeCallbacks)
         incident.waitingForRetry = true
         val native = incident.nativeDialog ?: return
@@ -1471,7 +1484,7 @@ object FrameworkHooker : YukiBaseHooker() {
                 cancelAnrNotification(incident)
                 incident.showingType = AppErrorConfigType.NOTHING
                 automaticallyWaitAnr((hostApplication ?: return@runCatching).forUser(userId), incident)
-                probeAnrRecovery(incident)
+                if (incident.active) probeAnrRecovery(incident)
             }.onFailure { YLog.error("Cannot silence ANR reminder", it) }
         }
     }

@@ -72,6 +72,10 @@ class CrashFloodTracker {
     /** 判断指定应用当前是否处于限时忽略 */
     fun isMuted(packageName: String, userId: Int, now: Long) = muted[packageName to userId]?.expiresAt?.let { now < it } == true
 
+    /** 判断指定应用当前是否由用户手动限时忽略 */
+    fun isManuallyMuted(packageName: String, userId: Int, now: Long) =
+        packageName to userId in manuallyMuted && isMuted(packageName, userId, now)
+
     /** 判断防洪通知对应的同一轮自动忽略是否仍有效，手动接管后不再发送防洪通知 */
     fun isAutomaticActive(app: MutedAppBean, now: Long): Boolean {
         val key = app.packageName to app.userId

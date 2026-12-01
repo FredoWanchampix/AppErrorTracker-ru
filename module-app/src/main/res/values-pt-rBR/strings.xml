@@ -111,6 +111,10 @@
     <string name="only_show_errors_in_main_process_tip">Mostra só erros do processo principal do app (a primeira instância de Application).</string>
     <string name="auto_mute_crash_floods">Silenciar erros frequentes</string>
     <string name="auto_mute_crash_floods_tip">Silencia alertas por 3 minutos se o mesmo app parar 5 vezes em 10 segundos. Os erros continuam salvos no histórico de erros.</string>
+    <string name="allow_anr_process_hang">Manter espera em ANRs</string>
+    <string name="allow_anr_process_hang_tip">Permite que processos de apps com alertas de ANR silenciados manualmente ou nas configurações
+        continuem esperando, sem serem encerrados após o limite de segurança de tentativas de espera do módulo. Em caso de deadlock,
+        a espera pode ser indefinida.</string>
     <string name="record_unreported_errors">Registrar erros não reportados</string>
     <string name="record_unreported_errors_tip">Salva no histórico de erros as falhas de threads dos logs do sistema, mesmo se o app tiver seu próprio tratador de exceções. O app continua responsável por exibir os erros; o módulo não emite alertas extras.</string>
     <string name="auto_print_error_stack_to_logcat">Imprimir pilhas de erros</string>

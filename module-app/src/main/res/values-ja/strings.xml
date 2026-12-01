@@ -111,6 +111,9 @@
     <string name="only_show_errors_in_main_process_tip">アプリのメインプロセス (最初の Application インスタンス) のエラーのみ表示します。</string>
     <string name="auto_mute_crash_floods">頻発するエラーを自動ミュート</string>
     <string name="auto_mute_crash_floods_tip">同じアプリが 10 秒以内に 5 回クラッシュすると、通知を 3 分間ミュートします。その間もエラー履歴には記録します。</string>
+    <string name="allow_anr_process_hang">ANR プロセスの待機を継続</string>
+    <string name="allow_anr_process_hang_tip">ANR の通知を手動でミュートしたアプリや、通知しない設定にしたアプリのプロセスは待機を続けます。
+        モジュールの安全上の待機回数に達しても終了しないため、デッドロック時には無期限に待機する可能性があります。</string>
     <string name="record_unreported_errors">未報告のエラーを記録</string>
     <string name="record_unreported_errors_tip">アプリ独自のエラーハンドラーがあっても、システムのクラッシュログにあるスレッドのエラーをエラー履歴に記録します。エラーの表示はアプリに任せ、モジュールから追加通知はしません。</string>
     <string name="auto_print_error_stack_to_logcat">スタックトレースの自動出力</string>
