@@ -133,7 +133,7 @@ fun Context.appNameOf(
  * @return [String] 无法获取时返回 ""
  */
 fun Context.appVersionBrandOf(packageName: String = getPackageName()) =
-    if (appVersionNameOf(packageName).isNotBlank()) "${appVersionNameOf(packageName)}(${appVersionCodeOf(packageName)})" else ""
+    if (appVersionNameOf(packageName).isNotBlank()) "${appVersionNameOf(packageName)} (${appVersionCodeOf(packageName)})" else ""
 
 /**
  * 得到 APP 版本名称
