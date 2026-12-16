@@ -1,101 +1,120 @@
-# AppErrorsTracking
+# エラー追跡
 
-[![GitHub license](https://img.shields.io/github/license/KitsunePie/AppErrorsTracking?color=blue&style=flat-square)](https://github.com/KitsunePie/AppErrorsTracking/blob/master/LICENSE)
-[![GitHub CI](https://img.shields.io/github/actions/workflow/status/KitsunePie/AppErrorsTracking/commit_ci.yml?label=CI%20builds&style=flat-square)](https://github.com/KitsunePie/AppErrorsTracking/actions/workflows/commit_ci.yml)
-[![GitHub release](https://img.shields.io/github/v/release/KitsunePie/AppErrorsTracking?display_name=release&logo=github&color=green&style=flat-square)](https://github.com/KitsunePie/AppErrorsTracking/releases)
-![GitHub all releases](https://img.shields.io/github/downloads/KitsunePie/AppErrorsTracking/total?label=downloads&style=flat-square)
+[![GitHub license](https://img.shields.io/github/license/KitsunePie/AppErrorTracker?color=blue&style=flat-square)](https://github.com/KitsunePie/AppErrorTracker/blob/master/LICENSE)
+[![GitHub CI](https://img.shields.io/github/actions/workflow/status/KitsunePie/AppErrorTracker/commit_ci.yml?label=CI%20builds&style=flat-square)](https://github.com/KitsunePie/AppErrorTracker/actions/workflows/commit_ci.yml)
+[![GitHub release](https://img.shields.io/github/v/release/KitsunePie/AppErrorTracker?display_name=release&logo=github&color=green&style=flat-square)](https://github.com/KitsunePie/AppErrorTracker/releases)
+![GitHub all releases](https://img.shields.io/github/downloads/KitsunePie/AppErrorTracker/total?label=downloads&style=flat-square)
 ![GitHub all releases](https://img.shields.io/github/downloads/Xposed-Modules-Repo/com.fankes.apperrorstracking/total?label=LSPosed%20downloads&labelColor=F48FB1&style=flat-square)
 
-[![Telegram CI](https://img.shields.io/badge/CI%20builds-Telegram-blue.svg?logo=telegram&style=flat-square)](https://t.me/AppErrorsTracking_CI)
+[![Telegram CI](https://img.shields.io/badge/CI%20builds-Telegram-blue.svg?logo=telegram&style=flat-square)](https://t.me/AppErrorTracker_CI)
+[![Telegram Official Channel](https://img.shields.io/badge/official%20channel-Telegram-blue.svg?logo=telegram&style=flat-square)](https://t.me/AppErrorTracker)
+[![Telegram Channel](https://img.shields.io/badge/channel-Telegram-blue.svg?logo=telegram&style=flat-square)](https://t.me/XiaofangDaily)
 [![Telegram](https://img.shields.io/badge/discussion-Telegram-blue.svg?logo=telegram&style=flat-square)](https://t.me/XiaofangInternet)
 [![QQ](https://img.shields.io/badge/discussion-QQ-blue.svg?logo=tencent-qq&logoColor=red&style=flat-square)](https://qm.qq.com/cgi-bin/qm/qr?k=dp2h5YhWiga9WWb_Oh7kSHmx01X8I8ii&jump_from=webapi&authKey=Za5CaFP0lk7+Zgsk2KpoBD7sSaYbeXbsDgFjiWelOeH4VSionpxFJ7V0qQBSqvFM)
-[![QQ 频道](https://img.shields.io/badge/discussion-QQ%20频道-blue.svg?logo=tencent-qq&logoColor=red&style=flat-square)](https://pd.qq.com/s/44gcy28h)
+[![QQ Channel](https://img.shields.io/badge/discussion-QQ%20频道-blue.svg?logo=tencent-qq&logoColor=red&style=flat-square)](https://pd.qq.com/s/44gcy28h)
 
 <img src="img-src/icon.png" width = "100" height = "100" alt="LOGO"/>
 
-[English](README.md) | [简体中文](README-zh-CN.md) | 日本語
+[English](README.md) |
+[Português (Brasil)](README-pt-BR.md) |
+[简体中文](README-zh-CN.md) |
+[繁體中文 (香港)](README-zh-HK.md) |
+[繁體中文 (澳門)](README-zh-MO.md) |
+[繁體中文 (台灣)](README-zh-TW.md) |
+日本語
 
-アプリのエラーダイアログに機能を追加し、カスタムROMによって削除されたダイアログを修正することで、Android開発者に最高の体験を提供します。
+システム内で発生したアプリのエラーを追跡します。
 
-このプロジェクトは、どのAndroidシステム上でも使用できるXposedモジュールであり、現在は**LSPosed**でのみテストされています。
+## このモジュールについて
 
-このXposedモジュールは、Android開発者のために特別に設計されています。
+このプロジェクトは、さまざまな Android システムで使用できる、Android 開発者向けの Xposed モジュールです。
 
-PCに接続できない、ADBが実行できない状態である場合にこのモジュールを使用して、インストールされているアプリのエラーをキャプチャする事で問題を迅速に特定することができます。
+PC に接続できず、ADB でデバッグできないときでも、インストール済みのアプリで発生したエラーをすばやく取得し、問題の特定に役立てることができます。
 
-アプリがクラッシュしたときのエラーログは、開発者にとって貴重な財産です。もしあなたが開発者でなくても、このモジュールをインストールする事で開発者への貢献に繋がるでしょう。
+アプリのクラッシュログは、開発者にとって貴重な情報です。開発者でなくても、このモジュールを使ってエラーの情報を提供することで、問題の早期解決に協力できます。
 
-> 最小サポート Android 7.0
+エラー追跡は、有効化するとシステムサービスにフックします。標準ではシステム本来のクラッシュ処理を通じてアプリのエラーを取得し、アプリ構成テンプレートの設定に従って通知します。
 
-## プロジェクトの理由
+## 対応環境
 
-本当に理解不能ですが、中国本土のAndroid ROMは、MIUI(安定版を除く)を除いて、アプリのクラッシュ時のダイアログボックス(強制終了ダイアログ)
-を削除しています。私はシステムフレームワークを逆コンパイルして本当に削除されていることを確認するまで、これは当たり前の機能だと思っていました。
+- **LSPosed** の使用を推奨 (スコープは「システムフレームワーク」)
+- Android 7.0 以降に対応
 
-プロダクトマネージャーは、ユーザーにエラーを表示させずにアプリをクラッシュさせて直接終了する事が最善の解決策と考えているのでしょうか?
-それとも **隠された秘密** があるのでしょうか?
+### 特殊な場合について
 
-## 動作の原理
+アプリが `Thread.UncaughtExceptionHandler` や **Bugly** などのツールでエラーを独自に捕捉し、システムに渡さない場合、標準ではモジュールが取得できません。
 
-`Thread.UncaughtExceptionHandler`とは異なり、システムフレームワークをインジェクトする事でアプリのエラーを全方向からキャプチャするネイティブメソッドを使用します。これは、元の例外監視よりもパフォーマンスに優れています。
+Android 8.0+ では、「アプリが報告しなかったエラーを記録」 (標準では無効) を有効にすると、システムログからこれらの記録を補完できます。
 
-同時に、システムレベルの例外のキャプチャは、ネイティブプラットフォームの`スタックトレース`もキャプチャ可能です。
+- 追加記録はエラー履歴にのみ保存され、通知は行いません。クラッシュ画面の表示は引き続きアプリ自身に任せます
+- 同じエラーが後からシステムのクラッシュ処理に渡された場合は、記録を自動的に統合し、通常どおりテンプレートの設定に従って通知します
 
-## 注意事項
+制限事項：システムのログ機構に依存するため、すべてのシステムには対応できません。アプリのコード内で通常の `try-catch` によって捕捉されたエラーも記録対象外です。
 
-システムによってネイティブにキャプチャされるエラーは、アプリ自体によって処理されないエラーのみです。アプリ自体に**Bugly**のような、エラーを自動的に収集するためのカスタムの
-`Thread.UncaughtExceptionHandler` がある場合、システムはアプリが実際にクラッシュ **(強制終了)** したかどうかを取得できません。
+## 機能一覧
 
-## 機能のリスト
-
-- [x] システムのアプリエラーダイアログを完全に置き換え
-
-- [x] 各アプリの例外をログに記録して再起動まで保持
-
-- [x] エラーのスタックトレース関数のコピー、共有、エクスポート
-
-- [x] エラー履歴記録機能、これは通知バータイルの「エラー履歴の記録」およびモジュールのメインインターフェースから入力
-
-- [x] アプリのエラー統計機能
-
-- [x] マルチプロセスアプリのエラー表示機能
-
-## 翻訳の貢献
-
-このプロジェクトは、あなたの国の言語に翻訳する事を歓迎します。
+- [x] システムのアプリクラッシュダイアログを置き換え
+- [x] ダイアログ、通知、Toast など、複数の方法でエラーを通知
+- [x] アプリの各プロセスで発生したエラーを表示
+- [x] エラー履歴を記録。クイック設定の「エラー履歴」タイル、またはメイン画面から確認可能
+- [x] 同種のエラーを問題ごとにまとめて表示
+- [x] アプリ構成テンプレートで、アプリごとにエラーの通知方法を設定
+- [x] エラーレポートのコピー、共有、エクスポート
 
 ## リリースチャンネル
 
-| <img src="https://avatars.githubusercontent.com/in/15368?s=64&v=4" width = "30" height = "30" alt="LOGO"/> | [GitHub CI](https://github.com/KitsunePie/AppErrorsTracking/actions/workflows/commit_ci.yml) | CI 自動ビルド (テスト版) |
-|------------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------|-----------------|
+| <img src="https://avatars.githubusercontent.com/in/15368?s=64&v=4" width = "30" height = "30" alt="LOGO"/> | [GitHub CI](https://github.com/KitsunePie/AppErrorTracker/actions/workflows/commit_ci.yml) | CI 自動ビルド (テスト版) |
+|------------------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------|--------------------------|
 
-| <img src="https://github.com/peter-iakovlev/Telegram/blob/public/Icon.png?raw=true" width = "30" height = "30" alt="LOGO"/> | [Telegram CI チャンネル](https://t.me/AppErrorsTracking_CI) | CI 自動ビルド (テスト版) |
-|-----------------------------------------------------------------------------------------------------------------------------|--------------------------------------------------------|-----------------|
+| <img src="https://github.com/peter-iakovlev/Telegram/blob/public/Icon.png?raw=true" width = "30" height = "30" alt="LOGO"/> | [Telegram CI チャンネル](https://t.me/AppErrorTracker_CI) | CI 自動ビルド (テスト版) |
+|-----------------------------------------------------------------------------------------------------------------------------|-----------------------------------------------------------|--------------------------|
 
-| <img src="https://avatars.githubusercontent.com/in/15368?s=64&v=4" width = "30" height = "30" alt="LOGO"/> | [GitHub リリース](https://github.com/KitsunePie/AppErrorsTracking/releases) | 正式版 (安定版) |
-|------------------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------|-----------|
+| <img src="https://avatars.githubusercontent.com/in/15368?s=64&v=4" width = "30" height = "30" alt="LOGO"/> | [GitHub リリース](https://github.com/KitsunePie/AppErrorTracker/releases) | 正式版 (安定版) |
+|------------------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------|-----------------|
 
 | <img src="https://avatars.githubusercontent.com/u/78217009?s=200&v=4?raw=true" width = "30" height = "30" alt="LOGO"/> | [Xposed モジュールのリポジトリ](https://github.com/Xposed-Modules-Repo/com.fankes.apperrorstracking/releases) | 正式版 (安定版) |
-|------------------------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------|-----------|
+|------------------------------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------|-----------------|
 
-このXposedモジュールのリリースは上記のURLに限定されています。
+このモジュールの配布先は、上記に記載したものに限られます。それ以外の非公式な配布元からダウンロードしたバージョンや、それによって生じた問題について、私たちは責任を負いません。
 
-他の非公式チャンネルからダウンロードされたバージョンで及ぼした問題は一切関係はありません。
+### 用途に応じたモジュールの選び方
 
-## プロモーション
+このプロジェクトのモジュールは、 **modern** と **legacy** の 2 種類のインストールパッケージで提供しています。
+
+- **modern** と記載されたバージョンは、LSPosed などの libxposed API に対応した Xposed フレームワーク向けです
+- **legacy** と記載されたバージョンは、旧版 LSPosed (≤ 1.9.0) や EdXposed などの Xposed Framework API に対応した Xposed フレームワーク向けです
+
+**modern** 版は LSPosed 2.1.0+ で自動ホットリロードに対応しています。初回インストール後は、モジュールを更新してもシステムを再起動せずに変更が反映されます。
+
+## 翻訳の貢献
+
+このプロジェクトは、あなたの国や地域の言語に翻訳することで、貢献していただけることを歓迎します。
+
+対応言語と翻訳者は、[Translation Contributors](TRANSLATORS.md) に掲載しています。
+
+## 利用にあたって
+
+1. このソフトウェアは趣味で開発している無料のソフトウェアで、学習・交流を目的としています。非公式な配布元で代金を支払って入手した場合、詐欺の被害に遭っている可能性があります。不審な行為を見かけたらお知らせください。
+2. このソフトウェアは **GNU Affero General Public License (AGPL 3.0)** のもとで公開されています。このライセンスには、以下の要件があります。
+    1. 派生作品にも同じ AGPLv3 ライセンスを適用すること
+    2. このソフトウェアやその改変版を配布する際は、完全なソースコードを提供すること
+    3. 元の著作権表示とライセンス情報を保持すること
+    4. 他者による自由な利用を妨げる追加の制限を課さないこと
+3. AGPLv3 の条件を守った自由な配布や改良を歓迎します。ただし、作者のクレジットを尊重し、元の作者を名乗らないでください。
+
+## その他のプロジェクト
 
 <!--suppress HtmlDeprecatedAttribute -->
 <div align="center">
-     <h2>ねぇ、きいて! 👋</h2>
-     <h3>ここでは、Androidの開発ツールやUIデザイン、Gradleプラグイン、Xposedモジュール、実用的なソフトウェアなどの関連プロジェクトを紹介します。</h3>
-     <h3>もしも以下のプロジェクトであなたのお役に立てたのであれば、私にStarを付けてください!</h3>
-     <h3>すべてのプロジェクトは無料でオープンソースであり、対応するオープンソースライセンス契約に基づいています。</h3>
-     <h1><a href="https://github.com/fankes/fankes/blob/main/project-promote/README.md">→ 私のプロジェクトについてはこちらをクリック ←</a></h1>
+    <h2>ちょっと待ってください！👋</h2>
+    <h3>このプロジェクトが役に立ったら、ほかのプロジェクトも見てみませんか？</h3>
+    <h3>気に入ったら、フォローや Star ⭐️ で応援していただけるとうれしいです！</h3>
+    <h1><a href="https://github.com/fankes/fankes/blob/main/project-promote/README.md">→ ほかのプロジェクトはこちら ←</a></h1>
 </div>
 
 ## Star History
 
-[![Star History Chart](https://api.star-history.com/chart?repos=KitsunePie/AppErrorsTracking&type=date&legend=top-left&sealed_token=A1gr7fqoVkb_cfNVAqsP2-cUkQQasPJzx02KPDXmBQl1Kf6xFlVSa-6eBAT3-O86mJu6AbujmsQIxFrfXJGDno59vwhHTzCx7mFvKSWswYZkFRhiSDUACg)](https://www.star-history.com/?repos=KitsunePie%2FAppErrorsTracking&type=date&legend=top-left)
+[![Star History Chart](https://api.star-history.com/chart?repos=KitsunePie/AppErrorTracker&type=date&legend=top-left&sealed_token=A1gr7fqoVkb_cfNVAqsP2-cUkQQasPJzx02KPDXmBQl1Kf6xFlVSa-6eBAT3-O86mJu6AbujmsQIxFrfXJGDno59vwhHTzCx7mFvKSWswYZkFRhiSDUACg)](https://www.star-history.com/?repos=KitsunePie%2FAppErrorTracker&type=date&legend=top-left)
 
 ## ライセンス
 
