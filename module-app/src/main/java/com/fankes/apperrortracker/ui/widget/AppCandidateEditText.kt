@@ -184,11 +184,11 @@ class AppCandidateEditText(context: Context, attrs: AttributeSet? = null) : Text
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent) =
-        event.hasNoModifiers() && selectionStart == selectionEnd && (when (keyCode) {
+        (event.hasNoModifiers() && selectionStart == selectionEnd && when (keyCode) {
             KeyEvent.KEYCODE_DEL -> deleteApp(1, 0)
             KeyEvent.KEYCODE_FORWARD_DEL -> deleteApp(0, 1)
             else -> false
-        } || super.onKeyDown(keyCode, event))
+        }) || super.onKeyDown(keyCode, event)
 
     override fun onCreateInputConnection(outAttrs: EditorInfo): InputConnection? {
         val connection = super.onCreateInputConnection(outAttrs) ?: return null
