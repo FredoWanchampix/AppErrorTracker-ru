@@ -25,7 +25,9 @@ import com.fankes.apperrortracker.bean.DebugLogBean
 import com.fankes.apperrortracker.utils.factory.toEntityOrNull
 import com.fankes.apperrortracker.utils.factory.toJson
 import com.highcapable.yukihookapi.hook.log.YLog
+import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.RandomAccessFile
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -113,12 +115,40 @@ object DebugLogRecordData {
                 runCatching {
                     folder?.listFiles { it.extension == "log" }?.sortedByDescending { it.name }?.forEach { file ->
                         if (result.size >= limit) return@forEach
-                        val logs = file.readLines().mapNotNull { it.toEntityOrNull<DebugLogBean>() }
-                        result.addAll(0, logs.takeLast(limit - result.size))
+                        result.addAll(0, readLatest(file, limit - result.size))
                     }
                 }.onFailure { YLog.error("Can't read debug logs", it) }
             }
         }
+    }
+
+    private fun readLatest(file: File, limit: Int): List<DebugLogBean> {
+        val logs = ArrayList<DebugLogBean>()
+        val line = ByteArrayOutputStream()
+        fun readLine() {
+            val bytes = line.toByteArray()
+            line.reset()
+            bytes.reverse()
+            bytes.decodeToString().toEntityOrNull<DebugLogBean>()?.let(logs::add)
+        }
+        RandomAccessFile(file, "r").use { input ->
+            val buffer = ByteArray(8192)
+            var position = input.length()
+            while (position > 0 && logs.size < limit) {
+                val size = minOf(position, buffer.size.toLong()).toInt()
+                position -= size
+                input.seek(position)
+                input.readFully(buffer, 0, size)
+                for (index in size - 1 downTo 0) {
+                    if (buffer[index] == '\n'.code.toByte()) {
+                        if (line.size() > 0) readLine()
+                        if (logs.size == limit) break
+                    } else line.write(buffer[index].toInt())
+                }
+            }
+            if (logs.size < limit && line.size() > 0) readLine()
+        }
+        return logs.asReversed()
     }
 
     /** 清除全部日志和文件 */

@@ -276,7 +276,14 @@ object FrameworkTool {
          * @param result 回调要获取的最大条数，回调数据
          */
         fun onPushDebugLogData(result: (Int) -> ArrayList<DebugLogBean>) {
-            instance?.dataChannel?.with { wait(CALL_DEBUG_LOG_DATA_GET) { put(CALL_DEBUG_LOG_DATA_GET_RESULT, result(it)) } }
+            instance?.dataChannel?.with {
+                wait(CALL_DEBUG_LOG_DATA_GET) { limit ->
+                    thread(isDaemon = true, name = "DebugLogQuery") {
+                        runCatching { put(CALL_DEBUG_LOG_DATA_GET_RESULT, result(limit)) }
+                            .onFailure { YLog.error("Cannot deliver debug logs", it) }
+                    }
+                }
+            }
         }
 
         /**
