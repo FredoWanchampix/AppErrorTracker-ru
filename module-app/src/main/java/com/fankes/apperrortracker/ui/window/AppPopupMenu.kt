@@ -131,7 +131,7 @@ class AppPopupMenu<T>(
             mutableSetOf<Int>().apply {
                 val initialPosition = section.items.indexOfFirst { section.selectedItem != null && it.second == section.selectedItem }
                 if (initialPosition >= 0) add(offset + initialPosition)
-                if (section.isMultiSelectEnabled) section.items.forEachIndexed { position, (_, item) ->
+                if (section.isMultiSelectEnabled) section.items.forEachIndexed { position, [_, item] ->
                     if (item in section.initialSelectedItems) add(offset + position)
                 }
             }
@@ -200,7 +200,7 @@ class AppPopupMenu<T>(
             // 先按条目的自然宽度测量文字、内边距和对钩，再确定列表的最小宽度
             sections.maxOf { section ->
                 setCheckIcon(this, section.showsCheckmarks())
-                section.items.maxOfOrNull { (title, item) ->
+                section.items.maxOfOrNull { [title, item] ->
                     text = itemText?.invoke(item) ?: context.getText(title)
                     measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
                     measuredWidth
@@ -247,7 +247,7 @@ class AppPopupMenu<T>(
             }
             bindAdapter<Pair<Int, T>>(RecyclerCosmetic.from(cosmetic.layoutManager, decoration).preserveItemOffsets()) {
                 onBindData { menuItems }
-                onBindItemView<AdapterPopupMenuBinding> { binding, (title, item), position ->
+                onBindItemView<AdapterPopupMenuBinding> { binding, [title, item], position ->
                     binding.root.apply {
                         val section = sections[sectionIndex(position.value)]
                         text = itemText?.invoke(item) ?: context.getText(title)
@@ -256,7 +256,7 @@ class AppPopupMenu<T>(
                         setCheckIcon(this, section.showsCheckmarks())
                     }
                 }
-                onItemViewClick { view, (_, item), position ->
+                onItemViewClick { view, [_, item], position ->
                     if (pendingPosition != null || !isShowing) return@onItemViewClick
                     val section = sections[sectionIndex(position)]
                     val selection = selectedPositions[sectionIndex(position)]

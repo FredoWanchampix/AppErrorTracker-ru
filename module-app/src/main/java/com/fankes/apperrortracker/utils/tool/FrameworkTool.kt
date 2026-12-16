@@ -183,7 +183,7 @@ object FrameworkTool {
                     put(CALL_REPORT_RECORDING_PAUSED_RESULT, AppErrorRecordData.refreshRecordingPaused())
                 }
                 wait(CALL_APP_ERROR_REPORT_HISTORY_EXPORT_CANCEL, result = AppErrorRecordData::cancelExport)
-                wait(CALL_APP_ERROR_REPORT_HISTORY_REQUEST) { (id, payload) ->
+                wait(CALL_APP_ERROR_REPORT_HISTORY_REQUEST) { [id, payload] ->
                     fun reply(result: ReportStorageResult<List<Any>?>) {
                         runCatching {
                             val status = if (result.status == ReportStorageResult.Status.READY && result.value == null)
@@ -237,7 +237,7 @@ object FrameworkTool {
          */
         fun onPushAppInfos(result: (ArrayList<Pair<String, Int>>) -> ArrayList<AppInfoBean>) {
             instance?.dataChannel?.with {
-                wait(CALL_APP_INFOS_GET) { (requestId, apps) ->
+                wait(CALL_APP_INFOS_GET) { [requestId, apps] ->
                     thread(isDaemon = true, name = "AppInfoQuery") {
                         runCatching {
                             val infos = runCatching { result(apps) }.getOrElse {
@@ -257,7 +257,7 @@ object FrameworkTool {
          */
         fun onPushAppIcon(result: (Pair<String, Int>) -> ByteArray?) {
             instance?.dataChannel?.with {
-                wait(CALL_APP_ICON_GET) { (requestId, app) ->
+                wait(CALL_APP_ICON_GET) { [requestId, app] ->
                     thread(isDaemon = true, name = "AppIconQuery") {
                         runCatching {
                             val bytes = runCatching { result(app) }.getOrElse {
@@ -615,7 +615,7 @@ object FrameworkTool {
             }, onFinish = { appInfoCallbacks.remove(requestId) }, isConcurrent = true) { receive ->
                 appInfoCallbacks[requestId] = receive
                 context.systemDataChannel().with {
-                    wait(CALL_APP_INFOS_RESULT) { (id, data) -> appInfoCallbacks.remove(id)?.invoke(data) }
+                    wait(CALL_APP_INFOS_RESULT) { [id, data] -> appInfoCallbacks.remove(id)?.invoke(data) }
                     put(CALL_APP_INFOS_GET, requestId to ArrayList(batches[index]))
                 }
             }
@@ -636,7 +636,7 @@ object FrameworkTool {
             onFinish = { appIconCallbacks.remove(requestId) }, isConcurrent = true) { receive ->
             appIconCallbacks[requestId] = { receive(requestId to it) }
             val channel = context.systemDataChannel()
-            channel.wait(CALL_APP_ICON_RESULT) { (id, data) -> appIconCallbacks.remove(id)?.invoke(data) }
+            channel.wait(CALL_APP_ICON_RESULT) { [id, data] -> appIconCallbacks.remove(id)?.invoke(data) }
             // 广播发送包含同步 Binder 调用，不能阻塞滑动和触摸处理
             context.requireLifecycleOwner().launch(Dispatchers.IO) {
                 channel.put(CALL_APP_ICON_GET, requestId to (packageName to userId))

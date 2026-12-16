@@ -110,7 +110,7 @@ object AppErrorConfigData {
      * @param apps APP 包名与用户 ID 的集合
      */
     fun putAppsShowingType(type: AppErrorConfigType, apps: Collection<Pair<String, Int>>) {
-        apps.forEach { (packageName, userId) ->
+        apps.forEach { [packageName, userId] ->
             val key = appKey(packageName, userId)
             showDialogApps.remove(key)
             showNotifyApps.remove(key)

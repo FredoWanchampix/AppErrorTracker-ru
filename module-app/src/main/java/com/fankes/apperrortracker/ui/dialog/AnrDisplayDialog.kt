@@ -95,7 +95,7 @@ class AnrDisplayDialog(
         cancelAction = Action.WAIT to 0L,
         isAllowed = isAllowed,
         onFailure = onFailure,
-        onAction = { (action, expiresAt) -> onAction(action, expiresAt) }
+        onAction = { [action, expiresAt] -> onAction(action, expiresAt) }
     ) { dispatchAction ->
         fun handleAction(action: Action) = dispatchAction(action to 0L)
         var muteExpiresAt = 0L

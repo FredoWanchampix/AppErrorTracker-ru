@@ -264,7 +264,7 @@ class MainActivity : BaseActivity<ActivityMainBinding>() {
             ReportShareField.DEVICE_MODEL to configBinding.deviceModelSwitch,
             ReportShareField.SYSTEM_BUILD_ID to configBinding.systemBuildIdSwitch,
             ReportShareField.PACKAGE_NAME to configBinding.packageNameSwitch
-        ).forEach { (field, button) ->
+        ).forEach { [field, button] ->
             button.text = getString(field.titleRes)
             button.isEnabled = isAvailable
             if (isAvailable) button.bind(field.preference)

@@ -264,14 +264,14 @@ class ConfigureActivity : BaseActivity<ActivityConfigBinding>() {
                         ).zip(configOptions)
                         fun updateSelection() {
                             binding.configTypeText.text = getString(configOptions.first { it.second == item.type }.first)
-                            options.forEach { (option, config) ->
+                            options.forEach { [option, config] ->
                                 option.optionCheck.isVisible = item.type == config.second
                                 option.root.isSelected = item.type == config.second
                             }
                         }
                         updateSelection()
-                        options.forEach { (option, config) ->
-                            val (label, type) = config
+                        options.forEach { [option, config] ->
+                            val [label, type] = config
                             option.optionText.setText(label)
                             option.root.setOnClickListener {
                                 if (selection.isActive) return@setOnClickListener
@@ -525,7 +525,7 @@ class ConfigureActivity : BaseActivity<ActivityConfigBinding>() {
                     collapsePanelCallback.isEnabled = false
                     // 明确应用属于原用户，切换时保留包名条件，不把原用户身份带入新列表
                     appFilters.app?.let { appFilters = appFilters.copy(name = it.packageName, app = null) }
-                    userPills.forEach { (id, pill) -> pill.isSelected = id == selectedUserId }
+                    userPills.forEach { [id, pill] -> pill.isSelected = id == selectedUserId }
                     updateFilterSummary()
                     updateList(scrollToTop = true)
                 }
@@ -541,7 +541,7 @@ class ConfigureActivity : BaseActivity<ActivityConfigBinding>() {
             "category", getString(R.string.filter_summary_category,
                 getString(if (appFilters.type == AppFiltersType.USER) R.string.user_apps else R.string.system_apps))
         ))
-        configOptions.filter { it.second in appFilters.configTypes }.forEach { (label, type) ->
+        configOptions.filter { it.second in appFilters.configTypes }.forEach { [label, type] ->
             items.add(FilterSummary.Item("configType:$type", getString(R.string.filter_summary_type, getString(label))))
         }
         filterSummary.submit(items, scrollToStart)

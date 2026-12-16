@@ -351,7 +351,7 @@ class ErrorReportController(
             val spacingExtra = target.lineSpacingExtra
             val spacingMultiplier = target.lineSpacingMultiplier
             val includePad = target.includeFontPadding
-            val (content, preview) = withContext(Dispatchers.Default) {
+            val [content, preview] = withContext(Dispatchers.Default) {
                 val content = report.diagnosticContent
                 val preview = createStackPreview(content, params, width, height, spacingExtra, spacingMultiplier, includePad)
                 content to PrecomputedTextCompat.create(preview, params)

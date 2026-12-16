@@ -886,7 +886,7 @@ object AppErrorRecordData {
         while (true) {
             checkActive()
             val keys = dao.readAppKeys(lastPackageName, lastUserId, INDEX_BATCH_SIZE)
-            dao.putAppMetadata(keys.map { (name, userId) ->
+            dao.putAppMetadata(keys.map { [name, userId] ->
                 val info = appInfo(name, userId)
                 ReportIndexDatabase.AppMetadata(name, userId, name.foldForSearch(), info.name.foldForSearch(), info.isSystemApp)
             })

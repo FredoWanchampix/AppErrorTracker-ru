@@ -91,7 +91,7 @@ class ErrorDisplayDialog(
         isActionAllowed = isActionAllowed,
         onFailure = onFailure,
         onBlocked = {},
-        onAction = { (action, expiresAt) -> onAction(action, expiresAt) }
+        onAction = { [action, expiresAt] -> onAction(action, expiresAt) }
     ) { dispatchAction ->
         fun handleAction(action: Action) = dispatchAction(action to 0L)
         var muteExpiresAt = 0L

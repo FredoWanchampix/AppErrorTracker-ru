@@ -93,7 +93,7 @@ object DebugLogRecordData {
         runCatching {
             folder.mkdirs()
             val dateFormat = SimpleDateFormat("yyyy-MM-dd", Locale.ROOT)
-            pending.groupBy { dateFormat.format(Date(it.timestamp)) }.forEach { (date, list) ->
+            pending.groupBy { dateFormat.format(Date(it.timestamp)) }.forEach { [date, list] ->
                 File(folder, "$date.log").appendText(list.joinToString("") { DebugLogBean.clone(it).toJson() + "\n" })
             }
         }.onFailure { YLog.error("Can't write debug logs to \"${folder.absolutePath}\"", it) }

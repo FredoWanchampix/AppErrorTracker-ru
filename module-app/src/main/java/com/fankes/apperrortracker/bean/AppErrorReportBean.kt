@@ -391,13 +391,13 @@ data class AppErrorReportBean(
             add("Error Type" to type.explicitName)
             add("Record Time" to utcTime)
         }
-        val sections = diagnosticSections().map { (name, content) ->
+        val sections = diagnosticSections().map { [name, content] ->
             name to if (showPackageName || packageName.isBlank()) content else content.replace(packageName, "***")
         }
-        if (!useMarkdown) return fields.joinToString("\n") { (name, value) -> "[$name]: $value" } +
-            sections.joinToString("") { (name, content) -> "\n[$name]:\n$content" }
-        return fields.joinToString("\n") { (name, value) -> "- **$name**: ${value.escapeMarkdown()}" } +
-            sections.joinToString("") { (name, content) ->
+        if (!useMarkdown) return fields.joinToString("\n") { [name, value] -> "[$name]: $value" } +
+            sections.joinToString("") { [name, content] -> "\n[$name]:\n$content" }
+        return fields.joinToString("\n") { [name, value] -> "- **$name**: ${value.escapeMarkdown()}" } +
+            sections.joinToString("") { [name, content] ->
                 // 诊断正文可能包含反引号，围栏必须比内容中的连续反引号更长
                 val fence = "`".repeat(maxOf(3, ("`+".toRegex().findAll(content).maxOfOrNull { it.value.length } ?: 0) + 1))
                 "\n- **$name**:\n\n$fence\n$content\n$fence"

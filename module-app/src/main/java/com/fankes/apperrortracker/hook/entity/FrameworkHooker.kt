@@ -1756,10 +1756,10 @@ object FrameworkHooker : YukiBaseHooker() {
         val now = SystemClock.elapsedRealtime()
         updateCrashFloods(now)
         arrayListOf<MutedAppBean>().apply {
-            mutedErrorsIfUnlockApps.forEach { (packageName, userId) ->
+            mutedErrorsIfUnlockApps.forEach { [packageName, userId] ->
                 add(MutedAppBean(MutedAppBean.MuteType.UNTIL_UNLOCKS, packageName, userId))
             }
-            mutedErrorsIfRestartApps.forEach { (packageName, userId) ->
+            mutedErrorsIfRestartApps.forEach { [packageName, userId] ->
                 add(MutedAppBean(MutedAppBean.MuteType.UNTIL_REBOOTS, packageName, userId))
             }
             addAll(crashFloods.activeMutes(now))
@@ -2071,7 +2071,7 @@ object FrameworkHooker : YukiBaseHooker() {
                 }
             }
             registerReceiver(ACTION_COPY_SELF_CRASH, exported = false) { context, _ ->
-                val (userId, stackTrace) = selfCrash ?: return@registerReceiver
+                val [userId, stackTrace] = selfCrash ?: return@registerReceiver
                 val userContext = context.forUser(userId)
                 userContext.clipboardManager.copy(stackTrace, module.resources.getString(R.string.copy_error_stack))
                 context.notificationManager.cancel(APP_ERROR_TRACKER_NOTIFY_ID)
@@ -2201,9 +2201,9 @@ object FrameworkHooker : YukiBaseHooker() {
             onPushAppInfos { apps ->
                 val context = hostApplication ?: error("Host application is unavailable")
                 val contexts = apps.map { it.second }.distinct().associateWith { context.forUser(it) }
-                ArrayList(apps.map { (packageName, userId) -> contexts.getValue(userId).queryAppInfo(packageName, userId) })
+                ArrayList(apps.map { [packageName, userId] -> contexts.getValue(userId).queryAppInfo(packageName, userId) })
             }
-            onPushAppIcon { (packageName, userId) ->
+            onPushAppIcon { [packageName, userId] ->
                 val context = (hostApplication ?: error("Host application is unavailable")).forUser(userId)
                 val icon = context.appIconOf(packageName, isReturnNullIfNotFound = true) ?: return@onPushAppIcon null
                 ByteArrayOutputStream().use {

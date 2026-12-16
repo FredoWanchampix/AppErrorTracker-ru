@@ -73,7 +73,7 @@ class AppFilterSheet(
             binding.configToast to AppErrorConfigType.TOAST,
             binding.configNothing to AppErrorConfigType.NOTHING
         )
-        configOptions.forEach { (chip, type) -> chip.isChecked = type in initialFilters.configTypes }
+        configOptions.forEach { [chip, type] -> chip.isChecked = type in initialFilters.configTypes }
         binding.appSearchEdit.updateText(selectedApp?.packageName ?: initialFilters.name)
         val selectedConfigTypes = { configOptions.filter { it.first.isChecked }.map { it.second }.toSet() }
         val selectedAppType = {

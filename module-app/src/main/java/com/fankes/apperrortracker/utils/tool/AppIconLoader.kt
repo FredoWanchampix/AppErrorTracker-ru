@@ -140,14 +140,14 @@ class AppIconLoader(private val context: Context) {
         if (released || paused == isPaused) return
         paused = isPaused
         if (paused) return
-        pending.entries.removeAll { (key, references) ->
+        pending.entries.removeAll { [key, references] ->
             references.removeAll { reference ->
                 val view = reference.view.get()
                 view == null || view.tag != key
             }
             references.isEmpty() && drawableCallbacks[key].isNullOrEmpty()
         }
-        deferredIcons.forEach { (key, icon) -> bindIcon(key, icon) }
+        deferredIcons.forEach { [key, icon] -> bindIcon(key, icon) }
         deferredIcons.clear()
         queue.removeAll { it !in pending }
         loadNext()
