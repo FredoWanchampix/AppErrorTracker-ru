@@ -390,6 +390,7 @@ fun Context.copyToClipboard(content: String, showSuccessToast: Boolean = true) =
  * 跳转 APP 自身设置界面
  * @param packageName 包名
  * @param userId 所属用户 ID，跨用户启动需要宿主权限
+ * @return [Boolean] 是否成功提交启动请求，无法为指定用户启动时返回 false
  */
 fun Context.openSelfSetting(packageName: String = this.packageName, userId: Int = currentUserId) = runCatching {
     val intent = Intent().apply {
@@ -398,16 +399,20 @@ fun Context.openSelfSetting(packageName: String = this.packageName, userId: Int 
         data = Uri.fromParts("package", packageName, null)
     }
     if (userId != currentUserId) {
-        val user = checkNotNull(UserHandle::class.resolve().firstMethod {
+        val user = UserHandle::class.resolve().optional().firstMethodOrNull {
             name = "of"
             parameters(Int::class)
-        }.invoke<UserHandle>(userId))
-        Context::class.resolve().firstMethod {
+        }?.invoke<UserHandle>(userId) ?: return@runCatching false
+        val method = Context::class.resolve().optional().firstMethodOrNull {
             name = "startActivityAsUser"
             parameters(Intent::class, UserHandle::class)
-        }.of(this).invoke(intent, user)
+        } ?: return@runCatching false
+        method.of(this).invoke(intent, user)
     } else startActivity(intent)
-}.onFailure { toast(msg = "Cannot open \"$packageName\"") }
+    true
+}.onFailure { YLog.warn("Cannot open settings for \"$packageName\" for user $userId", it) }.getOrDefault(false).also {
+    if (!it) toast(msg = "Cannot open \"$packageName\"")
+}
 
 /**
  * 启动系统浏览器
@@ -439,14 +444,23 @@ fun Context.isAppCanOpened(packageName: String = this.packageName) =
  * 启动指定 APP
  * @param packageName APP 包名 - 默认为当前 APP
  * @param userId APP 用户 ID - 默认 0
+ * @return [Boolean] 是否成功提交启动请求，无法为指定用户启动时返回 false
  */
 fun Context.openApp(packageName: String = getPackageName(), userId: Int = 0) = runCatching {
-    val result = UserHandle::class.resolve().optional().firstMethodOrNull { name = "of" }?.invokeQuietly(userId)
-    Context::class.resolve().optional().firstMethodOrNull {
+    val intent = packageManager.getLaunchIntentForPackage(packageName) ?: return@runCatching false
+    val user = UserHandle::class.resolve().optional().firstMethodOrNull {
+        name = "of"
+        parameters(Int::class)
+    }?.invoke<UserHandle>(userId) ?: return@runCatching false
+    val method = Context::class.resolve().optional().firstMethodOrNull {
         name = "startActivityAsUser"
         parameters(Intent::class, UserHandle::class)
-    }?.of(this)?.invokeQuietly(packageManager.getLaunchIntentForPackage(packageName), result)
-}.onFailure { toast(msg = "Cannot start \"$packageName\"${if (userId > 0) " for user $userId" else ""}") }
+    } ?: return@runCatching false
+    method.of(this).invoke(intent, user)
+    true
+}.onFailure { YLog.warn("Cannot start \"$packageName\" for user $userId", it) }.getOrDefault(false).also {
+    if (!it) toast(msg = "Cannot start \"$packageName\"${if (userId > 0) " for user $userId" else ""}")
+}
 
 /**
  * 是否有 Root 权限

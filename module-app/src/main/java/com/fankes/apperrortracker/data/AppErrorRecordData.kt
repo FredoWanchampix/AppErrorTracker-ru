@@ -674,7 +674,9 @@ object AppErrorRecordData {
         }
         syncDirectory(legacyReportsFolder)
         // 未识别的文件留在原目录
-        if (legacyReportsFolder.list()?.isEmpty() == true) check(legacyReportsFolder.delete()) { "Cannot remove empty legacy report directory" }
+        if (legacyReportsFolder.list()?.isEmpty() == true) runCatching {
+            if (!legacyReportsFolder.delete()) YLog.warn("Cannot remove empty legacy report directory")
+        }.onFailure { YLog.warn("Cannot remove empty legacy report directory", it) }
         return migrated
     }
 

@@ -102,11 +102,11 @@ class ErrorDisplayDialog(
             override fun run() {
                 muteExpiresAt = SystemClock.elapsedRealtime() + CrashFloodTracker.MUTE_DURATION_MS
                 muteText.text = context.timedMuteText(muteExpiresAt)
-                uiHandler.postDelayed(this, 1_000L)
+                uiHandler?.postDelayed(this, 1_000L)
             }
         }
         binding.root.doOnAttach { refreshMuteTime.run() }
-        binding.root.doOnDetach { uiHandler.removeCallbacks(refreshMuteTime) }
+        binding.root.doOnDetach { uiHandler?.removeCallbacks(refreshMuteTime) }
         if (useMaterial3 && AndroidVersion.isAtLeast(AndroidVersion.S)) {
             val color = displayContext.getColorCompat(Android_R.color.system_accent1_600)
             arrayOf(
@@ -129,7 +129,7 @@ class ErrorDisplayDialog(
             alpha = if (isReportAvailable) 1f else 0.5f
         }
         binding.mutedTimedItem.setOnClickListener {
-            uiHandler.removeCallbacks(refreshMuteTime)
+            uiHandler?.removeCallbacks(refreshMuteTime)
             refreshMuteTime.run()
             dispatchAction(Action.MUTE_TIMED to muteExpiresAt)
         }
@@ -147,8 +147,8 @@ class ErrorDisplayDialog(
         items.forEach { it.isClickable = false }
         binding.root.doOnAttach { view ->
             val restoreClicks = Runnable { items.forEach { it.isClickable = it.isEnabled } }
-            uiHandler.postDelayed(restoreClicks, PREVENT_ACCIDENTAL_DELAY)
-            view.doOnDetach { uiHandler.removeCallbacks(restoreClicks) }
+            uiHandler?.postDelayed(restoreClicks, PREVENT_ACCIDENTAL_DELAY)
+            view.doOnDetach { uiHandler?.removeCallbacks(restoreClicks) }
         }
     }
 

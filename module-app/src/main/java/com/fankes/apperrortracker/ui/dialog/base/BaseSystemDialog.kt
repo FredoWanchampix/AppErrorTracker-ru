@@ -105,45 +105,38 @@ abstract class BaseSystemDialog<VB : ViewBinding>(
 
     /** 系统 UI 线程的 Handler，供当前弹窗提交和撤销任务 */
     protected val uiHandler by lazy {
-        Handler(checkNotNull(UiThreadClass.resolve().firstMethod {
-            name = "getHandler"
-            emptyParameters()
-        }.invoke<Handler>()).looper)
+        runCatching {
+            UiThreadClass.resolve().optional().firstMethodOrNull {
+                name = "getHandler"
+                emptyParameters()
+            }?.invoke<Handler>()?.let { Handler(it.looper) }
+        }.onFailure { YLog.error("Cannot resolve system UI handler", it) }.getOrNull()
     }
 
     /** 系统 UI 上下文，供弹窗使用系统窗口服务 */
     protected val systemUiContext by lazy {
-        val thread = checkNotNull(ActivityThreadClass.resolve().firstMethod {
-            name = "currentActivityThread"
-            emptyParameters()
-        }.invoke())
-        val context = thread.asResolver().optional(silent = true).firstMethodOrNull {
-            name = "getSystemUiContext"
-            emptyParameters()
-        }
-        // 没有独立的系统 UI 上下文则沿用系统弹窗使用的系统上下文
-        if (context != null) checkNotNull(context.invoke<Context>()) else systemContext
+        runCatching {
+            val thread = ActivityThreadClass.resolve().optional().firstMethodOrNull {
+                name = "currentActivityThread"
+                emptyParameters()
+            }?.invoke() ?: return@runCatching null
+            val context = thread.asResolver().optional(silent = true).firstMethodOrNull {
+                name = "getSystemUiContext"
+                emptyParameters()
+            }
+            // 没有独立的系统 UI 上下文则沿用系统弹窗使用的系统上下文
+            if (context != null) context.invoke<Context>() else systemContext
+        }.onFailure { YLog.error("Cannot resolve system UI context", it) }.getOrNull()
     }
 
-    /** 检查当前用户和屏幕状态是否允许显示此弹窗 */
-    fun canShow(): Boolean {
-        val currentUser = checkNotNull(ActivityManagerClass.resolve().firstMethod {
-            name = "getCurrentUser"
-            emptyParameters()
-        }.invoke<Int>())
-        // 与系统崩溃弹窗一致，允许前台用户及其关联资料，不允许无关后台用户
-        val profiles = checkNotNull(UserManager::class.resolve().firstMethod {
-            name = "getProfileIds"
-            parameters(Int::class, Boolean::class)
-        }.of(checkNotNull(systemUiContext.getSystemService<UserManager>())).invoke<IntArray>(currentUser, false))
-        val reason = when {
-            userId !in profiles -> "user $userId is not a profile of current user $currentUser"
-            systemUiContext.getSystemService<PowerManager>()?.isInteractive != true -> "screen is not interactive"
-            systemUiContext.getSystemService<KeyguardManager>()?.isKeyguardLocked == true -> "keyguard is locked"
-            else -> return true
-        }
-        YLog.warn("Cannot show system dialog: $reason")
-        return false
+    /**
+     * 检查当前用户和屏幕状态是否允许显示此弹窗，无法确认时不允许展示
+     * @param onFailure 无法查询展示条件时在当前线程回调
+     */
+    fun canShow(onFailure: () -> Unit = {}): Boolean {
+        val allowed = visibilityState()
+        if (allowed == null) onFailure()
+        return allowed == true
     }
 
     /** 是否允许使用返回键或点击窗口外取消 */
@@ -183,56 +176,69 @@ abstract class BaseSystemDialog<VB : ViewBinding>(
                 if (current) callback()
             }.onFailure { YLog.error("Cannot handle system dialog callback", it) }
         }
-        val scheduled = uiHandler.post {
-            runCatching {
-                if (!isCurrent()) return@post
-                dismissWindow()
-                if (!canShow()) {
-                    postCallback(onBlocked)
-                    return@post
-                }
-                fun postAction(action: A, allowed: Boolean) {
-                    if (action != closeAction) postCallback(forAction = true, callback = {
-                        if (allowed && canShow()) onAction(action)
-                        else if (cancelAction != null || !isCancelable) onBlocked()
-                    })
-                }
-                val handleAction: (A) -> Unit = { action ->
-                    runCatching handleAction@{
-                        if (dialog?.isShowing != true || !isActionCurrent()) return@handleAction
-                        val allowed = canShow()
-                        // 按钮关窗后，宿主线程仍可检查并执行当前操作
-                        dismissWindow()
-                        postAction(action, allowed)
-                    }.onFailure { YLog.error("Cannot run system dialog action", it) }
-                }
-                val windowDialog = createDialog { bindContent(handleAction) }
-                if (cancelAction != null) windowDialog.setOnCancelListener {
-                    runCatching {
-                        if (dialog === windowDialog && isActionCurrent()) {
+        val scheduled = runCatching {
+            uiHandler?.post {
+                runCatching {
+                    if (!isCurrent()) return@post
+                    dismissWindow()
+                    val context = systemUiContext
+                    if (context == null) {
+                        postCallback(onFailure)
+                        return@post
+                    }
+                    val allowed = visibilityState()
+                    if (allowed != true) {
+                        postCallback(if (allowed == null) onFailure else onBlocked)
+                        return@post
+                    }
+                    fun postAction(action: A, allowed: Boolean) {
+                        if (action != closeAction) postCallback(forAction = true, callback = {
+                            if (allowed && canShow()) onAction(action)
+                            else if (cancelAction != null || !isCancelable) onBlocked()
+                        })
+                    }
+                    val handleAction: (A) -> Unit = { action ->
+                        runCatching handleAction@{
+                            if (dialog?.isShowing != true || !isActionCurrent()) return@handleAction
                             val allowed = canShow()
-                            clearWindowReferences()
-                            postAction(cancelAction, allowed)
-                        }
-                    }.onFailure { YLog.error("Cannot cancel system dialog", it) }
+                            // 按钮关窗后，宿主线程仍可检查并执行当前操作
+                            dismissWindow()
+                            postAction(action, allowed)
+                        }.onFailure { YLog.error("Cannot run system dialog action", it) }
+                    }
+                    val windowDialog = createDialog(context) { bindContent(handleAction) }
+                    if (cancelAction != null) windowDialog.setOnCancelListener {
+                        runCatching {
+                            if (dialog === windowDialog && isActionCurrent()) {
+                                val allowed = canShow()
+                                clearWindowReferences()
+                                postAction(cancelAction, allowed)
+                            }
+                        }.onFailure { YLog.error("Cannot cancel system dialog", it) }
+                    }
+                    windowDialog.setOnDismissListener {
+                        if (dialog === windowDialog) clearWindowReferences()
+                    }
+                    if (!isCurrent()) {
+                        clearWindowReferences()
+                        return@post
+                    }
+                    val stillAllowed = visibilityState()
+                    if (stillAllowed != true) {
+                        clearWindowReferences()
+                        postCallback(if (stillAllowed == null) onFailure else onBlocked)
+                        return@post
+                    }
+                    dialog = windowDialog
+                    windowDialog.show()
+                    if (!isCurrent()) dismissWindow()
+                }.onFailure {
+                    dismissWindow()
+                    YLog.error("Cannot show system dialog", it)
+                    postCallback(onFailure)
                 }
-                windowDialog.setOnDismissListener {
-                    if (dialog === windowDialog) clearWindowReferences()
-                }
-                if (!isCurrent() || !canShow()) {
-                    clearWindowReferences()
-                    if (isCurrent()) postCallback(onBlocked)
-                    return@post
-                }
-                dialog = windowDialog
-                windowDialog.show()
-                if (!isCurrent()) dismissWindow()
-            }.onFailure {
-                dismissWindow()
-                YLog.error("Cannot show system dialog", it)
-                postCallback(onFailure)
-            }
-        }
+            } == true
+        }.onFailure { YLog.error("Cannot enqueue system dialog", it) }.getOrDefault(false)
         if (!scheduled && isCurrent()) {
             YLog.error("Cannot enqueue system dialog")
             postCallback(onFailure)
@@ -242,19 +248,52 @@ abstract class BaseSystemDialog<VB : ViewBinding>(
     /** 在系统 UI 线程更新当前仍显示的窗口内容，不重建窗口 */
     protected fun updateContent(update: (VB) -> Unit) {
         val id = requestId.get()
-        uiHandler.post {
+        val scheduled = uiHandler?.post {
             runCatching {
                 if (requestId.get() == id && dialog?.isShowing == true) baseBinding?.let(update)
             }.onFailure { YLog.error("Cannot update system dialog content", it) }
-        }
+        } == true
+        if (!scheduled) YLog.warn("Cannot enqueue system dialog content update")
     }
 
     /** 作废待处理的展示和操作，并在窗口所属线程关闭弹窗 */
     @Synchronized
     fun dismiss() {
         requestId.incrementAndGet()
-        uiHandler.removeCallbacksAndMessages(null)
-        uiHandler.post { dismissWindow() }
+        val handler = uiHandler ?: return
+        handler.removeCallbacksAndMessages(null)
+        if (!handler.post { dismissWindow() }) YLog.warn("Cannot enqueue system dialog dismissal")
+    }
+
+    private fun visibilityState(): Boolean? {
+        val allowed = runCatching {
+            val context = systemUiContext ?: return@runCatching null
+            val currentUser = ActivityManagerClass.resolve().optional().firstMethodOrNull {
+                name = "getCurrentUser"
+                emptyParameters()
+            }?.invoke<Int>() ?: return@runCatching null
+            val userManager = context.getSystemService<UserManager>() ?: return@runCatching null
+            // 与系统崩溃弹窗一致，允许前台用户及其关联资料，不允许无关后台用户
+            val profiles = UserManager::class.resolve().optional().firstMethodOrNull {
+                name = "getProfileIds"
+                parameters(Int::class, Boolean::class)
+            }?.of(userManager)?.invoke<IntArray>(currentUser, false) ?: return@runCatching null
+            val interactive = context.getSystemService<PowerManager>()?.isInteractive ?: return@runCatching null
+            val locked = context.getSystemService<KeyguardManager>()?.isKeyguardLocked ?: return@runCatching null
+            val reason = when {
+                userId !in profiles -> "user $userId is not a profile of current user $currentUser"
+                !interactive -> "screen is not interactive"
+                locked -> "keyguard is locked"
+                else -> null
+            }
+            if (reason != null) YLog.warn("Cannot show system dialog: $reason")
+            reason == null
+        }.getOrElse {
+            YLog.warn("Cannot check system dialog visibility", it)
+            return null
+        }
+        if (allowed == null) YLog.warn("Cannot check system dialog visibility: required system information is unavailable")
+        return allowed
     }
 
     private fun dismissWindow() {
@@ -270,12 +309,12 @@ abstract class BaseSystemDialog<VB : ViewBinding>(
     }
 
     /** 使用模块资源在系统 UI 线程装配窗口，并用带主题的 inflater 创建内容 */
-    private fun createDialog(bindContent: () -> Unit): Dialog {
+    private fun createDialog(uiContext: Context, bindContent: () -> Unit): Dialog {
         val style = if (useMaterial3)
             R.style.Theme_AppErrorTracker_SystemErrorDialog_Material3
         else R.style.Theme_AppErrorTracker_SystemErrorDialog
         val theme = resources.newTheme().apply { applyStyle(style, true) }
-        baseDisplayContext = object : ContextThemeWrapper(systemUiContext, theme) {
+        baseDisplayContext = object : ContextThemeWrapper(uiContext, theme) {
             override fun getResources() = this@BaseSystemDialog.resources
             override fun getAssets() = this@BaseSystemDialog.resources.assets
             override fun getClassLoader() = this@BaseSystemDialog.javaClass.classLoader

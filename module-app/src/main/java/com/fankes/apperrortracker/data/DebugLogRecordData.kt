@@ -106,19 +106,23 @@ object DebugLogRecordData {
      *
      * 从最新的日志文件开始向前读取，凑够条数就停止
      * @param limit 最大条数
-     * @return [ArrayList]<[DebugLogBean]> 按时间从旧到新排序
+     * @return [ArrayList]<[DebugLogBean]> 按时间从旧到新排序，读取失败时为 null
      */
-    fun readLatest(limit: Int): ArrayList<DebugLogBean> {
+    fun readLatest(limit: Int): ArrayList<DebugLogBean>? {
         flush()
         return synchronized(lock) {
-            arrayListOf<DebugLogBean>().also { result ->
-                runCatching {
-                    folder?.listFiles { it.extension == "log" }?.sortedByDescending { it.name }?.forEach { file ->
-                        if (result.size >= limit) return@forEach
-                        result.addAll(0, readLatest(file, limit - result.size))
-                    }
-                }.onFailure { YLog.error("Can't read debug logs", it) }
-            }
+            runCatching {
+                val folder = folder ?: return@runCatching null.also { YLog.warn("Debug log storage is not initialized") }
+                val result = arrayListOf<DebugLogBean>()
+                if (!folder.exists()) return@runCatching result
+                val files = folder.listFiles { it.extension == "log" }
+                    ?: return@runCatching null.also { YLog.warn("Cannot list debug logs in $folder") }
+                files.sortedByDescending { it.name }.forEach { file ->
+                    if (result.size >= limit) return@forEach
+                    result.addAll(0, readLatest(file, limit - result.size))
+                }
+                result
+            }.onFailure { YLog.error("Can't read debug logs", it) }.getOrNull()
         }
     }
 
@@ -151,9 +155,15 @@ object DebugLogRecordData {
         return logs.asReversed()
     }
 
-    /** 清除全部日志和文件 */
+    /**
+     * 清除全部日志和文件
+     * @return 是否清除成功
+     */
     fun clearAll() = synchronized(lock) {
-        YLog.clear()
-        runCatching { folder?.deleteRecursively() }
+        runCatching {
+            YLog.clear()
+            val folder = folder ?: return@runCatching false.also { YLog.warn("Debug log storage is not initialized") }
+            folder.deleteRecursively().also { if (!it) YLog.warn("Cannot delete debug logs in $folder") }
+        }.onFailure { YLog.error("Can't clear debug logs", it) }.getOrDefault(false)
     }
 }

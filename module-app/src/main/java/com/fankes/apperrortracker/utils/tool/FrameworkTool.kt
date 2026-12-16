@@ -45,7 +45,10 @@ import com.highcapable.yukihookapi.hook.log.YLog
 import com.highcapable.yukihookapi.hook.param.PackageParam
 import com.highcapable.yukihookapi.hook.xposed.channel.data.ChannelData
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -61,7 +64,6 @@ import java.security.MessageDigest
 import java.util.UUID
 import java.util.zip.GZIPInputStream
 import java.util.zip.GZIPOutputStream
-import kotlin.concurrent.thread
 import kotlin.coroutines.resume
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -76,8 +78,8 @@ object FrameworkTool {
     private const val CALL_APP_USERS_GET = "call_app_users_get"
     private const val CALL_REPORT_RECORDING_PAUSED_GET = "report_recording_paused_get"
     private const val CALL_DEBUG_LOG_DATA_CLEAR = "call_debug_log_data_clear"
-    private const val CALL_DEBUG_LOG_DATA_CLEAR_RESULT = "call_debug_log_data_clear_result"
 
+    private val CALL_DEBUG_LOG_DATA_CLEAR_RESULT = ChannelData<Boolean>("call_debug_log_data_clear_result")
     private val CALL_DEBUG_LOG_DATA_GET = ChannelData<Int>("call_debug_log_data_get")
     private val CALL_APP_LIST_DATA_GET = ChannelData<AppFiltersBean>("call_app_info_list_data_get")
     private val CALL_APP_LIST_DATA_GET_RESULT = ChannelData<ArrayList<AppInfoBean>>("call_app_info_list_data_get_result")
@@ -205,19 +207,23 @@ object FrameworkTool {
 
         /**
          * 监听发送已安装 APP 列表数组
-         * @param result 回调数据
+         * @param scope 宿主查询作用域，卸载模块时取消
+         * @param result 回调数据，查询失败时为 null
          */
-        fun onPushAppListData(result: (AppFiltersBean) -> ArrayList<AppInfoBean>) {
+        fun onPushAppListData(scope: CoroutineScope, result: suspend (AppFiltersBean) -> ArrayList<AppInfoBean>?) {
             instance?.dataChannel?.with {
                 wait(CALL_APP_LIST_DATA_GET) { filters ->
-                    thread(isDaemon = true, name = "AppListQuery") {
+                    scope.launch {
                         runCatching {
-                            val apps = runCatching { result(filters) }.getOrElse {
-                                YLog.error("Cannot query installed apps", it)
-                                arrayListOf()
+                            withContext(Dispatchers.IO) {
+                                val apps = result(filters)
+                                ensureActive()
+                                apps?.let { put(CALL_APP_LIST_DATA_GET_RESULT, it) }
                             }
-                            put(CALL_APP_LIST_DATA_GET_RESULT, apps)
-                        }.onFailure { YLog.error("Cannot deliver installed apps query", it) }
+                        }.onFailure {
+                            if (it is CancellationException) throw it
+                            YLog.error("Cannot deliver installed apps query", it)
+                        }
                     }
                 }
             }
@@ -225,11 +231,14 @@ object FrameworkTool {
 
         /**
          * 监听系统用户列表查询
-         * @param result 系统用户列表
+         * @param result 系统用户列表，查询失败时为 null
          */
-        fun onPushAppUsers(result: () -> ArrayList<AppUserBean>) {
+        fun onPushAppUsers(result: () -> ArrayList<AppUserBean>?) {
             instance?.dataChannel?.with {
-                wait(CALL_APP_USERS_GET) { put(CALL_APP_USERS_RESULT, result()) }
+                wait(CALL_APP_USERS_GET) {
+                    val users = runCatching(result).onFailure { YLog.error("Cannot query system users", it) }.getOrNull()
+                    users?.let { put(CALL_APP_USERS_RESULT, it) }
+                }
             }
         }
 
@@ -247,19 +256,27 @@ object FrameworkTool {
 
         /**
          * 监听按包名和用户查询当前应用信息
+         * @param scope 宿主查询作用域，卸载模块时取消
          * @param result 查询结果
          */
-        fun onPushAppInfos(result: (ArrayList<Pair<String, Int>>) -> ArrayList<AppInfoBean>) {
+        fun onPushAppInfos(scope: CoroutineScope, result: suspend (ArrayList<Pair<String, Int>>) -> ArrayList<AppInfoBean>) {
             instance?.dataChannel?.with {
                 wait(CALL_APP_INFOS_GET) { [requestId, apps] ->
-                    thread(isDaemon = true, name = "AppInfoQuery") {
+                    scope.launch {
                         runCatching {
-                            val infos = runCatching { result(apps) }.getOrElse {
-                                YLog.error("Cannot query app information", it)
-                                arrayListOf()
+                            withContext(Dispatchers.IO) {
+                                val infos = runCatching { result(apps) }.getOrElse {
+                                    if (it is CancellationException) throw it
+                                    YLog.error("Cannot query app information", it)
+                                    arrayListOf()
+                                }
+                                ensureActive()
+                                put(CALL_APP_INFOS_RESULT, requestId to infos)
                             }
-                            put(CALL_APP_INFOS_RESULT, requestId to infos)
-                        }.onFailure { YLog.error("Cannot deliver app information query for $requestId", it) }
+                        }.onFailure {
+                            if (it is CancellationException) throw it
+                            YLog.error("Cannot deliver app information query for $requestId", it)
+                        }
                     }
                 }
             }
@@ -267,19 +284,27 @@ object FrameworkTool {
 
         /**
          * 监听按需获取应用图标，图标在后台读取并转换为 PNG
+         * @param scope 宿主查询作用域，卸载模块时取消
          * @param result 查询结果
          */
-        fun onPushAppIcon(result: (Pair<String, Int>) -> ByteArray?) {
+        fun onPushAppIcon(scope: CoroutineScope, result: suspend (Pair<String, Int>) -> ByteArray?) {
             instance?.dataChannel?.with {
                 wait(CALL_APP_ICON_GET) { [requestId, app] ->
-                    thread(isDaemon = true, name = "AppIconQuery") {
+                    scope.launch {
                         runCatching {
-                            val bytes = runCatching { result(app) }.getOrElse {
-                                YLog.error("Cannot load app icon for ${app.first} --user ${app.second}", it)
-                                null
+                            withContext(Dispatchers.IO) {
+                                val bytes = runCatching { result(app) }.getOrElse {
+                                    if (it is CancellationException) throw it
+                                    YLog.error("Cannot load app icon for ${app.first} --user ${app.second}", it)
+                                    null
+                                }
+                                ensureActive()
+                                put(CALL_APP_ICON_RESULT, requestId to bytes)
                             }
-                            put(CALL_APP_ICON_RESULT, requestId to bytes)
-                        }.onFailure { YLog.error("Cannot deliver app icon query for $requestId", it) }
+                        }.onFailure {
+                            if (it is CancellationException) throw it
+                            YLog.error("Cannot deliver app icon query for $requestId", it)
+                        }
                     }
                 }
             }
@@ -287,14 +312,23 @@ object FrameworkTool {
 
         /**
          * 监听发送调试日志数组
-         * @param result 回调要获取的最大条数，回调数据
+         * @param scope 宿主查询作用域，卸载模块时取消
+         * @param result 回调要获取的最大条数，读取失败时返回 null
          */
-        fun onPushDebugLogData(result: (Int) -> ArrayList<DebugLogBean>) {
+        fun onPushDebugLogData(scope: CoroutineScope, result: suspend (Int) -> ArrayList<DebugLogBean>?) {
             instance?.dataChannel?.with {
                 wait(CALL_DEBUG_LOG_DATA_GET) { limit ->
-                    thread(isDaemon = true, name = "DebugLogQuery") {
-                        runCatching { put(CALL_DEBUG_LOG_DATA_GET_RESULT, result(limit)) }
-                            .onFailure { YLog.error("Cannot deliver debug logs", it) }
+                    scope.launch {
+                        runCatching {
+                            withContext(Dispatchers.IO) {
+                                val logs = result(limit)
+                                ensureActive()
+                                logs?.let { put(CALL_DEBUG_LOG_DATA_GET_RESULT, it) }
+                            }
+                        }.onFailure {
+                            if (it is CancellationException) throw it
+                            YLog.error("Cannot deliver debug logs", it)
+                        }
                     }
                 }
             }
@@ -302,13 +336,13 @@ object FrameworkTool {
 
         /**
          * 监听清空调试日志
-         * @param callback 回调
+         * @param callback 回调清除是否成功
          */
-        fun onClearDebugLogData(callback: () -> Unit) {
+        fun onClearDebugLogData(callback: () -> Boolean) {
             instance?.dataChannel?.with {
                 wait(CALL_DEBUG_LOG_DATA_CLEAR) {
-                    callback()
-                    put(CALL_DEBUG_LOG_DATA_CLEAR_RESULT)
+                    val cleared = runCatching(callback).onFailure { YLog.error("Cannot clear debug logs", it) }.getOrDefault(false)
+                    put(CALL_DEBUG_LOG_DATA_CLEAR_RESULT, cleared)
                 }
             }
         }
@@ -576,7 +610,7 @@ object FrameworkTool {
      * 获取已安装 APP 列表数组
      * @param context 实例
      * @param appFilters 过滤条件
-     * @param result 回调数据
+     * @param result 回调数据，查询失败或超时时为 null
      */
     fun fetchAppListData(context: Context, appFilters: AppFiltersBean, result: (ArrayList<AppInfoBean>?) -> Unit) =
         request(context, CALL_APP_LIST_DATA_GET_RESULT.key, result) { receive ->
@@ -589,7 +623,7 @@ object FrameworkTool {
     /**
      * 获取系统用户列表与名称
      * @param context 实例
-     * @param result 回调数据，失败时为空
+     * @param result 回调数据，查询失败或超时时为 null
      */
     fun fetchAppUsers(context: Context, result: (ArrayList<AppUserBean>?) -> Unit) =
         request(context, CALL_APP_USERS_RESULT.key, { users ->
@@ -686,7 +720,7 @@ object FrameworkTool {
      * 只获取最新的指定条数，避免日志较多时通过广播传回的数据占满 Binder 缓冲区
      * @param context 实例
      * @param limit 最大条数
-     * @param result 回调数据 - 按时间从旧到新排序，10 秒无响应时为 null
+     * @param result 回调数据 - 按时间从旧到新排序，读取失败或 10 秒无响应时为 null
      */
     fun fetchDebugLogData(context: Context, limit: Int, result: (ArrayList<DebugLogBean>?) -> Unit) =
         request(context, CALL_DEBUG_LOG_DATA_GET_RESULT.key, result) { receive ->
@@ -699,12 +733,12 @@ object FrameworkTool {
     /**
      * 清空调试日志
      * @param context 实例
-     * @param callback 是否收到宿主确认，超时为 false
+     * @param callback 是否清除成功，失败或超时为 false
      */
     fun clearDebugLogData(context: Context, callback: (Boolean) -> Unit) =
-        request(context, CALL_DEBUG_LOG_DATA_CLEAR_RESULT, { callback(it != null) }) { receive ->
+        request(context, CALL_DEBUG_LOG_DATA_CLEAR_RESULT.key, { callback(it == true) }) { receive ->
             context.systemDataChannel().with {
-                wait(CALL_DEBUG_LOG_DATA_CLEAR_RESULT) { receive(Unit) }
+                wait(CALL_DEBUG_LOG_DATA_CLEAR_RESULT, result = receive)
                 put(CALL_DEBUG_LOG_DATA_CLEAR)
             }
         }
