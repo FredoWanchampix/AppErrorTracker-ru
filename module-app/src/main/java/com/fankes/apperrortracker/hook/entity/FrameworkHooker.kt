@@ -1569,7 +1569,8 @@ object FrameworkHooker : YukiBaseHooker() {
     }?.get<Int>() == incident.report.pid && incident.report.pid > 0
 
     private fun probeAnrRecovery(incident: AnrIncident) {
-        if (incident.pingPending || !isSameAnrProcess(incident) ||
+        if (incident.pingPending || !isSameAnrProcess(incident) || incident.nativeDialog == null ||
+            incident.presentedRequest !== anrUiRequests[incident.process] ||
             !incident.report.anrError.reason.contains("Input dispatching", ignoreCase = true)) return
         val thread = anrApplicationThread(incident) ?: return
         val probe = thread.asResolver().optional(silent = true).firstMethodOrNull {
@@ -1582,16 +1583,22 @@ object FrameworkHooker : YukiBaseHooker() {
             superclass()
         } ?: return probeLegacyAnrRecovery(incident, thread)
         // 旧系统没有 schedulePing，空 Activity token 的 direct actions 请求同样在主线程回调，不执行应用操作
-        val reference = WeakReference(incident)
+        val binder = (thread as? IInterface)?.asBinder() ?: return
+        val token = AnrRecoveryToken(incident, incident.presentedRequest, binder)
+        incident.recoveryToken = token
         incident.pingPending = true
         val listenerClass = RemoteCallback_OnResultListenerClass
         val listener = Proxy.newProxyInstance(listenerClass.classLoader, arrayOf(listenerClass)) { proxy, method, args ->
             when (method.name) {
                 "onResult" -> {
                     runCatching {
-                        val current = reference.get()
-                        if (!isReleased && current != null && current.active &&
-                            anrIncidents[current.process] === current && isSameAnrProcess(current)) {
+                        val current = token.incident.get()
+                        if (!isReleased && current != null && current.active && current.recoveryToken === token &&
+                            anrIncidents[current.process] === current && anrUiRequests[current.process] === token.request.get() &&
+                            current.presentedRequest === token.request.get() && current.nativeDialog === token.native.get() &&
+                            isSameAnrProcess(current) && (anrApplicationThread(current) as? IInterface)?.asBinder() == token.thread) {
+                            current.recoveryToken = null
+                            current.pingPending = false
                             val native = current.nativeDialog
                             val request = anrUiRequests[current.process]
                             val service = native?.asResolver()?.optional()?.firstFieldOrNull {
@@ -2040,11 +2047,8 @@ object FrameworkHooker : YukiBaseHooker() {
                         }
                         runCatching {
                             anrIncidents[process]?.let { incident ->
-                                if (incident.recoveryToken != null) {
-                                    incident.recoveryToken = null
-                                    incident.pingPending = false
-                                }
-                                probeAnrRecovery(incident)
+                                incident.recoveryToken = null
+                                incident.pingPending = false
                             }
                             prepareAnrUi(request)
                         }.onFailure {
