@@ -783,14 +783,16 @@ object FrameworkHooker : YukiBaseHooker() {
                 cancelAnrNotification(incident)
                 incident.retry?.let(anrMainHandler::removeCallbacks)
                 incident.renderer?.dismiss()
-                if (!incident.waited) incident.nativeDialog?.let { sendAnrAction(it, ANR_WAIT) }
+                if (incident.presentedRequest === anrUiRequests[incident.process] && !incident.waited)
+                    incident.waited = incident.nativeDialog?.let { sendAnrAction(it, ANR_WAIT) } == true
             }
             anrUiRequests.values.forEach { request ->
                 request.active = false
                 request.retry?.let(anrMainHandler::removeCallbacks)
-                if (anrIncidents[request.process]?.nativeDialog == null) runCatching {
-                    request.nativeDialog?.let { sendAnrAction(it, ANR_WAIT) }
-                        ?: completeAnrPreparationAction(request, close = false)
+                val incident = anrIncidents[request.process]
+                if (incident == null || incident.presentedRequest !== request || !incident.waited) runCatching {
+                    val sent = request.nativeDialog?.let { sendAnrAction(it, ANR_WAIT) } == true
+                    if (!sent) completeAnrPreparationAction(request, close = false)
                 }.onFailure { YLog.error("Cannot release common ANR request", it) }
             }
             anrUiRequests.clear()
