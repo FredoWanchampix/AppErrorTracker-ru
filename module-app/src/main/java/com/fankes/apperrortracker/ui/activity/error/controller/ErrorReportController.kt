@@ -53,6 +53,7 @@ import com.fankes.apperrortracker.databinding.ActivityErrorReportDetailBinding
 import com.fankes.apperrortracker.ui.activity.base.BaseActivity
 import com.fankes.apperrortracker.ui.window.AppPopupMenu
 import com.fankes.apperrortracker.utils.factory.copyToClipboard
+import com.fankes.apperrortracker.utils.factory.currentUserId
 import com.fankes.apperrortracker.utils.factory.openSelfSetting
 import com.fankes.apperrortracker.utils.factory.showReportStorageNotice
 import com.fankes.apperrortracker.utils.factory.timedMuteText
@@ -442,7 +443,13 @@ class ErrorReportController(
             binding.appInfoItem.isClickable = false
             if (info.isInstalled) {
                 binding.appInfoItem.setOnClickListener { updateAppInfoItem(openSettings = true) }
-                if (openSettings) activity.openSelfSetting(app.first)
+                if (openSettings) {
+                    if (app.second != currentUserId)
+                        FrameworkTool.openAppSettings(activity, app.first, app.second) { opened ->
+                            if (!opened && !activity.isDestroyed) activity.toast(msg = "Cannot open \"${app.first}\"")
+                        }
+                    else activity.openSelfSetting(app.first)
+                }
             }
         }
     }

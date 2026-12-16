@@ -2202,6 +2202,9 @@ object FrameworkHooker : YukiBaseHooker() {
                 unmute = ::unmuteErrorApp,
                 unmuteAll = ::unmuteAllErrorApps
             )
+            onOpenAppSettings { packageName, userId ->
+                (hostApplication ?: error("Host application is unavailable")).openSelfSetting(packageName, userId).isSuccess
+            }
             onPushDebugLogData { DebugLogRecordData.readLatest(it) }
             onClearDebugLogData { DebugLogRecordData.clearAll() }
             onPushAppInfos { apps ->
@@ -2473,7 +2476,7 @@ object FrameworkHooker : YukiBaseHooker() {
             onAction = action@{ action, expiresAt ->
                 if (action != ErrorDisplayDialog.Action.REPORT && !isAllowed()) return@action
                 when (action) {
-                    ErrorDisplayDialog.Action.APP_INFO -> context.openSelfSetting(packageName).getOrThrow()
+                    ErrorDisplayDialog.Action.APP_INFO -> context.openSelfSetting(packageName, userId).getOrThrow()
                     ErrorDisplayDialog.Action.REOPEN -> context.openApp(packageName, userId).getOrThrow()
                     ErrorDisplayDialog.Action.MUTE_TIMED -> addTimedManualMute(context, packageName, userId, expiresAt)
                     ErrorDisplayDialog.Action.REPORT -> context.startActivity(

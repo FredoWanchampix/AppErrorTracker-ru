@@ -389,13 +389,24 @@ fun Context.copyToClipboard(content: String, showSuccessToast: Boolean = true) =
 /**
  * 跳转 APP 自身设置界面
  * @param packageName 包名
+ * @param userId 所属用户 ID，跨用户启动需要宿主权限
  */
-fun Context.openSelfSetting(packageName: String = this.packageName) = runCatching {
-    startActivity(Intent().apply {
+fun Context.openSelfSetting(packageName: String = this.packageName, userId: Int = currentUserId) = runCatching {
+    val intent = Intent().apply {
         flags = Intent.FLAG_ACTIVITY_NEW_TASK
         action = Settings.ACTION_APPLICATION_DETAILS_SETTINGS
         data = Uri.fromParts("package", packageName, null)
-    })
+    }
+    if (userId != currentUserId) {
+        val user = checkNotNull(UserHandle::class.resolve().firstMethod {
+            name = "of"
+            parameters(Int::class)
+        }.invoke<UserHandle>(userId))
+        Context::class.resolve().firstMethod {
+            name = "startActivityAsUser"
+            parameters(Intent::class, UserHandle::class)
+        }.of(this).invoke(intent, user)
+    } else startActivity(intent)
 }.onFailure { toast(msg = "Cannot open \"$packageName\"") }
 
 /**

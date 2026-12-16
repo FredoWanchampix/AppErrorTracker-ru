@@ -82,6 +82,8 @@ object FrameworkTool {
     private val CALL_APP_LIST_DATA_GET = ChannelData<AppFiltersBean>("call_app_info_list_data_get")
     private val CALL_APP_LIST_DATA_GET_RESULT = ChannelData<ArrayList<AppInfoBean>>("call_app_info_list_data_get_result")
     private val CALL_APP_USERS_RESULT = ChannelData<ArrayList<AppUserBean>>("call_app_users_result")
+    private val CALL_APP_SETTINGS_OPEN = ChannelData<Pair<String, Int>>("call_app_settings_open")
+    private val CALL_APP_SETTINGS_OPEN_RESULT = ChannelData<Boolean>("call_app_settings_open_result")
     private val CALL_REPORT_RECORDING_PAUSED_RESULT = ChannelData<Boolean>("report_recording_paused_result")
     private val CALL_DEBUG_LOG_DATA_GET_RESULT = ChannelData<ArrayList<DebugLogBean>>("call_debug_log_data_get_result")
 
@@ -228,6 +230,18 @@ object FrameworkTool {
         fun onPushAppUsers(result: () -> ArrayList<AppUserBean>) {
             instance?.dataChannel?.with {
                 wait(CALL_APP_USERS_GET) { put(CALL_APP_USERS_RESULT, result()) }
+            }
+        }
+
+        /**
+         * 监听按包名和用户打开应用设置
+         * @param open 回调包名和用户 ID，返回是否启动成功
+         */
+        fun onOpenAppSettings(open: (String, Int) -> Boolean) {
+            instance?.dataChannel?.with {
+                wait(CALL_APP_SETTINGS_OPEN) { [packageName, userId] ->
+                    put(CALL_APP_SETTINGS_OPEN_RESULT, open(packageName, userId))
+                }
             }
         }
 
@@ -585,6 +599,21 @@ object FrameworkTool {
             context.systemDataChannel().with {
                 wait(CALL_APP_USERS_RESULT, result = receive)
                 put(CALL_APP_USERS_GET)
+            }
+        }
+
+    /**
+     * 通过系统宿主为指定用户打开应用设置
+     * @param context 实例
+     * @param packageName APP 包名
+     * @param userId 用户 ID
+     * @param result 回调启动结果，超时或失败时为 false
+     */
+    fun openAppSettings(context: Context, packageName: String, userId: Int, result: (Boolean) -> Unit) =
+        request(context, CALL_APP_SETTINGS_OPEN_RESULT.key, { result(it == true) }) { receive ->
+            context.systemDataChannel().with {
+                wait(CALL_APP_SETTINGS_OPEN_RESULT, result = receive)
+                put(CALL_APP_SETTINGS_OPEN, packageName to userId)
             }
         }
 
