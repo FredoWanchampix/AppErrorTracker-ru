@@ -2317,8 +2317,10 @@ object FrameworkHooker : YukiBaseHooker() {
         // 模块自身崩溃由 handleAppErrorReport 统一处理（通知 + 日志），这里不展示任何 UI
         if (packageName == BuildConfigWrapper.APPLICATION_ID) return
 
+        val userContext = context.forUser(userId)
+
         /** 当前 APP 名称 */
-        val appName = appInfo?.let { context.appNameOf(it.packageName).ifBlank { it.packageName } } ?: packageName
+        val appName = appInfo?.let { userContext.appNameOf(it.packageName, it).ifBlank { it.packageName } } ?: packageName
 
         /** 当前 APP 名称 (包含用户名称) */
         val appNameWithUser = context.appNameWithUser(appName, userId)
@@ -2336,7 +2338,7 @@ object FrameworkHooker : YukiBaseHooker() {
         /** 重新打开选项的显示条件 - 对话框与通知保持一致 */
         val isShowReopenButton by lazy {
             isActualApp && (isRepeatingCrash.not() || ConfigData.isEnableAlwaysShowsReopenAppOptions) &&
-                context.isAppCanOpened(packageName) && isMainProcess
+                userContext.isAppCanOpened(packageName) && isMainProcess
         }
 
         /** 使用通知推送异常信息 */
@@ -2380,7 +2382,7 @@ object FrameworkHooker : YukiBaseHooker() {
                     else R.string.app_errors_tip
                 ),
                 icon = IconCompat.createWithBitmap(module.resources.getDrawableCompat(R.drawable.ic_notify).toBitmap()),
-                largeIcon = context.appIconOf(packageName)?.toBitmap(),
+                largeIcon = userContext.appIconOf(packageName)?.toBitmap(),
                 color = 0xFFFF6200.toInt(),
                 intent = fileName?.let { ErrorReportDetailActivity.intent(it).apply { data = it.toUri() } },
                 notificationId = 0,
@@ -2493,7 +2495,8 @@ object FrameworkHooker : YukiBaseHooker() {
      * @param info 系统错误报告数据实例
      */
     private fun AppErrorProcessData.handleAppErrorReport(context: Context, info: ApplicationErrorReport.CrashInfo?): Boolean {
-        val report = AppErrorReportBean.cloneError(context, pid, userId, appInfo?.packageName, info).apply {
+        val userContext = context.forUser(userId)
+        val report = AppErrorReportBean.cloneError(userContext, pid, userId, appInfo?.packageName, info).apply {
             processUid = uid
             jvmError.processStartId = unreportedErrorRecorder?.processStartId(pid).orEmpty()
             isForeground = this@handleAppErrorReport.isForeground
