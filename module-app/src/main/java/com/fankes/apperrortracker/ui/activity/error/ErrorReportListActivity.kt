@@ -111,6 +111,7 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
         const val REFRESH_INDICATOR_DELAY_MS = 500L
 
         const val STATE_REPORT_FILE = "report_file"
+        const val STATE_EXPORT_ARCHIVE = "export_archive"
         const val STATE_ISSUE_KEY = "issue_key"
         const val STATE_ISSUE_LIST = "issue_list"
         const val STATE_FILTER_NAME = "issue_filter_name"
@@ -234,16 +235,17 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
 
     /** 选择保存位置后写入导出的压缩包 */
     private val exportLauncher = registerForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
-        val archive = pendingExportArchive ?: return@registerForActivityResult
-        launch {
-            val result = withContext(Dispatchers.IO) {
+        val archive = pendingExportArchive
+        pendingExportArchive = null
+        launch(start = CoroutineStart.UNDISPATCHED) {
+            // 已收到保存位置，完成复制和清理后再响应生命周期取消
+            val result = withContext(NonCancellable + Dispatchers.IO) {
                 runCatching {
-                    if (uri != null) requireNotNull(contentResolver.openOutputStream(uri)).use { output ->
-                        archive.inputStream().use { it.copyTo(output) }
+                    if (uri != null) requireNotNull(archive).inputStream().use { input ->
+                        requireNotNull(contentResolver.openOutputStream(uri)).use { input.copyTo(it) }
                     }
-                }.also { archive.delete() }
+                }.also { archive?.delete() }
             }
-            pendingExportArchive = null
             if (uri != null)
                 toast(getString(if (result.isSuccess) R.string.export_error_reports_success else R.string.export_error_reports_fail))
         }
@@ -361,6 +363,7 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
     private var reportsVersion = FrameworkTool.appErrorReportsVersion.value
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        pendingExportArchive = savedInstanceState?.getString(STATE_EXPORT_ARCHIVE)?.let { File(it) }
         val reportFile = savedInstanceState?.getString(STATE_REPORT_FILE)
         val issueKey = savedInstanceState?.getString(STATE_ISSUE_KEY)
         if (savedInstanceState != null) {
@@ -398,6 +401,7 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
+        outState.putString(STATE_EXPORT_ARCHIVE, pendingExportArchive?.path)
         val pending = pendingIssueRestore
         (openedReportFile ?: pending?.reportFile)?.let { outState.putString(STATE_REPORT_FILE, it) }
         outState.putSerializable(STATE_CONDITIONS, conditions)
@@ -531,6 +535,10 @@ class ErrorReportListActivity : BaseActivity<ActivityErrorReportHistoryBinding>(
     override fun onDestroy() {
         filterSummary.release()
         exportJob?.cancel()
+        if (isFinishing) {
+            pendingExportArchive?.delete()
+            pendingExportArchive = null
+        }
         reportController?.release()
         issuePage?.binding?.root?.release()
         binding.root.release()

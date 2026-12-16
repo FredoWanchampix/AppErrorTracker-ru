@@ -23,14 +23,13 @@
 package com.fankes.apperrortracker.ui.activity.debug
 
 import android.content.res.ColorStateList
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.view.isVisible
 import com.fankes.apperrortracker.R
 import com.fankes.apperrortracker.bean.DebugLogBean
-import com.fankes.apperrortracker.const.MimeType
 import com.fankes.apperrortracker.databinding.ActivityLoggerBinding
 import com.fankes.apperrortracker.databinding.AdapterLoggerBinding
 import com.fankes.apperrortracker.ui.activity.base.BaseActivity
+import com.fankes.apperrortracker.ui.activity.error.controller.ReportLogExport
 import com.fankes.apperrortracker.ui.widget.VerticalFastScroller
 import com.fankes.apperrortracker.ui.window.AppPopupMenu
 import com.fankes.apperrortracker.utils.factory.copyToClipboard
@@ -89,12 +88,7 @@ class LoggerActivity : BaseActivity<ActivityLoggerBinding>() {
     private val allData = mutableListOf<DebugLogBean>()
 
     /** 选择保存位置后写入调试日志 */
-    private val exportLauncher = registerForActivityResult(ActivityResultContracts.CreateDocument(MimeType.LOG)) { uri ->
-        if (uri != null) runCatching {
-            contentResolver?.openOutputStream(uri)?.apply { write(listData.joinToString("") { e -> e.contents() }.toByteArray()) }?.close()
-            toast(getString(R.string.export_all_logs_success))
-        }.onFailure { toast(getString(R.string.export_all_logs_fail)) }
-    }
+    private val logExport = ReportLogExport(this, R.string.export_all_logs_success, R.string.export_all_logs_fail)
 
     /** 自动刷新任务 */
     private var autoRefreshJob: Job? = null
@@ -135,9 +129,7 @@ class LoggerActivity : BaseActivity<ActivityLoggerBinding>() {
             }
         }
         binding.exportAllIcon.setOnClickListener {
-            runCatching {
-                exportLauncher.launch("app_error_tracker_${System.currentTimeMillis().toFileTime()}.log")
-            }.onFailure { toast(msg = "Start Android SAF failed") }
+            logExport.launch("app_error_tracker_${System.currentTimeMillis().toFileTime()}.log", listData.joinToString("") { it.contents() })
         }
         // 设置列表元素和 Adapter
         binding.listView.apply {

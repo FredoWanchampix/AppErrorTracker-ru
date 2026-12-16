@@ -22,32 +22,90 @@
 package com.fankes.apperrortracker.ui.activity.error.controller
 
 import android.content.Context
+import android.os.Bundle
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.StringRes
 import com.fankes.apperrortracker.R
 import com.fankes.apperrortracker.const.MimeType
 import com.fankes.apperrortracker.ui.activity.base.BaseActivity
 import com.fankes.apperrortracker.utils.factory.toast
+import com.highcapable.betterandroid.ui.extension.component.addObserver
+import java.io.File
 
 /**
  * 在 Activity 创建时注册文件选择器，并保留正在导出的内容
+ * @param activity 当前页面
+ * @param successMessage 导出成功提示的字符串资源 ID
+ * @param failureMessage 导出失败提示的字符串资源 ID
  */
-class ReportLogExport(private val activity: BaseActivity<*>) {
+class ReportLogExport(
+    private val activity: BaseActivity<*>,
+    @StringRes private val successMessage: Int = R.string.export_error_report_success,
+    @StringRes private val failureMessage: Int = R.string.export_error_report_fail
+) {
 
-    private var stackTrace = ""
+    private companion object {
+        const val STATE_EXPORT = "report_log_export"
+        const val STATE_FILE = "file"
+    }
+
+    private var pendingExportFile: File? = null
     private val launcher = activity.registerForActivityResult(object : ActivityResultContracts.CreateDocument(MimeType.LOG) {
         override fun createIntent(context: Context, input: String) = super.createIntent(context, input).apply {
             type = if (input.endsWith(".md")) MimeType.MD else MimeType.LOG
         }
     }) { uri ->
-        if (uri != null) runCatching {
-            activity.contentResolver.openOutputStream(uri)?.use { it.write(stackTrace.toByteArray()) }
-            activity.toast(activity.getString(R.string.export_error_report_success))
-        }.onFailure { activity.toast(activity.getString(R.string.export_error_report_fail)) }
+        val file = pendingExportFile
+        pendingExportFile = null
+        val result = runCatching {
+            if (uri != null) requireNotNull(file).inputStream().use { input ->
+                requireNotNull(activity.contentResolver.openOutputStream(uri)).use { input.copyTo(it) }
+            }
+        }.also { file?.delete() }
+        if (uri != null) activity.toast(activity.getString(if (result.isSuccess) successMessage else failureMessage))
     }
 
-    /** 选择文件保存位置 */
+    init {
+        activity.savedStateRegistry.registerSavedStateProvider(STATE_EXPORT) {
+            Bundle().apply { putString(STATE_FILE, pendingExportFile?.path) }
+        }
+        activity.lifecycle.addObserver(
+            onCreate = {
+                pendingExportFile = activity.savedStateRegistry.consumeRestoredStateForKey(STATE_EXPORT)
+                    ?.getString(STATE_FILE)?.let { File(it) }
+            },
+            onDestroy = {
+                if (activity.isFinishing) {
+                    pendingExportFile?.delete()
+                    pendingExportFile = null
+                }
+            }
+        )
+    }
+
+    /**
+     * 选择文件保存位置
+     * @param fileName 文件名
+     * @param content 文件内容
+     */
     fun launch(fileName: String, content: String) {
-        stackTrace = content
-        runCatching { launcher.launch(fileName) }.onFailure { activity.toast(msg = "Start Android SAF failed") }
+        if (pendingExportFile != null) return
+        val prepared = runCatching {
+            File.createTempFile("report_export_", ".tmp", activity.cacheDir).also {
+                pendingExportFile = it
+                it.writeText(content)
+            }
+        }
+        if (prepared.isFailure) {
+            pendingExportFile?.delete()
+            pendingExportFile = null
+            activity.toast(activity.getString(failureMessage))
+            return
+        }
+        runCatching { launcher.launch(fileName) }.onFailure {
+            pendingExportFile?.delete()
+            pendingExportFile = null
+            activity.toast(msg = "Start Android SAF failed")
+        }
     }
 }
