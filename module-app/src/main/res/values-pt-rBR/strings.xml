@@ -316,6 +316,6 @@
     <string name="sort_descending">Decrescente</string>
     <string name="anr_title">%1$s não está respondendo</string>
     <string name="anr_wait">Aguardar</string>
-    <string name="anr_dialog_failed_wait">O AppErrorTracker não conseguiu exibir a caixa de diálogo de ANR. Aguardando o app e tentando novamente. Relate este erro do módulo.</string>
+    <string name="anr_dialog_failed_wait">O AppErrorTracker não conseguiu exibir a caixa de diálogo de ANR. Aguardando o app para tentar novamente. Relate este erro do módulo.</string>
     <string name="anr_dialog_failed_close">O AppErrorTracker não conseguiu exibir a caixa de diálogo de ANR após três tentativas de espera. O app será encerrado. Relate este erro do módulo.</string>
 </resources>

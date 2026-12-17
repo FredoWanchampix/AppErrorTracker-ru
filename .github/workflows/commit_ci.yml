@@ -22,8 +22,6 @@ jobs:
     env:
       MODULE_APK_OUTPUT_PATH: 'module-app/build/outputs/apk'
       DEMO_APK_OUTPUT_PATH: 'demo-app/build/outputs/apk'
-      TG_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-      TG_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -119,6 +117,18 @@ jobs:
           key: gradle-builds-core-${{ github.sha }}
           restore-keys: |
             gradle-builds
+      - name: Prepare Signing Key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.APP_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.APP_KEYSTORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.APP_KEY_PASSWORD }}
+          KEYSTORE_ALIAS: ${{ secrets.APP_KEYSTORE_ALIAS }}
+        run: |
+          mkdir -p .secret
+          echo "$KEYSTORE_BASE64" | base64 -d > .secret/universal.p12
+          sed -i -e "s|^project.module-app.signing.keyAlias=.*|project.module-app.signing.keyAlias=$KEYSTORE_ALIAS|" \
+                 -e "s|^project.module-app.signing.keyPassword=.*|project.module-app.signing.keyPassword=$KEY_PASSWORD|" \
+                 -e "s|^project.module-app.signing.storePassword=.*|project.module-app.signing.storePassword=$KEYSTORE_PASSWORD|" gradle.properties
       - name: Build with Gradle
         run: |
           ./gradlew :module-app:assembleDebug
@@ -161,14 +171,3 @@ jobs:
         with:
           path: ${{ env.DEMO_RELEASE_APK_PATH }}
           name: AppErrorTracker-demo-release-${{ github.sha }}
-      - name: Post Artifacts to Telegram
-        run: |
-          # Telegram limits one request to 50MB, so debug and release APKs are sent separately
-          curl -v "https://api.telegram.org/bot${TG_BOT_TOKEN}/sendMediaGroup?chat_id=${TG_CHAT_ID}&media=%5B%7B%22type%22%3A%22document%22%2C%20%22media%22%3A%22attach%3A%2F%2Fmodule_modern_debug%22%7D%2C%20%7B%22type%22%3A%22document%22%2C%20%22media%22%3A%22attach%3A%2F%2Fmodule_legacy_debug%22%7D%2C%20%7B%22type%22%3A%22document%22%2C%20%22media%22%3A%22attach%3A%2F%2Fdemo_debug%22%7D%5D" \
-           -F module_modern_debug="@${{ env.MODULE_MODERN_DEBUG_APK_PATH }}" \
-           -F module_legacy_debug="@${{ env.MODULE_LEGACY_DEBUG_APK_PATH }}" \
-           -F demo_debug="@${{ env.DEMO_DEBUG_APK_PATH }}"
-          curl -v "https://api.telegram.org/bot${TG_BOT_TOKEN}/sendMediaGroup?chat_id=${TG_CHAT_ID}&media=%5B%7B%22type%22%3A%22document%22%2C%20%22media%22%3A%22attach%3A%2F%2Fmodule_modern_release%22%7D%2C%20%7B%22type%22%3A%22document%22%2C%20%22media%22%3A%22attach%3A%2F%2Fmodule_legacy_release%22%7D%2C%20%7B%22type%22%3A%22document%22%2C%20%22media%22%3A%22attach%3A%2F%2Fdemo_release%22%2C%22parse_mode%22%3A%22MarkdownV2%22%2C%22caption%22%3A${ESCAPED}%7D%5D" \
-           -F module_modern_release="@${{ env.MODULE_MODERN_RELEASE_APK_PATH }}" \
-           -F module_legacy_release="@${{ env.MODULE_LEGACY_RELEASE_APK_PATH }}" \
-           -F demo_release="@${{ env.DEMO_RELEASE_APK_PATH }}"
