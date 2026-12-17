@@ -83,11 +83,6 @@ jobs:
             else
               caption += `\nSee commit detail [here](${commitUrl})`;
             core.exportVariable('ESCAPED', encodeURIComponent(JSON.stringify(caption)));
-      - name: Prepare GitHub Env
-        run: |
-          GITHUB_SHA=${{ github.sha }}
-          GITHUB_CI_COMMIT_ID=${GITHUB_SHA:0:7}
-          echo "GITHUB_CI_COMMIT_ID=$GITHUB_CI_COMMIT_ID" >> $GITHUB_ENV
       - name: Setup cmake
         uses: jwlawson/actions-setup-cmake@v1
         with:
