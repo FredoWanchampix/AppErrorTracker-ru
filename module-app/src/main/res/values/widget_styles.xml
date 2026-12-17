@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <style name="Widget.AppErrorTracker.Chip" parent="Base.Widget.Material3.Chip">
+        <item name="android:checkable">true</item>
+        <item name="closeIconTint">@color/colorChipContent</item>
+        <item name="chipIconTint">@color/colorChipContent</item>
+        <item name="checkedIconTint">@color/colorChipContent</item>
+        <item name="chipIconSize">@dimen/app_chip_icon_size</item>
+        <item name="android:textColor">@color/colorChipContent</item>
+        <item name="chipCornerRadius">10dp</item>
+        <item name="chipBackgroundColor">@color/chip_background</item>
+        <item name="chipSurfaceColor">@color/colorCard</item>
+        <item name="chipStrokeWidth">1dp</item>
+        <item name="chipStrokeColor">?attr/colorPrimary</item>
+        <item name="rippleColor">?attr/colorControlHighlight</item>
+    </style>
+
+    <style name="MaterialAlertDialog.AppErrorTracker.Body.Text" parent="MaterialAlertDialog.Material3.Body.Text">
+        <item name="android:textColor">?attr/colorOnSurfaceVariant</item>
+    </style>
+
+    <style name="ThemeOverlay.AppErrorTracker.MaterialAlertDialog" parent="ThemeOverlay.Material3.MaterialAlertDialog">
+        <item name="materialAlertDialogBodyTextStyle">@style/MaterialAlertDialog.AppErrorTracker.Body.Text</item>
+        <item name="colorOnSurface">@color/colorTextGray</item>
+        <item name="colorOnSurfaceVariant">@color/colorDialogBody</item>
+        <item name="android:textColorPrimary">@color/colorTextGray</item>
+        <item name="android:textColorSecondary">@color/colorDialogBody</item>
+    </style>
+
+    <style name="ThemeOverlay.AppErrorTracker.BottomSheetDialog" parent="ThemeOverlay.Material3.BottomSheetDialog">
+        <item name="colorSurfaceContainerLow">?attr/colorSurfaceContainerHigh</item>
+        <item name="colorOnSurface">@color/colorTextGray</item>
+        <item name="colorOnSurfaceVariant">@color/colorDialogBody</item>
+        <item name="android:textColorPrimary">@color/colorTextGray</item>
+        <item name="android:textColorSecondary">@color/colorDialogBody</item>
+    </style>
+
+    <style name="Widget.AppErrorTracker.CheckBox" parent="Widget.Material3.CompoundButton.CheckBox">
+        <item name="android:textColor">@color/colorTextGray</item>
+    </style>
+
+    <style name="Widget.AppErrorTracker.UserBadge" parent="">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginEnd">5dp</item>
+        <item name="android:background">@drawable/bg_purple_round</item>
+        <item name="android:paddingLeft">3dp</item>
+        <item name="android:paddingTop">0.5dp</item>
+        <item name="android:paddingRight">3dp</item>
+        <item name="android:paddingBottom">0.5dp</item>
+        <item name="android:singleLine">true</item>
+        <item name="android:textColor">@color/white</item>
+        <item name="android:textSize">9sp</item>
+        <item name="android:visibility">gone</item>
+    </style>
+
+    <style name="Widget.AppErrorTracker.BackgroundBadge" parent="Widget.AppErrorTracker.UserBadge">
+        <item name="android:background">@drawable/bg_background_badge_round</item>
+        <item name="android:textColor">@color/colorPrimaryAccent</item>
+        <item name="android:text">@string/error_background</item>
+    </style>
+
+    <style name="Widget.AppErrorTracker.ErrorTypeBadge" parent="">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginEnd">5dp</item>
+        <item name="android:background">@drawable/bg_red_round</item>
+        <item name="android:ellipsize">end</item>
+        <item name="android:paddingLeft">3dp</item>
+        <item name="android:paddingTop">0.5dp</item>
+        <item name="android:paddingRight">3dp</item>
+        <item name="android:paddingBottom">0.5dp</item>
+        <item name="android:singleLine">true</item>
+        <item name="android:textColor">@color/white</item>
+        <item name="android:textSize">9sp</item>
+    </style>
+
+    <style name="Widget.AppErrorTracker.ExpandablePanel" parent="">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginStart">10dp</item>
+        <item name="android:layout_marginEnd">10dp</item>
+        <item name="android:layout_marginBottom">10dp</item>
+        <item name="android:background">@drawable/bg_sub_card_round</item>
+        <item name="android:clipToOutline" tools:ignore="NewApi">true</item>
+        <item name="android:orientation">vertical</item>
+        <item name="android:paddingVertical">5dp</item>
+    </style>
+
+    <style name="Widget.AppErrorTracker.RadioButton" parent="Widget.Material3.CompoundButton.RadioButton">
+        <item name="android:textColor">@color/colorTextGray</item>
+    </style>
+</resources>

@@ -1,15 +1,15 @@
-# Переводчики
+# Translation Contributors
 
-Спасибо всем, кто помогает переводить App Error Tracker на другие языки!
+The following table lists the languages supported by this project and the contributors who have helped translate it.
+If you would like to contribute a translation, please submit a pull request with your changes.
 
-| Язык | Переводчик |
-|---|---|
-| English | [KitsunePie](https://github.com/KitsunePie) |
-| 简体中文 | [KitsunePie](https://github.com/KitsunePie) |
-| 繁體中文 (香港) | [KitsunePie](https://github.com/KitsunePie) |
-| 繁體中文 (澳門) | [KitsunePie](https://github.com/KitsunePie) |
-| 繁體中文 (台灣) | [KitsunePie](https://github.com/KitsunePie) |
-| 日本語 | [KitsunePie](https://github.com/KitsunePie) |
-| Русский | FredoWanchampix |
-
-Если ваш язык ещё не переведён, мы будем рады вашему вкладу: см. раздел «Участие в переводе» в [README-ru.md](README-ru.md).
+| Language           | Module                                                           | Demo                                                           | Translators                                                                                                                                                                                   |
+|--------------------|------------------------------------------------------------------|----------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| English (Default)  | [strings.xml](module-app/src/main/res/values/strings.xml)        | [strings.xml](demo-app/src/main/res/values/strings.xml)        | [Fankes](https://github.com/fankes), [Mufanc](https://github.com/KitsunePie/AppErrorsTracking/pull/228), [KyuubiRan](https://github.com/KyuubiRan), [kitadai31](https://github.com/kitadai31) |
+| Português (Brasil) | [strings.xml](module-app/src/main/res/values-pt-rBR/strings.xml) | [strings.xml](demo-app/src/main/res/values-pt-rBR/strings.xml) | [VictorGabriel7Dev](https://github.com/KitsunePie/AppErrorsTracking/pull/544), [Fankes](https://github.com/fankes)                                                                            |
+| 简体中文 (中国)    | [strings.xml](module-app/src/main/res/values-zh-rCN/strings.xml) | [strings.xml](demo-app/src/main/res/values-zh-rCN/strings.xml) | [Fankes](https://github.com/fankes), [Mufanc](https://github.com/KitsunePie/AppErrorsTracking/pull/228), [KyuubiRan](https://github.com/KyuubiRan)                                            |
+| 繁體中文 (香港)    | [strings.xml](module-app/src/main/res/values-zh-rHK/strings.xml) | [strings.xml](demo-app/src/main/res/values-zh-rHK/strings.xml) | [Fankes](https://github.com/fankes)                                                                                                                                                           |
+| 繁體中文 (澳門)    | [strings.xml](module-app/src/main/res/values-zh-rMO/strings.xml) | [strings.xml](demo-app/src/main/res/values-zh-rMO/strings.xml) | [Fankes](https://github.com/fankes)                                                                                                                                                           |
+| 繁體中文 (台灣)    | [strings.xml](module-app/src/main/res/values-zh-rTW/strings.xml) | [strings.xml](demo-app/src/main/res/values-zh-rTW/strings.xml) | [Fankes](https://github.com/fankes), [Jia-Bin](https://github.com/KitsunePie/AppErrorsTracking/commit/43427f1e89ef69b42de5b80c1e952ef307f8c351)                                               |
+| 日本語             | [strings.xml](module-app/src/main/res/values-ja/strings.xml)     | [strings.xml](demo-app/src/main/res/values-ja/strings.xml)     | [Fankes](https://github.com/fankes), [Re\*Index. (ot_inc)](https://github.com/reindex-ot), [kitadai31](https://github.com/kitadai31)                                                          |
+| Русский (Россия)   | [strings.xml](module-app/src/main/res/values-ru/strings.xml)      | [strings.xml](demo-app/src/main/res/values-ru/strings.xml)      | [FredoWanchampix](https://github.com/FredoWanchampix)                                                                                                                                          |

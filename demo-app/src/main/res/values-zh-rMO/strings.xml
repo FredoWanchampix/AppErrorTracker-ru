@@ -1,13 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">異常示例</string>
-    <string name="back">回退</string>
-    <string name="function_desc">這裡提供了常見場景下的業務異常邏輯，激活 Xposed 模組後，可在此測試異常是否能夠被捕獲，為了驗證 Xposed 模組生效情況，當前 APP 無任何手動處理異常的邏輯編碼。</string>
-    <string name="throw_runtime">抛出 RuntimeException</string>
-    <string name="throw_illegalstate">抛出 IllegalStateException</string>
-    <string name="throw_nullpointer">抛出 NullPointerException</string>
-    <string name="throw_exception">抛出 Exception</string>
-    <string name="throw_native_error">拋出原生層異常</string>
-    <string name="throw_multi_process_error">拋出多進程異常</string>
-    <string name="suicide_in_progress">自殺中</string>
+    <string name="app_description">這裡提供常見場景下的業務異常邏輯。\n啟用 Xposed 模組後，可在此測試異常是否能被捕獲。\n為了驗證 Xposed 模組是否生效，目前應用沒有任何手動處理異常的程式碼。</string>
+    <string name="throw_runtime">拋出 RuntimeException</string>
+    <string name="throw_illegalstate">拋出 IllegalStateException</string>
+    <string name="throw_nullpointer">拋出 NullPointerException</string>
+    <string name="throw_exception">拋出 Exception</string>
+    <string name="trigger_native_error">觸發原生層異常</string>
+    <string name="throw_separate_process_error">拋出獨立進程異常</string>
+    <string name="throw_background_process_error">拋出背景進程異常</string>
+    <string name="exception_tests">異常測試</string>
+    <string name="anr_tests">ANR 測試</string>
+    <string name="block_main_thread">阻塞 15 秒</string>
+    <string name="block_separate_process">在獨立進程阻塞 15 秒</string>
+    <string name="block_main_thread_forever">無限阻塞</string>
+    <string name="block_separate_process_forever">在獨立進程無限阻塞</string>
+    <string name="crashing_the_app">應用即將閃退</string>
+    <string name="app_not_responding">應用即將沒有回應</string>
 </resources>

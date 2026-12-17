@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Demo de erros</string>
+    <string name="app_description">Este app simula cenários comuns de exceções.\nApós ativar o módulo Xposed, você pode testar aqui se as exceções são capturadas.\nPara verificar se o módulo Xposed está funcionando, este app não possui código para tratar exceções manualmente.</string>
+    <string name="throw_runtime">Lançar RuntimeException</string>
+    <string name="throw_illegalstate">Lançar IllegalStateException</string>
+    <string name="throw_nullpointer">Lançar NullPointerException</string>
+    <string name="throw_exception">Lançar Exception</string>
+    <string name="trigger_native_error">Disparar Erro Nativo</string>
+    <string name="throw_separate_process_error">Lançar Exceção em Processo Separado</string>
+    <string name="throw_background_process_error">Lançar Exceção em Processo em Segundo Plano</string>
+    <string name="exception_tests">Testes de exceções</string>
+    <string name="anr_tests">Testes de ANR</string>
+    <string name="block_main_thread">Bloquear por 15 Segundos</string>
+    <string name="block_separate_process">Bloquear por 15 Segundos (Processo Separado)</string>
+    <string name="block_main_thread_forever">Bloquear Indefinidamente</string>
+    <string name="block_separate_process_forever">Bloquear Indefinidamente (Processo Separado)</string>
+    <string name="crashing_the_app">O app vai travar</string>
+    <string name="app_not_responding">O app vai parar de responder</string>
+</resources>

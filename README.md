@@ -1,13 +1,9 @@
 # App Error Tracker (русский перевод)
 
-[![GitHub license](https://img.shields.io/github/license/KitsunePie/AppErrorTracker?color=blue&style=flat-square)](https://github.com/KitsunePie/AppErrorTracker/blob/master/LICENSE)
-[![GitHub CI](https://img.shields.io/github/actions/workflow/status/KitsunePie/AppErrorTracker/commit_ci.yml?label=CI%20builds&style=flat-square)](https://github.com/KitsunePie/AppErrorTracker/actions/workflows/commit_ci.yml)
-[![GitHub release](https://img.shields.io/github/v/release/KitsunePie/AppErrorTracker?display_name=release&logo=github&color=green&style=flat-square)](https://github.com/KitsunePie/AppErrorTracker/releases)
-
-<img src="img-src/icon.png" width = "100" height = "100" alt="LOGO"/>
-
 [English](README-en.md) |
 Русский
+
+<img src="img-src/icon.png" width = "100" height = "100" alt="LOGO"/>
 
 Отслеживание ошибок приложений в системе.
 

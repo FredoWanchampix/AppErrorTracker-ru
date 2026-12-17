@@ -1,11 +1,19 @@
 <resources>
-    <string name="back">Назад</string>
-    <string name="function_desc">Здесь собрана логика бизнес-исключений в типичных сценариях.\nПосле активации Xposed-модуля можно проверить, перехватывается ли здесь исключение.\nЧтобы проверить эффективность Xposed-модуля, в текущем приложении нет кода ручной обработки исключений.</string>
+    <string name="app_name">App Error Demo</string>
+    <string name="app_description">Это приложение имитирует типичные исключения.\nПосле активации Xposed-модуля можно проверить, перехватываются ли здесь исключения.\nЧтобы проверить работу Xposed-модуля, в приложении нет кода ручной обработки исключений.</string>
     <string name="throw_runtime">Выбросить RuntimeException</string>
     <string name="throw_illegalstate">Выбросить IllegalStateException</string>
     <string name="throw_nullpointer">Выбросить NullPointerException</string>
     <string name="throw_exception">Выбросить Exception</string>
-    <string name="throw_native_error">Выбросить нативную ошибку</string>
-    <string name="throw_multi_process_error">Выбросить исключение в другом процессе</string>
-    <string name="suicide_in_progress">Выполняется завершение процесса</string>
+    <string name="trigger_native_error">Вызвать нативную ошибку</string>
+    <string name="throw_separate_process_error">Исключение в отдельном процессе</string>
+    <string name="throw_background_process_error">Исключение в фоновом процессе</string>
+    <string name="exception_tests">Проверка исключений</string>
+    <string name="anr_tests">Проверка ANR</string>
+    <string name="block_main_thread">Блокировать 15 секунд</string>
+    <string name="block_separate_process">Блокировать 15 секунд (отдельный процесс)</string>
+    <string name="block_main_thread_forever">Блокировать бесконечно</string>
+    <string name="block_separate_process_forever">Блокировать бесконечно (отдельный процесс)</string>
+    <string name="crashing_the_app">Приложение сейчас упадёт</string>
+    <string name="app_not_responding">Приложение сейчас перестанет отвечать</string>
 </resources>

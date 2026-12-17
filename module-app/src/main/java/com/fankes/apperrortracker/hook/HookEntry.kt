@@ -1,0 +1,56 @@
+/*
+ * AppErrorTracker - Track app errors in the system.
+ * Copyright (C) 2017 Fankes Studio(qzmmcn@163.com)
+ * https://github.com/KitsunePie/AppErrorTracker
+ *
+ * This software is non-free but opensource software: you can redistribute it
+ * and/or modify it under the terms of the GNU Affero General Public License
+ * as published by the Free Software Foundation; either
+ * version 3 of the License, or any later version.
+ *
+ * This software is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+ * Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * and eula along with this software.  If not, see
+ * <https://www.gnu.org/licenses/>
+ *
+ * This file is created by fankes on 2022/5/7.
+ */
+package com.fankes.apperrortracker.hook
+
+import com.fankes.apperrortracker.data.ConfigData
+import com.fankes.apperrortracker.data.DebugLogRecordData
+import com.fankes.apperrortracker.hook.entity.FrameworkHooker
+import com.highcapable.yukihookapi.hook.factory.configure
+import com.highcapable.yukihookapi.hook.factory.encase
+import com.highcapable.yukihookapi.hook.xposed.YukiHookXposedModule
+import com.highcapable.yukihookapi.hook.xposed.reload.lifecycle.registerModuleLifecycle
+
+object HookEntry : YukiHookXposedModule {
+
+    override fun onInit() {
+        configure {
+            logging {
+                tag = "AppErrorTracker"
+                recording = true
+            }
+            debug = false
+        }
+        registerModuleLifecycle {
+            onDispose {
+                FrameworkHooker.release()
+                DebugLogRecordData.release()
+            }
+        }
+    }
+
+    override fun onHook() = encase {
+        loadSystem {
+            ConfigData.init(this)
+            loadHooker(FrameworkHooker)
+        }
+    }
+}

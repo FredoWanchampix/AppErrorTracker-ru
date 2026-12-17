@@ -2,6 +2,6 @@
 #include <exception>
 
 extern "C" JNIEXPORT void JNICALL
-Java_com_fankes_apperrorsdemo_native_Channel_throwNativeException(JNIEnv *env, jobject) {
+Java_com_fankes_apperrortracker_demo_native_Channel_throwNativeException(JNIEnv *env, jobject) {
     throw std::exception();
 }

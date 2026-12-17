@@ -1,7 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="colorPrimaryAccent">#656565</color>
-    <color name="black">#FF000000</color>
+    <color name="colorPrimaryTint">#A6656565</color>
+    <color name="colorPrimaryTintTertiary">#29656565</color>
+    <color name="colorTextHighlight">#80656565</color>
     <color name="white">#FFFFFFFF</color>
     <color name="trans">#00000000</color>
+    <color name="colorLegacyRibbon">#FFFFB74D</color>
+    <color name="colorLegacyRibbonText">#FF4A2B00</color>
+    <color name="colorStackBackgroundDark">#FF14171F</color>
+    <color name="colorStackTextDark">#FFB65B57</color>
+    <color name="colorTextDarkNight">#FFCFCFCF</color>
+    <color name="colorSwitchTrackCheckedDark">#FF999999</color>
+    <color name="colorSwitchTrackNormalDark">#FF555555</color>
+    <color name="colorPrimaryTintDark">#A6AAAAAA</color>
 </resources>

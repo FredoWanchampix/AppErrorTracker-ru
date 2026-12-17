@@ -1,0 +1,49 @@
+/*
+ * AppErrorTracker - Track app errors in the system.
+ * Copyright (C) 2017 Fankes Studio(qzmmcn@163.com)
+ * https://github.com/KitsunePie/AppErrorTracker
+ *
+ * This software is non-free but opensource software: you can redistribute it
+ * and/or modify it under the terms of the GNU Affero General Public License
+ * as published by the Free Software Foundation; either
+ * version 3 of the License, or any later version.
+ *
+ * This software is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+ * Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * and eula along with this software.  If not, see
+ * <https://www.gnu.org/licenses/>
+ *
+ * This file is created by fankes on 2022/5/11.
+ */
+package com.fankes.apperrortracker.service
+
+import android.annotation.SuppressLint
+import android.app.PendingIntent
+import android.content.Intent
+import android.service.quicksettings.TileService
+import com.fankes.apperrortracker.ui.activity.error.ErrorReportListActivity
+import com.fankes.apperrortracker.utils.factory.toast
+import com.highcapable.betterandroid.system.extension.utils.AndroidVersion
+import com.highcapable.kavaref.extension.classOf
+
+class QuickStartTileService : TileService() {
+
+    @Suppress("DEPRECATION")
+    @SuppressLint("StartActivityAndCollapseDeprecated")
+    override fun onClick() {
+        super.onClick()
+        val activity = classOf<ErrorReportListActivity>()
+        runCatching {
+            val intent = Intent(this, activity).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
+            }
+            if (AndroidVersion.isAtLeast(AndroidVersion.U))
+                startActivityAndCollapse(PendingIntent.getActivity(this, 0, intent, PendingIntent.FLAG_IMMUTABLE))
+            else startActivityAndCollapse(intent)
+        }.onFailure { toast(msg = "Start ${activity.name} failed") }
+    }
+}

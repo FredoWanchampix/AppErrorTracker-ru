@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    style="@style/Widget.AppErrorTracker.ExpandablePanel"
+    tools:ignore="UnusedAttribute">
+
+    <include
+        android:id="@+id/config_global"
+        layout="@layout/adapter_app_config_option" />
+
+    <include
+        android:id="@+id/config_dialog"
+        layout="@layout/adapter_app_config_option" />
+
+    <include
+        android:id="@+id/config_notify"
+        layout="@layout/adapter_app_config_option" />
+
+    <include
+        android:id="@+id/config_toast"
+        layout="@layout/adapter_app_config_option" />
+
+    <include
+        android:id="@+id/config_nothing"
+        layout="@layout/adapter_app_config_option" />
+</LinearLayout>

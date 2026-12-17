@@ -1,6 +1,6 @@
 <resources>
     <!-- Base application theme. -->
-    <style name="Theme.AppErrorsTracking" parent="Theme.Material3.DayNight">
+    <style name="Theme.AppErrorTracker" parent="Theme.Material3.DayNight.NoActionBar">
         <!-- Primary brand color. -->
         <item name="colorPrimary">@color/colorPrimaryAccent</item>
         <item name="colorPrimaryVariant">@color/colorPrimaryAccent</item>
@@ -8,15 +8,69 @@
         <!-- Secondary brand color. -->
         <item name="colorSecondary">@color/colorPrimaryAccent</item>
         <item name="colorSecondaryVariant">@color/colorPrimaryAccent</item>
-        <item name="colorOnSecondary">@color/white</item>
+        <item name="colorOnSecondary">@color/colorThemeBackground</item>
+        <item name="colorAccent">@color/colorPrimaryAccent</item>
+        <item name="colorControlHighlight">@color/colorPrimaryTintTertiary</item>
+        <item name="android:colorControlHighlight">@color/colorPrimaryTintTertiary</item>
+        <item name="colorOnSurface">@color/colorTextGray</item>
+        <item name="colorSurfaceVariant">@color/colorPrimaryTint</item>
+        <item name="colorOnSurfaceVariant">@color/colorTextDark</item>
+        <item name="colorOutline">@color/colorPrimaryAccent</item>
+        <item name="colorSecondaryContainer">@color/colorPrimaryTintTertiary</item>
+        <item name="colorOnSecondaryContainer">@color/colorTextGray</item>
+        <item name="chipStyle">@style/Widget.AppErrorTracker.Chip</item>
+        <item name="checkboxStyle">@style/Widget.AppErrorTracker.CheckBox</item>
+        <item name="radioButtonStyle">@style/Widget.AppErrorTracker.RadioButton</item>
+        <item name="popupMenuStyle">@style/Widget.AppErrorTracker.PopupMenu</item>
+        <item name="android:textColorPrimary">@color/colorTextGray</item>
+        <item name="android:textColorSecondary">@color/colorTextDark</item>
+        <item name="materialAlertDialogTheme">@style/ThemeOverlay.AppErrorTracker.MaterialAlertDialog</item>
+        <item name="bottomSheetDialogTheme">@style/ThemeOverlay.AppErrorTracker.BottomSheetDialog</item>
+        <item name="colorSurfaceInverse">@color/colorSnackbarBackground</item>
+        <item name="colorOnSurfaceInverse">@color/colorSnackbarText</item>
+        <item name="colorPrimaryInverse">@color/colorSnackbarAction</item>
+        <item name="viewInflaterClass">com.fankes.apperrortracker.ui.widget.AppViewInflater</item>
         <!-- Status bar color. -->
-        <item name="android:statusBarColor">@color/white</item>
+        <item name="android:statusBarColor">@color/colorThemeBackground</item>
         <item name="android:windowLightStatusBar">true</item>
+        <!-- Dialog background color. -->
+        <item name="colorSurfaceContainerHigh">@color/colorCard</item>
+        <!-- Text highlight color. -->
+        <item name="android:textColorHighlight">@color/colorTextHighlight</item>
         <!-- Customize your theme here. -->
     </style>
 
-    <!-- Translucent application theme. -->
-    <style name="Theme.AppErrorsTracking.Translucent" parent="Theme.MaterialComponents.DayNight">
+    <style name="Theme.AppErrorTracker.Starting" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/colorThemeBackground</item>
+        <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_launcher</item>
+        <item name="postSplashScreenTheme">@style/Theme.AppErrorTracker</item>
+    </style>
+
+    <style name="Widget.AppErrorTracker.NavIndicator" parent="Widget.Material3.BottomNavigationView.ActiveIndicator">
+        <item name="android:color">@color/colorNavIndicator</item>
+    </style>
+
+    <style name="Widget.AppErrorTracker.PopupMenu" parent="Widget.AppCompat.PopupMenu">
+        <item name="android:dropDownSelector">@android:color/transparent</item>
+        <item name="android:popupBackground">@drawable/popup_menu_background</item>
+        <item name="android:popupElevation">8dp</item>
+    </style>
+
+    <style name="Animation.AppErrorTracker.PopupMenu" parent="">
+        <item name="android:windowEnterAnimation">@anim/popup_menu_enter</item>
+        <item name="android:windowExitAnimation">@anim/popup_menu_exit</item>
+    </style>
+
+    <style name="Animation.AppErrorTracker.PopupMenu.Right">
+        <item name="android:windowEnterAnimation">@anim/popup_menu_enter_right</item>
+    </style>
+
+    <style name="Animation.AppErrorTracker.PopupMenu.Left">
+        <item name="android:windowEnterAnimation">@anim/popup_menu_enter_left</item>
+    </style>
+
+    <!-- System crash dialog base theme. -->
+    <style name="Theme.AppErrorTracker.SystemErrorDialog" parent="Theme.MaterialComponents.DayNight.NoActionBar">
         <item name="android:background">@android:color/transparent</item>
         <item name="android:windowBackground">@android:color/transparent</item>
         <item name="android:windowContentOverlay">@android:color/transparent</item>
@@ -26,8 +80,8 @@
         <item name="android:windowIsTranslucent">true</item>
     </style>
 
-    <!-- Translucent Material 3 dynamic colors application theme. -->
-    <style name="Theme.AppErrorsTracking.Translucent.Material3" parent="Theme.Material3.DynamicColors.DayNight">
+    <!-- System crash dialog base theme with Material 3 dynamic colors. -->
+    <style name="Theme.AppErrorTracker.SystemErrorDialog.Material3" parent="Theme.Material3.DynamicColors.DayNight.NoActionBar">
         <item name="android:background">@android:color/transparent</item>
         <item name="android:windowBackground">@android:color/transparent</item>
         <item name="android:windowContentOverlay">@android:color/transparent</item>

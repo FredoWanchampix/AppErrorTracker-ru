@@ -1,22 +1,26 @@
 [versions]
-agp = "9.3.3"
-kotlin = "2.4.21"
+agp = "9.5.3"
+kotlin = "2.5.0"
 ksp = "2.3.12"
-project-promote = "1.0.1"
+project-promote = "1.0.2"
 libxposed-api = "102.0.0"
 xposed-framework-api = "82"
-yukihook-bom = "1.5.0"
-kavaref-bom = "1.1.1"
+yukihook-bom = "1.5.2"
+kavaref-bom = "1.2.0"
 betterandroid = "1.1.6"
-microsoft-appcenter = "5.0.6"
 libsu = "5.2.2"
 drawabletoolbox = "1.0.7"
-gson = "2.14.0"
-okhttp = "5.5.0"
+kotlinx-serialization = "1.13.0"
+okhttp = "5.5.1"
 androidx-core-ktx = "1.19.0"
+androidx-core-splashscreen = "1.2.0"
 androidx-appcompat = "1.8.0"
+androidx-recyclerview = "1.4.0"
+androidx-room = "2.8.5"
+androidx-viewpager2 = "1.1.0"
+androidx-swiperefreshlayout = "1.2.0"
 # noinspection GradleDependency
-material = "1.11.0"
+material = "1.13.0"
 androidx-constraintlayout = "2.2.2"
 junit = "4.13.2"
 androidx-test-junit = "1.3.0"
@@ -25,6 +29,7 @@ androidx-test-espresso-core = "3.7.0"
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
 kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
+kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
 kotlin-ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
 
 [libraries]
@@ -43,14 +48,20 @@ kavaref-android = { group = "com.highcapable.kavaref", name = "kavaref-android" 
 kavaref-extension = { group = "com.highcapable.kavaref", name = "kavaref-extension" }
 betterandroid-ui-extension = { group = "com.highcapable.betterandroid", name = "ui-extension", version.ref = "betterandroid" }
 betterandroid-system-extension = { group = "com.highcapable.betterandroid", name = "system-extension", version.ref = "betterandroid" }
-microsoft-appcenter-analytics = { group = "com.microsoft.appcenter", name = "appcenter-analytics", version.ref = "microsoft-appcenter" }
-microsoft-appcenter-crashes = { group = "com.microsoft.appcenter", name = "appcenter-crashes", version.ref = "microsoft-appcenter" }
+betterandroid-ui-component = { group = "com.highcapable.betterandroid", name = "ui-component", version.ref = "betterandroid" }
+betterandroid-ui-component-adapter = { group = "com.highcapable.betterandroid", name = "ui-component-adapter", version.ref = "betterandroid" }
 libsu = { group = "com.github.topjohnwu.libsu", name = "core", version.ref = "libsu" }
 drawabletoolbox = { group = "com.github.duanhong169", name = "drawabletoolbox", version.ref = "drawabletoolbox" }
-gson = { group = "com.google.code.gson", name = "gson", version.ref = "gson" }
+kotlinx-serialization-json = { group = "org.jetbrains.kotlinx", name = "kotlinx-serialization-json", version.ref = "kotlinx-serialization" }
 okhttp = { group = "com.squareup.okhttp3", name = "okhttp", version.ref = "okhttp" }
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "androidx-core-ktx" }
+androidx-core-splashscreen = { group = "androidx.core", name = "core-splashscreen", version.ref = "androidx-core-splashscreen" }
 androidx-appcompat = { group = "androidx.appcompat", name = "appcompat", version.ref = "androidx-appcompat" }
+androidx-recyclerview = { group = "androidx.recyclerview", name = "recyclerview", version.ref = "androidx-recyclerview" }
+androidx-room-runtime = { group = "androidx.room", name = "room-runtime", version.ref = "androidx-room" }
+androidx-room-compiler = { group = "androidx.room", name = "room-compiler", version.ref = "androidx-room" }
+androidx-viewpager2 = { group = "androidx.viewpager2", name = "viewpager2", version.ref = "androidx-viewpager2" }
+androidx-swiperefreshlayout = { group = "androidx.swiperefreshlayout", name = "swiperefreshlayout", version.ref = "androidx-swiperefreshlayout" }
 material = { group = "com.google.android.material", name = "material", version.ref = "material" }
 androidx-constraintlayout = { group = "androidx.constraintlayout", name = "constraintlayout", version.ref = "androidx-constraintlayout" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }

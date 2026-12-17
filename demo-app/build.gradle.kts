@@ -1,3 +1,5 @@
+import com.android.build.api.variant.impl.VariantOutputImpl
+
 plugins {
     alias(libs.plugins.android.application)
 }
@@ -19,9 +21,10 @@ android {
     }
     defaultConfig {
         applicationId = gropify.project.demo.app.packageName
-        minSdk = gropify.project.android.minSdk
+        minSdk = gropify.project.android.legacy.minSdk
         targetSdk = gropify.project.android.targetSdk
-        versionName = gropify.project.demo.app.versionName
+        versionName = gropify.project.demo.app.versionName +
+            gropify.github.ci.commit.id.let { if (it.isNotBlank()) "-$it" else "" }
         versionCode = gropify.project.demo.app.versionCode
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         externalNativeBuild {
@@ -57,15 +60,8 @@ androidComponents {
     onVariants(selector().all()) {
         it.outputs.forEach { output ->
             val currentType = it.buildType
-
-            // Workaround for GitHub Actions.
-            // Strongly transfer type to [String].
-            @Suppress("UNNECESSARY_SAFE_CALL")
-            val currentSuffix = gropify.github.ci.commit.id?.let { suffix ->
-                if (suffix.isNotBlank()) "-$suffix" else ""
-            }
-            val currentVersion = "${output.versionName.get()}$currentSuffix(${output.versionCode.get()})"
-            if (output is com.android.build.api.variant.impl.VariantOutputImpl)
+            val currentVersion = "${output.versionName.get()}(${output.versionCode.get()})"
+            if (output is VariantOutputImpl)
                 output.outputFileName.set("${gropify.project.name}-demo-v$currentVersion-$currentType.apk")
         }
     }
@@ -77,7 +73,11 @@ dependencies {
     implementation(libs.kavaref.core)
     implementation(libs.kavaref.android)
     implementation(libs.kavaref.extension)
+    implementation(libs.betterandroid.ui.component)
+    implementation(libs.betterandroid.ui.extension)
+    implementation(libs.betterandroid.system.extension)
     implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.core.splashscreen)
     implementation(libs.androidx.appcompat)
     implementation(libs.material)
     testImplementation(libs.junit)

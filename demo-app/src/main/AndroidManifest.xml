@@ -17,12 +17,13 @@
         android:localeConfig="@xml/locales_config"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
-        android:theme="@style/Theme.AppErrorsDemo"
+        android:theme="@style/Theme.AppErrorDemo"
         tools:targetApi="tiramisu">
 
         <activity
             android:name=".ui.activity.MainActivity"
-            android:exported="true">
+            android:exported="true"
+            android:theme="@style/Theme.AppErrorDemo.Starting">
 
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -32,8 +33,14 @@
         </activity>
 
         <activity
-            android:name=".ui.activity.MainActivity$MultiProcessActivity"
+            android:name=".ui.activity.MainActivity$SeparateProcessActivity"
             android:exported="false"
-            android:process=":multi_process" />
+            android:process=":separate"
+            android:theme="@style/Theme.AppErrorDemo" />
+
+        <service
+            android:name=".service.BackgroundService"
+            android:exported="false"
+            android:process=":background" />
     </application>
 </manifest>

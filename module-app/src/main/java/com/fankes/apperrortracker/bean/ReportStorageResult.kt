@@ -1,0 +1,46 @@
+/*
+ * AppErrorTracker - Track app errors in the system.
+ * Copyright (C) 2017 Fankes Studio(qzmmcn@163.com)
+ * https://github.com/KitsunePie/AppErrorTracker
+ *
+ * This software is non-free but opensource software: you can redistribute it
+ * and/or modify it under the terms of the GNU Affero General Public License
+ * as published by the Free Software Foundation; either
+ * version 3 of the License, or any later version.
+ *
+ * This software is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+ * Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * and eula along with this software.  If not, see
+ * <https://www.gnu.org/licenses/>
+ *
+ * This file is created by fankes on 2026/11/22.
+ */
+package com.fankes.apperrortracker.bean
+
+import java.io.Serializable
+
+/**
+ * 异常存储请求的结果，超时仅由请求端产生
+ */
+data class ReportStorageResult<out T>(
+    val status: Status,
+    val value: T? = null
+) : Serializable {
+
+    /**
+     * 宿主状态或请求结果
+     */
+    enum class Status {
+        READY,
+        BUSY,
+        FAILED,
+        TIMEOUT,
+
+        /** 索引版本已变化，不能继续使用先前查询的范围 */
+        CHANGED
+    }
+}

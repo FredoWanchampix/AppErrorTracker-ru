@@ -1,13 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">异常示例</string>
-    <string name="back">返回</string>
-    <string name="function_desc">这里提供了常见场景下的业务异常逻辑，激活 Xposed 模块后，可在此测试异常是否能够被捕获，为了验证 Xposed 模块生效情况，当前 APP 无任何手动处理异常的逻辑代码。</string>
+    <string name="app_description">这里提供了常见场景下的业务异常逻辑。\n激活 Xposed 模块后，可在此测试异常是否能够被捕获。\n为了验证 Xposed 模块是否生效，当前应用没有任何手动处理异常的逻辑代码。</string>
     <string name="throw_runtime">抛出 RuntimeException</string>
     <string name="throw_illegalstate">抛出 IllegalStateException</string>
     <string name="throw_nullpointer">抛出 NullPointerException</string>
     <string name="throw_exception">抛出 Exception</string>
-    <string name="throw_native_error">抛出原生层异常</string>
-    <string name="throw_multi_process_error">抛出多进程异常</string>
-    <string name="suicide_in_progress">正在自杀</string>
+    <string name="trigger_native_error">触发原生层异常</string>
+    <string name="throw_separate_process_error">抛出独立进程异常</string>
+    <string name="throw_background_process_error">抛出后台进程异常</string>
+    <string name="exception_tests">异常测试</string>
+    <string name="anr_tests">ANR 测试</string>
+    <string name="block_main_thread">阻塞 15 秒</string>
+    <string name="block_separate_process">在独立进程阻塞 15 秒</string>
+    <string name="block_main_thread_forever">无限阻塞</string>
+    <string name="block_separate_process_forever">在独立进程无限阻塞</string>
+    <string name="crashing_the_app">应用即将崩溃</string>
+    <string name="app_not_responding">应用即将没有响应</string>
 </resources>

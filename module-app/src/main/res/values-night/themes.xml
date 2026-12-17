@@ -1,6 +1,6 @@
 <resources>
     <!-- Base application theme. -->
-    <style name="Theme.AppErrorsTracking" parent="Theme.Material3.DayNight">
+    <style name="Theme.AppErrorTracker" parent="Theme.Material3.DayNight.NoActionBar">
         <!-- Primary brand color. -->
         <item name="colorPrimary">@color/colorPrimaryAccent</item>
         <item name="colorPrimaryVariant">@color/colorPrimaryAccent</item>
@@ -8,10 +8,34 @@
         <!-- Secondary brand color. -->
         <item name="colorSecondary">@color/colorPrimaryAccent</item>
         <item name="colorSecondaryVariant">@color/colorPrimaryAccent</item>
-        <item name="colorOnSecondary">@color/white</item>
+        <item name="colorOnSecondary">@color/colorThemeBackground</item>
+        <item name="colorAccent">@color/colorPrimaryAccent</item>
+        <item name="colorControlHighlight">@color/colorPrimaryTint</item>
+        <item name="colorOnSurface">@color/colorTextGray</item>
+        <item name="colorSurfaceVariant">@color/colorPrimaryTint</item>
+        <item name="colorOnSurfaceVariant">@color/colorTextDark</item>
+        <item name="colorOutline">@color/colorPrimaryAccent</item>
+        <item name="colorSecondaryContainer">@color/colorPrimaryTintTertiary</item>
+        <item name="colorOnSecondaryContainer">@color/colorTextGray</item>
+        <item name="chipStyle">@style/Widget.AppErrorTracker.Chip</item>
+        <item name="checkboxStyle">@style/Widget.AppErrorTracker.CheckBox</item>
+        <item name="radioButtonStyle">@style/Widget.AppErrorTracker.RadioButton</item>
+        <item name="popupMenuStyle">@style/Widget.AppErrorTracker.PopupMenu</item>
+        <item name="android:textColorPrimary">@color/colorTextGray</item>
+        <item name="android:textColorSecondary">@color/colorTextDark</item>
+        <item name="materialAlertDialogTheme">@style/ThemeOverlay.AppErrorTracker.MaterialAlertDialog</item>
+        <item name="bottomSheetDialogTheme">@style/ThemeOverlay.AppErrorTracker.BottomSheetDialog</item>
+        <item name="colorSurfaceInverse">@color/colorSnackbarBackground</item>
+        <item name="colorOnSurfaceInverse">@color/colorSnackbarText</item>
+        <item name="colorPrimaryInverse">@color/colorSnackbarAction</item>
+        <item name="viewInflaterClass">com.fankes.apperrortracker.ui.widget.AppViewInflater</item>
         <!-- Status bar color. -->
-        <item name="android:statusBarColor">@color/black</item>
+        <item name="android:statusBarColor">@color/colorThemeBackground</item>
         <item name="android:windowLightStatusBar">false</item>
+        <!-- Dialog background color. -->
+        <item name="colorSurfaceContainerHigh">@color/colorCard</item>
+        <!-- Text highlight color. -->
+        <item name="android:textColorHighlight">@color/colorTextHighlight</item>
         <!-- Customize your theme here. -->
     </style>
 </resources>
