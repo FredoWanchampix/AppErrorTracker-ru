@@ -718,7 +718,7 @@
                     android:layout_marginBottom="10dp"
                     android:gravity="center"
                     android:lineSpacingExtra="6dp"
-                    android:text="点击这里前往酷安关注我，获取我的更多应用"
+                    android:text="Нажмите здесь, чтобы подписаться на меня в Coolapk и узнать о моих других приложениях"
                     android:textColor="@color/colorTextGray"
                     android:textSize="16sp" />
 
@@ -728,7 +728,7 @@
                     android:layout_marginBottom="10dp"
                     android:gravity="center"
                     android:lineSpacingExtra="6dp"
-                    android:text="开发者 酷安 @星夜不荟\n未经允许不得转载、修改复制我的劳动成果"
+                    android:text="Разработчик: Coolapk @星夜不荟\nКопирование и изменение без разрешения запрещено"
                     android:textColor="@color/colorTextGray"
                     android:textSize="16sp" />
             </LinearLayout>
