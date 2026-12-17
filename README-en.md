@@ -1,17 +1,9 @@
 # App Error Tracker
 
-[![GitHub license](https://img.shields.io/github/license/KitsunePie/AppErrorTracker?color=blue&style=flat-square)](https://github.com/KitsunePie/AppErrorTracker/blob/master/LICENSE)
-[![GitHub CI](https://img.shields.io/github/actions/workflow/status/KitsunePie/AppErrorTracker/commit_ci.yml?label=CI%20builds&style=flat-square)](https://github.com/KitsunePie/AppErrorTracker/actions/workflows/commit_ci.yml)
-[![GitHub release](https://img.shields.io/github/v/release/KitsunePie/AppErrorTracker?display_name=release&logo=github&color=green&style=flat-square)](https://github.com/KitsunePie/AppErrorTracker/releases)
-![GitHub all releases](https://img.shields.io/github/downloads/KitsunePie/AppErrorTracker/total?label=downloads&style=flat-square)
-![GitHub all releases](https://img.shields.io/github/downloads/Xposed-Modules-Repo/com.fankes.apperrorstracking/total?label=LSPosed%20downloads&labelColor=F48FB1&style=flat-square)
-
-[![Telegram CI](https://img.shields.io/badge/CI%20builds-Telegram-blue.svg?logo=telegram&style=flat-square)](https://t.me/AppErrorTracker_CI)
-[![Telegram Official Channel](https://img.shields.io/badge/official%20channel-Telegram-blue.svg?logo=telegram&style=flat-square)](https://t.me/AppErrorTracker)
-[![Telegram Channel](https://img.shields.io/badge/channel-Telegram-blue.svg?logo=telegram&style=flat-square)](https://t.me/XiaofangDaily)
-[![Telegram](https://img.shields.io/badge/discussion-Telegram-blue.svg?logo=telegram&style=flat-square)](https://t.me/XiaofangInternet)
-[![QQ](https://img.shields.io/badge/discussion-QQ-blue.svg?logo=tencent-qq&logoColor=red&style=flat-square)](https://qm.qq.com/cgi-bin/qm/qr?k=dp2h5YhWiga9WWb_Oh7kSHmx01X8I8ii&jump_from=webapi&authKey=Za5CaFP0lk7+Zgsk2KpoBD7sSaYbeXbsDgFjiWelOeH4VSionpxFJ7V0qQBSqvFM)
-[![QQ Channel](https://img.shields.io/badge/discussion-QQ%20频道-blue.svg?logo=tencent-qq&logoColor=red&style=flat-square)](https://pd.qq.com/s/44gcy28h)
+[![GitHub license](https://img.shields.io/github/license/FredoWanchampix/AppErrorTracker-ru?color=blue&style=flat-square)](https://github.com/FredoWanchampix/AppErrorTracker-ru/blob/master/LICENSE)
+[![GitHub CI](https://img.shields.io/github/actions/workflow/status/FredoWanchampix/AppErrorTracker-ru/commit_ci.yml?label=CI%20builds&style=flat-square)](https://github.com/FredoWanchampix/AppErrorTracker-ru/actions/workflows/commit_ci.yml)
+[![GitHub release](https://img.shields.io/github/v/release/FredoWanchampix/AppErrorTracker-ru?display_name=release&logo=github&color=green&style=flat-square)](https://github.com/FredoWanchampix/AppErrorTracker-ru/releases)
+![GitHub all releases](https://img.shields.io/github/downloads/FredoWanchampix/AppErrorTracker-ru/total?label=downloads&style=flat-square)
 
 <img src="img-src/icon.png" width = "100" height = "100" alt="LOGO"/>
 
@@ -68,16 +60,14 @@ are also outside its scope.
 
 ## Release Channels
 
-| <img src="https://avatars.githubusercontent.com/in/15368?s=64&v=4" width = "30" height = "30" alt="LOGO"/> | [GitHub CI](https://github.com/KitsunePie/AppErrorTracker/actions/workflows/commit_ci.yml) | CI automatic builds (beta) |
+| <img src="https://avatars.githubusercontent.com/in/15368?s=64&v=4" width = "30" height = "30" alt="LOGO"/> | [GitHub CI](https://github.com/FredoWanchampix/AppErrorTracker-ru/actions/workflows/commit_ci.yml) | CI automatic builds (beta) |
 |------------------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------|----------------------------|
 
-| <img src="https://github.com/peter-iakovlev/Telegram/blob/public/Icon.png?raw=true" width = "30" height = "30" alt="LOGO"/> | [Telegram CI Channel](https://t.me/AppErrorTracker_CI) | CI automatic builds (beta) |
 |-----------------------------------------------------------------------------------------------------------------------------|--------------------------------------------------------|----------------------------|
 
-| <img src="https://avatars.githubusercontent.com/in/15368?s=64&v=4" width = "30" height = "30" alt="LOGO"/> | [GitHub Releases](https://github.com/KitsunePie/AppErrorTracker/releases) | Official releases (stable) |
+| <img src="https://avatars.githubusercontent.com/in/15368?s=64&v=4" width = "30" height = "30" alt="LOGO"/> | [GitHub Releases](https://github.com/FredoWanchampix/AppErrorTracker-ru/releases) | Official releases (stable) |
 |------------------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------|----------------------------|
 
-| <img src="https://avatars.githubusercontent.com/u/78217009?s=200&v=4?raw=true" width = "30" height = "30" alt="LOGO"/> | [Xposed-Modules-Repo](https://github.com/Xposed-Modules-Repo/com.fankes.apperrorstracking/releases) | Official releases (stable) |
 |------------------------------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------|----------------------------|
 
 The release addresses of this module are limited to those listed above. We are not responsible for any impact caused by versions downloaded from other
@@ -111,19 +101,7 @@ See the [Translation Contributors](TRANSLATORS.md).
 3. We encourage free distribution and improvement under the terms of AGPLv3, but please respect the author's attribution and do not impersonate the
    original author
 
-## More Projects
-
-<!--suppress HtmlDeprecatedAttribute -->
-<div align="center">
-    <h2>Hey, wait a second! 👋</h2>
-    <h3>If this project was helpful, why not stick around and check out more of my work below?</h3>
-    <h3>Feel free to leave a follow or a star ⭐️ if they bring you value!</h3>
-    <h1><a href="https://github.com/fankes/fankes/blob/main/project-promote/README.md">→ Click here to discover more of my projects ←</a></h1>
-</div>
-
 ## Star History
-
-[![Star History Chart](https://api.star-history.com/chart?repos=KitsunePie/AppErrorTracker&type=date&legend=top-left&sealed_token=A1gr7fqoVkb_cfNVAqsP2-cUkQQasPJzx02KPDXmBQl1Kf6xFlVSa-6eBAT3-O86mJu6AbujmsQIxFrfXJGDno59vwhHTzCx7mFvKSWswYZkFRhiSDUACg)](https://www.star-history.com/?repos=KitsunePie%2FAppErrorTracker&type=date&legend=top-left)
 
 ## License
 

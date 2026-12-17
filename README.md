@@ -45,13 +45,12 @@
 
 ## Каналы выпуска
 
-| [GitHub CI](https://github.com/KitsunePie/AppErrorTracker/actions/workflows/commit_ci.yml) | Автоматические CI-сборки (бета) |
+| [GitHub CI](https://github.com/FredoWanchampix/AppErrorTracker-ru/actions/workflows/commit_ci.yml) | Автоматические CI-сборки (бета) |
 |---|---|
 
-| [GitHub Releases](https://github.com/KitsunePie/AppErrorTracker/releases) | Официальные релизы (стабильные) |
+| [GitHub Releases](https://github.com/FredoWanchampix/AppErrorTracker-ru/releases) | Официальные релизы (стабильные) |
 |---|---|
 
-| [Xposed-Modules-Repo](https://github.com/Xposed-Modules-Repo/com.fankes.apperrorstracking/releases) | Официальные релизы (стабильные) |
 |---|---|
 
 Адреса выпуска этого модуля ограничены перечисленными выше. Мы не несём ответственности за последствия версий, скачанных из других неофициальных источников.
